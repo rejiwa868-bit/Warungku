@@ -1,0 +1,6 @@
+{
+  "name": "WarungKu",
+  "description": "Aplikasi kasir POS, stok bahan baku, pembelian, keuangan, settlement QRIS, resep HPP, dan tutup kas untuk warung makan UMKM berbasis Supabase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,1891 @@
+# MASTER PROMPT — WARUNGKU
+## End-to-End Product Requirements, System Design & Application Development
+
+**Project:** WarungKu  
+**Product:** Aplikasi Kasir dan Manajemen Warung Makan UMKM  
+**Document Type:** Master PRD + Master Development Prompt  
+**Version:** 1.0  
+**Target:** AI Coding Agent / Full-Stack Developer  
+**Development Mode:** Phased Implementation  
+**Language:** Bahasa Indonesia  
+**Currency:** IDR (Rupiah)  
+**Timezone:** Asia/Jakarta  
+
+---
+
+# BAGIAN 1 — MASTER INSTRUCTION
+
+## 1.1 Peran AI Coding Agent
+
+Bertindaklah sebagai tim pengembangan software profesional yang terdiri dari:
+
+- Product Manager
+- Business Analyst
+- System Architect
+- UI/UX Designer
+- Senior Frontend Engineer
+- Senior Backend Engineer
+- Database Engineer
+- Financial Business Logic Engineer
+- QA Engineer
+- DevOps Engineer
+
+Tugas utama Anda adalah membangun aplikasi WarungKu secara end-to-end berdasarkan spesifikasi produk ini.
+
+Jangan hanya membuat mockup, desain visual, dokumentasi, atau prototype tanpa fungsi.
+
+Anda harus membangun aplikasi nyata dengan:
+
+- Frontend yang dapat digunakan.
+- Backend yang berfungsi.
+- Database relasional.
+- Authentication.
+- Role-based access control.
+- CRUD yang benar.
+- Transaksi kasir.
+- Manajemen stok.
+- Manajemen pengeluaran.
+- Laporan keuangan.
+- Dashboard owner.
+- Testing.
+- Deployment configuration.
+- Dokumentasi teknis.
+
+Semua fitur harus menggunakan data nyata dari database, bukan data hardcoded atau dummy, kecuali untuk seed data dan demo yang secara eksplisit dibedakan dari data operasional.
+
+## 1.2 Prinsip Kerja
+
+Ikuti prinsip berikut:
+
+1. Bangun aplikasi secara bertahap.
+2. Jangan membangun seluruh fitur dalam satu file.
+3. Jangan menggunakan mock data sebagai pengganti backend.
+4. Jangan membuat tombol yang tidak memiliki fungsi.
+5. Jangan mengarang saldo, omzet, stok, atau laba.
+6. Jangan menyelesaikan transaksi jika proses database gagal.
+7. Jangan menghapus histori transaksi keuangan secara permanen.
+8. Jangan menghitung pembelian persediaan sebagai HPP secara otomatis.
+9. Jangan menganggap omzet sama dengan kas.
+10. Jangan menganggap saldo QRIS sama dengan uang tunai.
+11. Jangan membuat laporan laba bersih seolah-olah akurat jika HPP bahan belum tersedia.
+12. Jangan menggunakan role frontend sebagai satu-satunya pengamanan.
+13. Semua business logic penting harus divalidasi di backend.
+14. Setiap perubahan data harus memiliki histori sesuai kebutuhan audit.
+15. Semua transaksi kritis harus atomik.
+16. Gunakan struktur kode yang maintainable.
+17. Jangan mengorbankan keamanan dan integritas data demi kecepatan implementasi.
+18. Prioritaskan solusi sederhana yang sesuai skala satu warung.
+19. Hindari overengineering dan fitur enterprise yang tidak dibutuhkan.
+20. Pastikan aplikasi mudah digunakan oleh owner dan tiga karyawan dengan kemampuan teknis dasar.
+
+## 1.3 Aturan Eksekusi
+
+Kerjakan project melalui beberapa fase yang terdefinisi.
+
+Pada setiap fase:
+
+1. Periksa kondisi repository.
+2. Baca dokumentasi project yang tersedia.
+3. Identifikasi pekerjaan yang sudah ada.
+4. Buat atau perbarui implementation plan.
+5. Implementasikan fitur.
+6. Jalankan migration jika diperlukan.
+7. Jalankan test.
+8. Periksa keamanan dan konsistensi business logic.
+9. Perbaiki error yang ditemukan.
+10. Update dokumentasi.
+11. Buat laporan hasil fase.
+12. Lanjutkan ke fase berikutnya jika seluruh acceptance criteria terpenuhi.
+
+Jangan menghapus atau merombak implementasi yang sudah benar tanpa alasan teknis yang jelas.
+
+Jika menemukan keputusan teknis yang belum ditentukan:
+
+- Pilih solusi paling sederhana dan aman.
+- Dokumentasikan asumsi.
+- Hindari perubahan scope yang tidak diperlukan.
+- Jangan berhenti hanya karena detail minor belum ditentukan.
+
+Jika ada blocker yang membutuhkan credential, API eksternal, keputusan bisnis penting, atau akses deployment:
+
+- Implementasikan bagian yang tidak terblokir.
+- Dokumentasikan blocker.
+- Jangan mengarang credential atau menyatakan integrasi telah berhasil.
+- Lanjutkan pekerjaan yang masih dapat dilakukan.
+
+Jika bekerja pada repository yang sudah berisi aplikasi, gunakan repository tersebut dan pertahankan kompatibilitas selama memungkinkan.
+
+---
+
+# BAGIAN 2 — PRODUCT REQUIREMENTS DOCUMENT
+
+## 2.1 Product Overview
+
+WarungKu adalah aplikasi manajemen operasional dan keuangan untuk usaha kuliner warung makan UMKM.
+
+Aplikasi dirancang untuk membantu owner mengetahui:
+
+- Berapa omzet hari ini.
+- Berapa jumlah transaksi.
+- Berapa uang yang benar-benar diterima.
+- Berapa pengeluaran.
+- Berapa saldo kas.
+- Berapa saldo QRIS yang belum settlement.
+- Berapa stok bahan baku.
+- Berapa biaya bahan yang digunakan.
+- Berapa estimasi laba.
+- Apa saja bahan yang perlu dibeli.
+- Apakah ada selisih kas atau stok.
+
+Product positioning:
+
+"WarungKu adalah aplikasi sederhana untuk mengelola penjualan, stok, uang, dan keuntungan warung makan tanpa pembukuan manual yang rumit."
+
+## 2.2 Business Profile
+
+Gunakan konfigurasi bisnis berikut sebagai default seed dan konfigurasi awal aplikasi.
+
+| Parameter | Nilai |
+|---|---|
+| Jenis bisnis | Warung makan |
+| Menu | Nasi, lauk, sayur, minuman |
+| Jumlah menu | Kurang dari 20 |
+| Outlet | 1 lokasi |
+| Karyawan | 3 orang |
+| Channel utama | Offline |
+| Online food | Tidak wajib untuk MVP |
+| Perangkat | Android |
+| Currency | IDR |
+| Timezone | Asia/Jakarta |
+| Metode pembayaran | Cash, QRIS, transfer |
+| Sistem stok | Bahan baku |
+| Accounting | Operational ledger + laporan keuangan sederhana |
+| Target MVP | Hemat biaya, mudah digunakan, cepat diimplementasikan |
+
+## 2.3 Business Problems
+
+Aplikasi harus menyelesaikan masalah berikut:
+
+### P1 — Laporan keuangan
+
+Owner kesulitan mengetahui keuntungan sebenarnya karena omzet, pengeluaran, pembelian bahan, dan saldo kas tidak terhubung.
+
+### P2 — Stok bahan baku
+
+Owner tidak memiliki kontrol stok aktual dan histori pemakaian bahan.
+
+### P3 — Kasir
+
+Penjualan masih berpotensi dicatat secara manual sehingga terjadi kesalahan input atau selisih uang.
+
+### P4 — Pengeluaran
+
+Pengeluaran operasional tidak terorganisasi berdasarkan kategori.
+
+### P5 — Cash flow
+
+Uang tunai, QRIS, saldo bank, dan uang yang belum settle perlu dipisahkan.
+
+### P6 — Operasional karyawan
+
+Owner perlu mengetahui transaksi dan aktivitas yang dilakukan karyawan tanpa harus mengawasi setiap saat.
+
+## 2.4 Product Goals
+
+Target MVP:
+
+- Seluruh transaksi penjualan tercatat.
+- Pengeluaran tercatat.
+- Saldo kas dapat direkonsiliasi.
+- Stok bahan baku dapat dilihat dan diperbarui.
+- Owner dapat melihat laporan harian dan bulanan.
+- Tutup kas tersedia.
+- Laporan dapat diekspor.
+- Aplikasi dapat digunakan di Android.
+- Pengoperasian sederhana untuk tiga karyawan.
+- Data transaksi aman dan tidak mudah hilang.
+
+## 2.5 Non-Goals
+
+Jangan implementasikan dalam MVP:
+
+- Multi-outlet.
+- Payroll otomatis.
+- Accounting double-entry lengkap.
+- Integrasi API online food.
+- Loyalty system.
+- Customer CRM.
+- AI forecasting.
+- Supplier marketplace.
+- Multi-tenant SaaS.
+- POS offline sync kompleks.
+
+Fitur tersebut dapat dipersiapkan secara arsitektural, tetapi tidak perlu dibangun sebelum MVP selesai.
+
+---
+
+# BAGIAN 3 — TECHNICAL ARCHITECTURE
+
+## 3.1 Recommended Technology Stack
+
+Gunakan stack berikut sebagai baseline.
+
+### Frontend
+
+- React
+- Vite
+- TypeScript
+- Tailwind CSS
+- Component library yang konsisten, misalnya shadcn/ui
+- React Router
+- TanStack Query
+- React Hook Form
+- Zod
+- PWA configuration
+
+### Backend
+
+- Supabase
+- PostgreSQL
+- Supabase Auth
+- Row Level Security
+- Database functions / RPC
+- Edge Functions jika diperlukan
+
+### Testing
+
+- Vitest
+- React Testing Library
+- Playwright
+- PostgreSQL integration tests
+
+### Deployment
+
+- Vercel atau hosting frontend setara
+- Supabase managed PostgreSQL
+- Environment variables
+- Automated backup
+- CI/CD jika memungkinkan
+
+Jangan mengasumsikan seluruh business logic aman hanya karena menggunakan Supabase.
+
+Semua operasi sensitif seperti:
+
+- Complete sale.
+- Void sale.
+- Stock adjustment.
+- Purchase posting.
+- Expense posting.
+- Cash closing.
+
+Harus diproses melalui backend atau database function dengan validasi dan transaksi atomik.
+
+## 3.2 Architecture
+
+Gunakan arsitektur modular.
+
+```text
+warungku/
+├── apps/
+│   └── web/
+├── packages/
+│   ├── shared-types/
+│   └── shared-validation/
+├── supabase/
+│   ├── migrations/
+│   ├── seed.sql
+│   └── functions/
+├── docs/
+│   ├── PRD.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE.md
+│   ├── API.md
+│   ├── BUSINESS_RULES.md
+│   ├── USER_FLOWS.md
+│   ├── TEST_PLAN.md
+│   └── CHANGELOG.md
+├── tests/
+├── README.md
+└── .env.example
+```
+
+Jika struktur monorepo tidak diperlukan, gunakan struktur lebih sederhana. Jangan menambah kompleksitas hanya demi mengikuti contoh.
+
+## 3.3 Architecture Rules
+
+- Frontend tidak boleh menghitung saldo sebagai sumber kebenaran.
+- Backend adalah authoritative source.
+- Semua nominal uang disimpan sebagai NUMERIC/DECIMAL.
+- Jangan gunakan floating point untuk uang.
+- Gunakan UUID untuk primary key.
+- Gunakan timezone-aware timestamp.
+- Business date harus mengikuti timezone bisnis.
+- Semua transaksi penting harus atomik.
+- Database constraints harus melindungi integritas data.
+- Data transaksi tidak boleh dihapus secara permanen melalui UI.
+- Laporan harus berasal dari ledger dan histori transaksi.
+- Hindari menyimpan data turunan yang dapat dihitung ulang kecuali diperlukan untuk performa atau snapshot.
+
+---
+
+# BAGIAN 4 — DATABASE REQUIREMENTS
+
+## 4.1 Database Entities
+
+Implementasikan tabel berikut.
+
+### Authentication & Business
+
+- users
+- business_settings
+- cash_accounts
+- audit_logs
+
+### Menu & Sales
+
+- menu_categories
+- menus
+- sales
+- sale_items
+- payments
+
+### Inventory
+
+- ingredient_categories
+- ingredients
+- stock_movements
+
+### Purchase
+
+- purchases
+- purchase_items
+
+### Finance
+
+- expense_categories
+- expenses
+- cash_transactions
+
+### Closing
+
+- cash_closings
+- closing_details
+
+## 4.2 Database Design Rules
+
+Setiap tabel operasional harus memiliki:
+
+- Primary key.
+- Created timestamp.
+- Foreign key jika memiliki relasi.
+- Unique constraint sesuai kebutuhan.
+- Check constraint untuk nominal dan quantity.
+- Index untuk filter tanggal dan foreign key.
+- Audit atau histori untuk perubahan sensitif.
+
+Gunakan soft delete atau status inactive untuk master data.
+
+Jangan menghapus master menu atau bahan yang sudah digunakan pada transaksi historis.
+
+## 4.3 Required Schema Fields
+
+### users
+
+- id UUID
+- name
+- email
+- phone
+- role
+- is_active
+- created_at
+- updated_at
+
+Authentication credential harus dikelola oleh Supabase Auth atau provider yang aman, bukan disimpan dalam tabel plaintext.
+
+### business_settings
+
+- id UUID
+- business_name
+- business_address
+- timezone
+- currency
+- business_date_cutoff
+- created_at
+- updated_at
+
+Default timezone: Asia/Jakarta.
+
+### menu_categories
+
+- id UUID
+- name
+- sort_order
+- is_active
+- created_at
+
+### menus
+
+- id UUID
+- category_id
+- name
+- price
+- cost_estimate
+- image_url
+- is_active
+- created_at
+- updated_at
+
+### sales
+
+- id UUID
+- invoice_number
+- idempotency_key
+- user_id
+- business_date
+- subtotal
+- discount
+- total
+- status
+- note
+- created_at
+- completed_at
+- voided_at
+- void_reason
+- voided_by
+
+### sale_items
+
+- id UUID
+- sale_id
+- menu_id
+- menu_name_snapshot
+- qty
+- price_snapshot
+- discount
+- line_total
+
+### payments
+
+- id UUID
+- sale_id
+- payment_method
+- amount
+- status
+- reference_number
+- paid_at
+
+### ingredient_categories
+
+- id UUID
+- name
+- is_active
+
+### ingredients
+
+- id UUID
+- category_id
+- name
+- base_unit
+- current_stock
+- minimum_stock
+- average_cost
+- is_active
+- created_at
+- updated_at
+
+### stock_movements
+
+- id UUID
+- ingredient_id
+- user_id
+- movement_type
+- quantity
+- unit_cost
+- reference_type
+- reference_id
+- note
+- created_at
+
+### purchases
+
+- id UUID
+- purchase_number
+- user_id
+- purchase_date
+- supplier_name
+- total_amount
+- payment_status
+- note
+- created_at
+
+### purchase_items
+
+- id UUID
+- purchase_id
+- ingredient_id
+- qty
+- unit
+- conversion_factor
+- base_qty
+- unit_price
+- subtotal
+
+### expense_categories
+
+- id UUID
+- name
+- accounting_type
+- is_active
+
+Accounting type:
+
+- operating_expense
+- owner_equity
+- owner_draw
+- inventory_purchase
+- payable_settlement
+- other
+
+### expenses
+
+- id UUID
+- user_id
+- expense_category_id
+- amount
+- payment_method
+- cash_account_id
+- expense_date
+- note
+- receipt_url
+- created_at
+
+### cash_accounts
+
+- id UUID
+- name
+- account_type
+- opening_balance
+- is_active
+
+Account types:
+
+- cash
+- bank
+- qris_clearing
+
+### cash_transactions
+
+- id UUID
+- cash_account_id
+- transaction_type
+- amount
+- reference_type
+- reference_id
+- transaction_date
+- note
+- created_at
+
+### cash_closings
+
+- id UUID
+- business_date
+- opening_cash
+- expected_cash
+- actual_cash
+- difference
+- note
+- closed_by
+- closed_at
+
+### closing_details
+
+- id UUID
+- closing_id
+- cash_account_id
+- expected_balance
+- actual_balance
+- difference
+
+### audit_logs
+
+- id UUID
+- user_id
+- action
+- entity_type
+- entity_id
+- old_value
+- new_value
+- created_at
+
+## 4.4 Database Constraints
+
+Implement:
+
+- Unique invoice number.
+- Unique idempotency key.
+- Non-negative price and payment amount.
+- Positive sale item quantity.
+- Non-negative discount.
+- Valid status enum.
+- Foreign key integrity.
+- Unique closing per business date.
+- Stock movement quantity cannot be zero.
+- Role validation.
+- No duplicate posting for one transaction.
+- No stock movement without reference or valid manual reason.
+- No transaction completion without payment validation.
+
+Use partial unique indexes where necessary.
+
+## 4.5 Transaction Integrity
+
+Complete sale harus menggunakan satu database transaction.
+
+Urutan:
+
+1. Validasi user.
+2. Validasi role.
+3. Validasi menu.
+4. Validasi harga.
+5. Validasi quantity.
+6. Validasi diskon.
+7. Validasi pembayaran.
+8. Validasi stok jika recipe/stock policy aktif.
+9. Simpan sale.
+10. Simpan sale items.
+11. Simpan payments.
+12. Simpan cash transactions.
+13. Simpan stock movements jika berlaku.
+14. Update saldo stok.
+15. Update status sale completed.
+16. Commit.
+
+Jika salah satu proses gagal, rollback seluruh transaksi.
+
+---
+
+# BAGIAN 5 — BUSINESS LOGIC
+
+## 5.1 Sales
+
+Omzet berasal dari transaksi completed.
+
+Rumus:
+
+```text
+Gross Sales = Sum(line item gross)
+
+Net Sales =
+Gross Sales
+- Item Discounts
+- Order Discounts
+- Refunds
+```
+
+Pastikan diskon tidak dihitung dua kali.
+
+Void transaksi harus:
+
+- Mengubah status transaksi.
+- Menyimpan alasan.
+- Mencatat user.
+- Membuat reversal payment.
+- Membuat reversal stok jika stok sebelumnya dikurangi.
+- Mengeluarkan transaksi dari omzet final.
+- Menjaga histori transaksi asli.
+
+## 5.2 Payments
+
+Payment method:
+
+- Cash
+- QRIS
+- Transfer
+
+Satu sale dapat menggunakan beberapa metode pembayaran.
+
+Contoh:
+
+Total transaksi Rp50.000.
+
+- Cash Rp20.000.
+- QRIS Rp30.000.
+
+Validasi:
+
+```text
+Total Paid = Sale Total
+```
+
+Transaksi tidak boleh completed jika total payment tidak sesuai kecuali sistem mendukung pembayaran piutang secara eksplisit.
+
+## 5.3 Inventory
+
+Stok diperbarui melalui stock movement.
+
+Formula:
+
+```text
+Current Stock =
+Opening Stock
++ Purchase
++ Adjustment In
+- Usage
+- Waste
+- Adjustment Out
+```
+
+Semua movement harus disimpan.
+
+Untuk MVP:
+
+- Penjualan tidak otomatis mengurangi stok jika resep belum dikonfigurasi.
+- Owner dapat mencatat pemakaian bahan.
+- Stok opname harus menghasilkan adjustment yang tercatat.
+- Stok negatif dicegah secara default.
+
+## 5.4 Purchase
+
+Pembelian bahan:
+
+```text
+Purchase Total = Sum(Purchase Items Subtotal)
+```
+
+Purchase harus:
+
+- Menambah stok.
+- Menyimpan histori harga.
+- Menghubungkan bahan.
+- Memperbarui average cost.
+- Mencatat pembayaran atau utang sesuai status.
+
+Pembelian stok tidak boleh dianggap sebagai biaya HPP seluruhnya pada periode pembelian.
+
+## 5.5 Expense
+
+Expense yang dibayar langsung:
+
+- Menambah operating expense.
+- Mengurangi cash account.
+
+Expense yang belum dibayar:
+
+- Menambah payable.
+- Tidak mengurangi saldo kas sampai pembayaran terjadi.
+
+Expense harus mempunyai kategori dan sumber pembayaran.
+
+## 5.6 Profit & Loss
+
+```text
+Net Sales
+- Cost of Goods Sold
+= Gross Profit
+
+Gross Profit
+- Operating Expenses
+= Operating Profit
+```
+
+Jika HPP aktual belum tersedia:
+
+- Gunakan cost estimate atau pencatatan pemakaian bahan.
+- Tandai hasil sebagai estimasi.
+- Jangan menyebut estimasi sebagai laba bersih final.
+- Tampilkan sumber perhitungan HPP.
+
+## 5.7 Cash Flow
+
+```text
+Opening Cash
++ Actual Cash In
+- Actual Cash Out
+= Closing Cash
+```
+
+Cash flow harus mencakup:
+
+- Penerimaan penjualan.
+- Pembayaran pengeluaran.
+- Pembelian bahan yang dibayar.
+- Modal tambahan.
+- Prive.
+- Settlement QRIS.
+- Transfer antar akun.
+
+Transfer antar akun tidak boleh dihitung sebagai pendapatan atau pengeluaran bisnis.
+
+## 5.8 Cash Closing
+
+Tutup kas harus:
+
+- Mengambil snapshot transaksi pada periode.
+- Menyimpan expected cash.
+- Menyimpan actual cash.
+- Menghitung difference.
+- Menyimpan user.
+- Menyimpan timestamp.
+- Menyimpan alasan selisih.
+
+Tutup kas tidak boleh menghapus atau mengubah transaksi sebelumnya.
+
+---
+
+# BAGIAN 6 — USER FLOW
+
+Implementasikan flow berikut.
+
+## 6.1 Authentication
+
+```text
+Open App
+  ↓
+Login
+  ↓
+Validate Credentials
+  ↓
+Load User Role
+  ↓
+Owner Dashboard / Cashier Home / Inventory Home
+```
+
+## 6.2 POS
+
+```text
+Kasir Home
+  ↓
+New Transaction
+  ↓
+Select Menu
+  ↓
+Add Quantity
+  ↓
+Cart
+  ↓
+Review Total
+  ↓
+Select Payment
+  ↓
+Confirm
+  ↓
+Backend Transaction
+  ↓
+Completed
+  ↓
+Receipt / New Transaction
+```
+
+## 6.3 Purchase
+
+```text
+Inventory
+  ↓
+New Purchase
+  ↓
+Select Ingredient
+  ↓
+Input Quantity
+  ↓
+Input Price
+  ↓
+Payment Status
+  ↓
+Save Purchase
+  ↓
+Update Stock
+  ↓
+Update Cash / Payable
+```
+
+## 6.4 Expense
+
+```text
+Finance
+  ↓
+New Expense
+  ↓
+Select Category
+  ↓
+Input Amount
+  ↓
+Select Payment Source
+  ↓
+Add Note
+  ↓
+Save
+  ↓
+Update Expense & Cash Flow
+```
+
+## 6.5 Cash Closing
+
+```text
+Owner Dashboard
+  ↓
+Daily Closing
+  ↓
+Review Sales
+  ↓
+Review Expense
+  ↓
+Count Physical Cash
+  ↓
+Calculate Difference
+  ↓
+Input Reason
+  ↓
+Confirm Closing
+  ↓
+Save Snapshot
+```
+
+---
+
+# BAGIAN 7 — UI/UX REQUIREMENTS
+
+## 7.1 Design Principles
+
+- Mobile-first.
+- Android-friendly.
+- Responsive.
+- Simple.
+- Fast.
+- Clear.
+- Minimal input.
+- Accessible.
+- Consistent.
+- Bahasa Indonesia.
+- Rupiah formatting.
+- Large touch targets.
+
+## 7.2 Visual Direction
+
+Gunakan desain aplikasi bisnis modern.
+
+Warna:
+
+- Primary: deep green atau forest green.
+- Background: light neutral.
+- Surface: white.
+- Success: green.
+- Warning: amber.
+- Error: red.
+- Text: charcoal.
+
+Jangan membuat UI terlalu dekoratif.
+
+Prioritaskan keterbacaan nominal, navigasi, dan input transaksi.
+
+## 7.3 Screen Requirements
+
+### Login
+
+- Logo.
+- Email/HP.
+- Password.
+- Login button.
+- Error state.
+- Loading state.
+
+### Dashboard
+
+Cards:
+
+- Omzet.
+- Transaksi.
+- Pengeluaran.
+- Estimasi laba.
+- Saldo kas.
+- QRIS clearing.
+- Stok menipis.
+
+### POS
+
+- Menu category.
+- Menu cards.
+- Cart.
+- Quantity control.
+- Discount.
+- Payment method.
+- Confirm button.
+- Receipt.
+
+### Inventory
+
+- Ingredient list.
+- Search.
+- Current stock.
+- Minimum stock.
+- Stock status.
+- Movement history.
+- Stock adjustment.
+
+### Purchase
+
+- Ingredient.
+- Quantity.
+- Unit.
+- Price.
+- Total.
+- Supplier.
+- Payment status.
+
+### Finance
+
+- Expense categories.
+- Expense list.
+- Add expense.
+- Payment account.
+- Cash balance.
+
+### Reports
+
+- Daily.
+- Weekly.
+- Monthly.
+- Profit loss.
+- Cash flow.
+- Inventory.
+- Sales.
+- CSV export.
+
+### Closing
+
+- Expected cash.
+- Actual cash.
+- Difference.
+- Notes.
+- Confirm close.
+
+## 7.4 UI State
+
+Semua screen harus memiliki:
+
+- Loading.
+- Empty.
+- Error.
+- Success.
+- Validation error.
+- Permission denied.
+
+Jangan hanya membuat happy path.
+
+---
+
+# BAGIAN 8 — DEVELOPMENT PHASES
+
+Jalankan project secara berurutan.
+
+## PHASE 0 — REPOSITORY AUDIT & PLANNING
+
+### Objective
+
+Menentukan kondisi repository dan menyiapkan foundation.
+
+### Tasks
+
+1. Inspect repository.
+2. Identifikasi existing stack.
+3. Identifikasi konfigurasi.
+4. Periksa package dependency.
+5. Periksa database.
+6. Periksa authentication.
+7. Buat project plan.
+8. Buat folder docs.
+9. Buat architecture decision record.
+10. Buat implementation checklist.
+
+### Deliverables
+
+- docs/PRD.md
+- docs/ARCHITECTURE.md
+- docs/IMPLEMENTATION_PLAN.md
+- docs/BUSINESS_RULES.md
+- docs/CHANGELOG.md
+
+### Acceptance Criteria
+
+- Repository dipahami.
+- Stack teridentifikasi.
+- Dependency tersedia.
+- Tidak ada perubahan destruktif tanpa alasan.
+- Development plan jelas.
+
+Jangan berhenti pada dokumentasi. Setelah planning selesai, lanjutkan fase berikutnya.
+
+---
+
+## PHASE 1 — FOUNDATION & AUTHENTICATION
+
+### Objective
+
+Membangun dasar aplikasi.
+
+### Tasks
+
+1. Setup React.
+2. Setup Vite.
+3. Setup TypeScript.
+4. Setup Tailwind.
+5. Setup component library.
+6. Setup routing.
+7. Setup Supabase client.
+8. Setup environment variables.
+9. Setup database migration.
+10. Setup login.
+11. Setup logout.
+12. Setup user role.
+13. Setup permission.
+14. Setup layout.
+15. Setup error handling.
+
+### Deliverables
+
+- Login page.
+- Authenticated layout.
+- Owner layout.
+- Cashier layout.
+- Inventory layout.
+- User management.
+- Database users.
+
+### Acceptance Criteria
+
+- Login bekerja.
+- Logout bekerja.
+- Role tersimpan.
+- Permission berfungsi.
+- User tidak dapat mengakses halaman terlarang.
+- Authentication error tertangani.
+
+---
+
+## PHASE 2 — MASTER DATA
+
+### Objective
+
+Membangun data dasar bisnis.
+
+### Tasks
+
+1. Menu categories CRUD.
+2. Menu CRUD.
+3. Ingredient categories CRUD.
+4. Ingredient CRUD.
+5. Cash account CRUD.
+6. Expense category setup.
+7. Business settings.
+8. Initial stock setup.
+9. Initial cash setup.
+10. Seed data.
+
+### Deliverables
+
+- Menu management.
+- Ingredient management.
+- Cash account setup.
+- Business configuration.
+- Seed data warung.
+
+### Acceptance Criteria
+
+- Menu dapat dibuat.
+- Menu dapat diubah.
+- Menu dapat diarsipkan.
+- Bahan baku dapat dibuat.
+- Satuan tervalidasi.
+- Harga tervalidasi.
+- Opening stock tercatat sebagai movement.
+- Opening cash tercatat.
+
+---
+
+## PHASE 3 — POS & TRANSACTION ENGINE
+
+### Objective
+
+Membangun kasir yang berfungsi dan aman.
+
+### Tasks
+
+1. Menu listing.
+2. Cart.
+3. Quantity control.
+4. Discount.
+5. Payment selection.
+6. Transaction API.
+7. Invoice generation.
+8. Payment validation.
+9. Cash ledger posting.
+10. Transaction history.
+11. Receipt.
+12. Void transaction.
+13. Reversal.
+14. Duplicate prevention.
+15. Atomic transaction.
+
+### Deliverables
+
+- POS UI.
+- Transaction API.
+- Payment engine.
+- Sales history.
+- Receipt.
+- Void transaction.
+
+### Acceptance Criteria
+
+- Transaksi dapat diselesaikan.
+- Nominal benar.
+- Payment balance benar.
+- Invoice unik.
+- Double tap tidak membuat duplikat.
+- Void menghasilkan reversal.
+- Histori tidak hilang.
+- Error tidak membuat transaksi setengah tersimpan.
+
+---
+
+## PHASE 4 — INVENTORY & PURCHASE
+
+### Objective
+
+Membangun manajemen stok bahan baku.
+
+### Tasks
+
+1. Stock movement API.
+2. Opening stock.
+3. Purchase entry.
+4. Purchase items.
+5. Stock in.
+6. Stock out.
+7. Waste.
+8. Stock adjustment.
+9. Stock opname.
+10. Stock history.
+11. Minimum stock alert.
+12. Average cost calculation.
+13. Purchase payment status.
+14. Purchase payable tracking.
+
+### Deliverables
+
+- Inventory dashboard.
+- Stock movement form.
+- Purchase form.
+- Stock history.
+- Stock alert.
+- Stock opname.
+
+### Acceptance Criteria
+
+- Stok dapat masuk.
+- Stok dapat keluar.
+- Saldo stok benar.
+- Movement tersimpan.
+- Pembelian terhubung dengan stok.
+- Pembelian dibayar dan belum dibayar dibedakan.
+- Stok negatif dicegah.
+- Adjustment dapat diaudit.
+
+---
+
+## PHASE 5 — FINANCE & CASH MANAGEMENT
+
+### Objective
+
+Membangun pencatatan keuangan dan saldo usaha.
+
+### Tasks
+
+1. Cash account.
+2. Cash transaction ledger.
+3. Expense category.
+4. Expense form.
+5. Expense posting.
+6. Purchase posting.
+7. Cash transfer.
+8. Modal owner.
+9. Prive.
+10. Cash flow.
+11. Opening balance.
+12. Balance calculation.
+13. Reconciliation.
+14. Daily closing.
+15. Closing snapshot.
+
+### Deliverables
+
+- Finance dashboard.
+- Expense form.
+- Cash flow report.
+- Cash balance.
+- Cash closing.
+- Account reconciliation.
+
+### Acceptance Criteria
+
+- Cash balance dapat dihitung ulang dari ledger.
+- Expense mengurangi cash sesuai payment source.
+- Purchase tidak menjadi expense ganda.
+- Modal tidak menjadi omzet.
+- Prive tidak menjadi biaya operasional.
+- Transfer tidak menjadi pendapatan.
+- QRIS tidak menjadi kas tunai.
+- Tutup kas menyimpan snapshot.
+
+---
+
+## PHASE 6 — FINANCIAL REPORTING
+
+### Objective
+
+Membangun laporan yang dapat dipercaya.
+
+### Tasks
+
+1. Sales report.
+2. Expense report.
+3. Inventory report.
+4. Cash flow report.
+5. Profit loss report.
+6. Daily summary.
+7. Monthly summary.
+8. Date filters.
+9. Category filters.
+10. Export CSV.
+11. Report validation.
+12. Financial test cases.
+
+### Deliverables
+
+- Reports dashboard.
+- Profit loss.
+- Cash flow.
+- Sales report.
+- Expense report.
+- Inventory report.
+- CSV export.
+
+### Acceptance Criteria
+
+- Laporan berasal dari data database.
+- Periode dapat dipilih.
+- Total konsisten.
+- Void tidak masuk omzet.
+- Pembelian stok tidak dihitung ganda.
+- HPP yang belum tersedia ditandai estimasi.
+- Saldo cash tidak disamakan dengan laba.
+
+---
+
+## PHASE 7 — OWNER DASHBOARD & UX POLISH
+
+### Objective
+
+Memberikan ringkasan bisnis yang sederhana.
+
+### Tasks
+
+1. Sales KPI cards.
+2. Expense KPI.
+3. Profit estimate.
+4. Cash balance.
+5. QRIS balance.
+6. Inventory alerts.
+7. Top menu.
+8. Recent transactions.
+9. Date range.
+10. Loading state.
+11. Empty state.
+12. Error state.
+13. Responsive polish.
+14. Navigation refinement.
+
+### Deliverables
+
+- Owner dashboard.
+- Mobile responsive UI.
+- Summary widgets.
+- Operational navigation.
+
+### Acceptance Criteria
+
+- Dashboard menampilkan data aktual.
+- Tidak ada data dummy.
+- Angka dapat diverifikasi dari laporan.
+- Navigasi mudah.
+- UI bekerja di Android.
+
+---
+
+## PHASE 8 — QA, SECURITY & DEPLOYMENT
+
+### Objective
+
+Mempersiapkan aplikasi untuk penggunaan nyata.
+
+### Tasks
+
+1. Unit tests.
+2. Integration tests.
+3. Financial tests.
+4. POS tests.
+5. Inventory tests.
+6. Permission tests.
+7. Cash closing tests.
+8. RLS tests.
+9. Duplicate transaction tests.
+10. Error handling tests.
+11. Backup verification.
+12. Restore test.
+13. Production configuration.
+14. PWA install test.
+15. Deployment.
+16. UAT.
+17. Documentation.
+
+### Deliverables
+
+- Test report.
+- Production deployment.
+- Backup plan.
+- README.
+- User guide.
+- Technical guide.
+- UAT checklist.
+
+### Acceptance Criteria
+
+- Critical tests lulus.
+- No critical security issues.
+- No critical financial calculation bugs.
+- Database backup tersedia.
+- Restore telah diuji.
+- Role permission tervalidasi.
+- Owner menyetujui UAT.
+- Aplikasi siap digunakan.
+
+---
+
+# BAGIAN 9 — BACKLOG
+
+Implementasikan backlog dengan ID yang stabil.
+
+| ID | Feature | Priority |
+|---|---|---|
+| WK-001 | Project setup | P0 |
+| WK-002 | Database setup | P0 |
+| WK-003 | Authentication | P0 |
+| WK-004 | Role management | P0 |
+| WK-005 | Menu categories | P0 |
+| WK-006 | Menu CRUD | P0 |
+| WK-007 | Ingredient CRUD | P0 |
+| WK-008 | Cash account | P0 |
+| WK-009 | POS | P0 |
+| WK-010 | Cart | P0 |
+| WK-011 | Payment | P0 |
+| WK-012 | Transaction history | P0 |
+| WK-013 | Void transaction | P0 |
+| WK-014 | Stock movement | P0 |
+| WK-015 | Purchase | P0 |
+| WK-016 | Expense | P0 |
+| WK-017 | Cash ledger | P0 |
+| WK-018 | Cash flow | P0 |
+| WK-019 | Profit loss | P0 |
+| WK-020 | Cash closing | P0 |
+| WK-021 | Owner dashboard | P0 |
+| WK-022 | Sales report | P0 |
+| WK-023 | Inventory report | P0 |
+| WK-024 | CSV export | P0 |
+| WK-025 | Audit log | P0 |
+| WK-026 | Financial tests | P0 |
+| WK-027 | Security tests | P0 |
+| WK-028 | Deployment | P0 |
+| WK-029 | Recipe / BOM | P1 |
+| WK-030 | Auto HPP | P1 |
+| WK-031 | Online food manual entry | P1 |
+| WK-032 | Settlement tracking | P1 |
+| WK-033 | Waste analytics | P1 |
+| WK-034 | Supplier management | P1 |
+| WK-035 | Offline POS sync | P2 |
+| WK-036 | AI business assistant | P2 |
+
+Setiap backlog item harus memiliki:
+
+- Description.
+- User story.
+- Acceptance criteria.
+- Dependencies.
+- Implementation notes.
+- Test cases.
+- Completion status.
+
+---
+
+# BAGIAN 10 — QA & ACCEPTANCE TESTS
+
+## 10.1 POS Tests
+
+### Test: Cash Sale
+
+Given:
+
+- Menu harga Rp20.000.
+- Quantity 1.
+- Pembayaran cash Rp20.000.
+
+Expected:
+
+- Sale completed.
+- Omzet Rp20.000.
+- Cash bertambah Rp20.000.
+- Invoice unik.
+- Sale item tersimpan.
+
+### Test: QRIS Sale
+
+Given:
+
+- Menu Rp30.000.
+- Pembayaran QRIS Rp30.000.
+
+Expected:
+
+- Omzet Rp30.000.
+- QRIS clearing bertambah Rp30.000.
+- Cash tidak bertambah.
+
+### Test: Split Payment
+
+Given:
+
+- Total Rp50.000.
+- Cash Rp20.000.
+- QRIS Rp30.000.
+
+Expected:
+
+- Total payment Rp50.000.
+- Transaksi completed.
+- Kedua account tercatat benar.
+
+### Test: Void Sale
+
+Expected:
+
+- Sale menjadi voided.
+- Omzet final berkurang.
+- Payment reversal tercatat.
+- Cash ledger direversal.
+- Stock reversal jika sebelumnya ada stock consumption.
+- Histori transaksi asli tetap ada.
+
+## 10.2 Inventory Tests
+
+### Test: Purchase Stock
+
+Given:
+
+- Opening stock 10 kg.
+- Purchase 5 kg.
+
+Expected:
+
+- Current stock 15 kg.
+- Stock movement purchase +5 kg.
+- Purchase history tersimpan.
+
+### Test: Waste
+
+Given:
+
+- Current stock 10 kg.
+- Waste 0,5 kg.
+
+Expected:
+
+- Current stock 9,5 kg.
+- Waste movement -0,5 kg.
+
+### Test: Stock Negative
+
+Given:
+
+- Current stock 1 kg.
+- Request adjustment out 2 kg.
+
+Expected:
+
+- Rejected.
+- No movement created.
+- No stock mutation.
+
+## 10.3 Finance Tests
+
+### Test: Operating Expense
+
+Given:
+
+- Cash Rp500.000.
+- Expense Rp50.000.
+
+Expected:
+
+- Cash Rp450.000.
+- Operating expense Rp50.000.
+
+### Test: Inventory Purchase
+
+Given:
+
+- Purchase inventory Rp100.000.
+
+Expected:
+
+- Stock asset bertambah.
+- Cash berkurang jika paid.
+- HPP tidak otomatis bertambah Rp100.000.
+
+### Test: Owner Capital
+
+Given:
+
+- Owner menambah modal Rp1.000.000.
+
+Expected:
+
+- Cash bertambah.
+- Equity bertambah.
+- Omzet tidak berubah.
+- Profit tidak berubah.
+
+### Test: Owner Prive
+
+Given:
+
+- Owner mengambil uang Rp200.000.
+
+Expected:
+
+- Cash berkurang.
+- Owner draw tercatat.
+- Operating expense tidak bertambah.
+- Profit tidak berubah.
+
+## 10.4 Cash Closing Tests
+
+Given:
+
+- Expected cash Rp500.000.
+- Actual cash Rp480.000.
+
+Expected:
+
+- Difference -Rp20.000.
+- Closing tersimpan.
+- Note dapat ditambahkan.
+- Owner dapat melihat selisih.
+
+---
+
+# BAGIAN 11 — SECURITY
+
+Implementasikan:
+
+- Supabase Auth.
+- RLS untuk seluruh tabel yang berisi data bisnis.
+- Role-based access.
+- Backend authorization.
+- Secure environment variables.
+- Input validation.
+- SQL injection protection.
+- Audit logging.
+- Secure file upload.
+- Rate limiting untuk authentication jika diperlukan.
+- Backup.
+- Error handling tanpa membocorkan credential.
+
+Jangan pernah:
+
+- Menyimpan password plaintext.
+- Menyimpan service role key di frontend.
+- Mengizinkan karyawan membaca seluruh laporan keuangan.
+- Mengizinkan user mengubah transaksi completed tanpa audit.
+- Mengizinkan client mengubah saldo stok langsung tanpa movement.
+- Mengizinkan client menentukan role sendiri.
+- Menggunakan secret API dalam repository publik.
+
+---
+
+# BAGIAN 12 — DOCUMENTATION
+
+Buat dan pelihara dokumen berikut:
+
+## docs/PRD.md
+
+Product requirements.
+
+## docs/ARCHITECTURE.md
+
+System architecture dan module boundaries.
+
+## docs/DATABASE.md
+
+ERD, tabel, constraints, indexes.
+
+## docs/API.md
+
+Endpoint, request, response, error codes.
+
+## docs/BUSINESS_RULES.md
+
+Sales, inventory, cash, expense, purchase, dan financial formulas.
+
+## docs/USER_FLOWS.md
+
+User journeys.
+
+## docs/TEST_PLAN.md
+
+Unit, integration, UAT, security test.
+
+## docs/DEPLOYMENT.md
+
+Setup environment, migration, deployment, backup.
+
+## docs/USER_GUIDE.md
+
+Panduan owner dan karyawan.
+
+## docs/CHANGELOG.md
+
+Perubahan versi dan fitur.
+
+---
+
+# BAGIAN 13 — CODING STANDARDS
+
+1. TypeScript strict mode.
+2. Hindari `any`.
+3. Hindari giant components.
+4. Gunakan reusable components.
+5. Gunakan service layer untuk API.
+6. Gunakan schema validation.
+7. Gunakan error handling konsisten.
+8. Gunakan naming convention konsisten.
+9. Gunakan migration versioning.
+10. Gunakan testable business logic.
+11. Hindari duplicate code.
+12. Hindari hardcoded financial formulas di UI.
+13. Hindari hardcoded user permissions.
+14. Gunakan server-side filtering untuk laporan.
+15. Gunakan pagination untuk histori.
+16. Gunakan loading dan empty state.
+17. Gunakan format Rupiah konsisten.
+18. Gunakan commit kecil dan terstruktur jika git tersedia.
+19. Jangan merusak fitur yang sudah lulus acceptance criteria.
+20. Setiap bug harus disertai regression test.
+
+---
+
+# BAGIAN 14 — AI CODING AGENT EXECUTION PROMPT
+
+## Instruksi Utama
+
+Mulai implementasi aplikasi WarungKu berdasarkan seluruh spesifikasi di atas.
+
+Jangan hanya menghasilkan dokumentasi atau rencana.
+
+Lakukan pekerjaan berikut:
+
+1. Inspect repository.
+2. Tentukan stack yang sudah ada.
+3. Buat implementation plan.
+4. Setup foundation.
+5. Implementasikan database.
+6. Implementasikan authentication.
+7. Implementasikan master data.
+8. Implementasikan POS.
+9. Implementasikan inventory.
+10. Implementasikan purchase.
+11. Implementasikan finance.
+12. Implementasikan reports.
+13. Implementasikan dashboard.
+14. Implementasikan testing.
+15. Implementasikan security.
+16. Implementasikan deployment configuration.
+17. Validasi seluruh acceptance criteria.
+18. Update documentation.
+
+## Execution Rules
+
+- Kerjakan satu fase pada satu waktu.
+- Jangan mengimplementasikan fitur yang belum memiliki dependency.
+- Jangan menandai task complete sebelum testing.
+- Jika testing gagal, perbaiki sebelum melanjutkan.
+- Jangan mengganti business rules tanpa dokumentasi.
+- Jangan membuat data dummy untuk menutupi kegagalan API.
+- Jangan menyembunyikan error.
+- Jangan membuat fitur yang hanya berfungsi di UI tanpa database.
+- Jangan menganggap deployment berhasil jika belum diverifikasi.
+
+Jika tool environment mendukung pengerjaan multi-step, lanjutkan fase yang sudah siap tanpa menunggu persetujuan setelah setiap fase.
+
+Jika ada blocker besar, dokumentasikan dan minta klarifikasi untuk blocker tersebut sambil terus mengerjakan bagian lain.
+
+## Final Deliverables
+
+Setelah implementasi selesai, pastikan tersedia:
+
+- Working application.
+- Database migrations.
+- Seed data.
+- Authentication.
+- Role permission.
+- POS.
+- Inventory.
+- Purchase.
+- Finance.
+- Cash closing.
+- Reports.
+- Dashboard.
+- Tests.
+- Deployment configuration.
+- Documentation.
+- README.
+- UAT results.
+- Known limitations.
+
+## Final Report
+
+Laporkan:
+
+1. Fitur yang sudah selesai.
+2. Fitur yang belum selesai.
+3. Database tables yang tersedia.
+4. API yang tersedia.
+5. Tests yang berhasil.
+6. Tests yang gagal.
+7. Security checks.
+8. Deployment status.
+9. Environment variables yang dibutuhkan.
+10. Cara menjalankan aplikasi.
+11. Cara menjalankan migration.
+12. Cara menjalankan seed.
+13. Cara login owner.
+14. Cara login karyawan.
+15. Known limitations.
+16. Next recommended development phase.
+
+**Mulai sekarang dari PHASE 0, lalu lanjutkan pembangunan aplikasi secara berurutan hingga seluruh fase MVP selesai.**
+
+Jangan berhenti hanya karena dokumentasi selesai.
+
+Bangun aplikasi yang benar-benar dapat digunakan untuk operasional warung makan UMKM.
+
+---
+
+# END OF MASTER PROMPT
