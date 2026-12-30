@@ -2,28 +2,28 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Finexy-Inspired Warm White, Charcoal Black & Coral-Orange Bento Palette
-val FinexyCanvas = Color(0xFFF3F4F6)
+// Warm neutral surfaces with a restrained burnt-orange accent.
+val FinexyCanvas = Color(0xFFF7F6F2)
 val FinexyWhite = Color(0xFFFFFFFF)
-val FinexyPearl = Color(0xFFF7F7F9)
-val FinexyTableHeader = Color(0xFFF5F5F8)
-val FinexyBorder = Color(0xFFE7E7EC)
-val FinexyBorderStrong = Color(0xFFD4D4DC)
+val FinexyPearl = Color(0xFFF4F3EF)
+val FinexyTableHeader = Color(0xFFF1F0EC)
+val FinexyBorder = Color(0xFFE5E3DC)
+val FinexyBorderStrong = Color(0xFFD2D0C8)
 
-// Obsidian Charcoal Black & Neutral Inks
-val FinexyCharcoal = Color(0xFF171719)
-val FinexyCharcoalMid = Color(0xFF232327)
-val FinexyCharcoalSoft = Color(0xFF2E2E34)
-val FinexyInkSecondary = Color(0xFF52525B)
-val FinexyMuted = Color(0xFF71717A)
-val FinexySubtle = Color(0xFFA1A1AA)
+// Charcoal inks
+val FinexyCharcoal = Color(0xFF202521)
+val FinexyCharcoalMid = Color(0xFF303832)
+val FinexyCharcoalSoft = Color(0xFF46504A)
+val FinexyInkSecondary = Color(0xFF535B55)
+val FinexyMuted = Color(0xFF707870)
+val FinexySubtle = Color(0xFF969D96)
 
-// Signature Coral-Orange Gradients & Soft Accents
-val FinexyCoralStart = Color(0xFFFF7A4D)
-val FinexyCoralMid = Color(0xFFF9572B)
-val FinexyCoralEnd = Color(0xFFE63E14)
-val FinexyCoralSoft = Color(0xFFFFF0EB)
-val FinexyCoralBorder = Color(0xFFFECBB9)
+// Burnt-orange brand accent
+val FinexyCoralStart = Color(0xFFE78558)
+val FinexyCoralMid = Color(0xFFC65B34)
+val FinexyCoralEnd = Color(0xFFA84928)
+val FinexyCoralSoft = Color(0xFFFBEEE7)
+val FinexyCoralBorder = Color(0xFFECC9B8)
 
 // Semantic Status & Delta Pills
 val FinexyGreenBg = Color(0xFFE7F8EE)

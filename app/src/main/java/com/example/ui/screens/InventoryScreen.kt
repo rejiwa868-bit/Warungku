@@ -110,7 +110,6 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.bentoFrostedGlass
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoStaggeredReveal
 import java.math.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -152,7 +151,6 @@ fun InventoryScreen(
     val tabs = listOf("Stok Bahan", "Belanja Bahan", "Catatan Stok", "Menu & Resep")
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Floating Frosted Pill Tab Bar
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -161,7 +159,7 @@ fun InventoryScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bentoFrostedGlass(shape = RoundedCornerShape(50)),
+                    .bentoFrostedGlass(shape = RoundedCornerShape(12.dp)),
             ) {
                 LazyRow(
                     contentPadding = PaddingValues(4.dp),
@@ -169,14 +167,14 @@ fun InventoryScreen(
                 ) {
                     itemsIndexed(tabs) { idx, label ->
                         val selected = selectedTab == idx
-                        val shape = RoundedCornerShape(50)
+                        val shape = RoundedCornerShape(10.dp)
                         val pillBg by animateColorAsState(
-                            targetValue = if (selected) FinexyCharcoal else Color.Transparent,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            targetValue = if (selected) FinexyCoralSoft else Color.Transparent,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                             label = "inv_tab_bg",
                         )
                         val pillText by animateColorAsState(
-                            targetValue = if (selected) FinexyWhite else FinexyMuted,
+                            targetValue = if (selected) FinexyCoralMid else FinexyMuted,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                             label = "inv_tab_text",
                         )
@@ -249,12 +247,12 @@ private fun IngredientsStockTab(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            FinexyBentoCard(frosted = true, contentPadding = PaddingValues(12.dp), modifier = Modifier.bentoStaggeredReveal(0)) {
+            FinexyBentoCard(frosted = true, contentPadding = PaddingValues(12.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
@@ -927,7 +925,7 @@ private fun StockMovementsTab(state: WarungUiState) {
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         item {

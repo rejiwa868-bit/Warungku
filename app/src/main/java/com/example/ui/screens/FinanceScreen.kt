@@ -108,7 +108,6 @@ import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.TableHeaderStyle
 import com.example.ui.theme.bentoFrostedGlass
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoStaggeredReveal
 import java.math.BigDecimal
 
 @Composable
@@ -151,7 +150,7 @@ fun FinanceScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bentoFrostedGlass(shape = RoundedCornerShape(50)),
+                    .bentoFrostedGlass(shape = RoundedCornerShape(12.dp)),
             ) {
                 LazyRow(
                     contentPadding = PaddingValues(4.dp),
@@ -159,14 +158,14 @@ fun FinanceScreen(
                 ) {
                     itemsIndexed(tabs) { idx, label ->
                         val selected = selectedTab == idx
-                        val shape = RoundedCornerShape(50)
+                        val shape = RoundedCornerShape(10.dp)
                         val pillBg by animateColorAsState(
-                            targetValue = if (selected) FinexyCharcoal else Color.Transparent,
-                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                            targetValue = if (selected) FinexyCoralSoft else Color.Transparent,
+                            animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                             label = "fin_tab_bg",
                         )
                         val pillText by animateColorAsState(
-                            targetValue = if (selected) FinexyWhite else FinexyMuted,
+                            targetValue = if (selected) FinexyCoralMid else FinexyMuted,
                             animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                             label = "fin_tab_text",
                         )
@@ -211,7 +210,7 @@ private fun AccountsAndLedgerTab(
     val totalTreasury = state.accountBalances.fold(BigDecimal.ZERO) { acc, item -> acc + item.currentBalance }
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -219,7 +218,6 @@ private fun AccountsAndLedgerTab(
             FinexyBentoCard(
                 frosted = true,
                 contentPadding = PaddingValues(16.dp),
-                modifier = Modifier.bentoStaggeredReveal(0),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -227,7 +225,7 @@ private fun AccountsAndLedgerTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("TOTAL KAS & BANK", style = TableHeaderStyle, color = FinexyMuted)
+                        Text("TOTAL SALDO USAHA", style = TableHeaderStyle, color = FinexyMuted)
                         Spacer(Modifier.height(4.dp))
                         AnimatedRupiahText(
                             amount = totalTreasury,
@@ -268,15 +266,9 @@ private fun AccountsAndLedgerTab(
 
         itemsIndexed(state.accountBalances, key = { _, it -> it.accountId }) { idx, acc ->
             val isCoral = acc.accountType == AccountType.QRIS_CLEARING || idx % 2 == 1
-            val codeSuffix = when (acc.accountType) {
-                AccountType.CASH -> "•••• 1010"
-                AccountType.BANK -> "•••• 2045"
-                AccountType.QRIS_CLEARING -> "•••• 3088"
-            }
             FinexyWalletCard(
                 title = "${acc.name} (${acc.accountType.label})",
                 balance = acc.currentBalance,
-                codeLabel = codeSuffix,
                 statusText = if (acc.accountType == AccountType.QRIS_CLEARING) "Belum Cair" else "Aktif",
                 isCoralTheme = isCoral,
                 modifier = Modifier.fillMaxWidth(),
@@ -632,7 +624,7 @@ private fun QrisSettlementTab(
     val net = (gross - fee).max(BigDecimal.ZERO)
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -774,7 +766,7 @@ private fun CashClosingTab(
     val (diff, validation) = FinancialEngine.calculateCashClosingDifference(expectedCash, actualCashVal, closingNote)
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {

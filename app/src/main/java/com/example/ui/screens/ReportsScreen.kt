@@ -84,7 +84,6 @@ import com.example.ui.theme.FinexyRedText
 import com.example.ui.theme.FinexyWhite
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoStaggeredReveal
 import java.math.BigDecimal
 
 @Composable
@@ -139,7 +138,7 @@ fun ReportsScreen(
     val report = state.periodReport ?: state.todayReport
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize().testTag("reports_list"),
     ) {
@@ -156,7 +155,6 @@ fun ReportsScreen(
             item {
                 FinexyCoralHeroCard(
                     contentPadding = PaddingValues(16.dp),
-                    modifier = Modifier.bentoStaggeredReveal(0),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

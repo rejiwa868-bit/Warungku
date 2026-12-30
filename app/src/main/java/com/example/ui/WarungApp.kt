@@ -1,10 +1,6 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -74,9 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -98,7 +92,6 @@ import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.StaffPinScreen
 import com.example.ui.state.WarungViewModel
 import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyBrushes
 import com.example.ui.theme.FinexyCanvas
 import com.example.ui.theme.FinexyCharcoal
 import com.example.ui.theme.FinexyCoralBorder
@@ -109,10 +102,8 @@ import com.example.ui.theme.FinexyPearl
 import com.example.ui.theme.FinexyRedText
 import com.example.ui.theme.FinexyWhite
 import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoFrostedGlass
 import com.example.ui.theme.bentoGradientBorder
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoSheenEffect
 
 enum class WarungDestination(
     val label: String,
@@ -369,8 +360,9 @@ private fun FinexyFloatingTopBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(3.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.05f))
-                .bentoFrostedGlass(shape = RoundedCornerShape(50)),
+                .clip(RoundedCornerShape(14.dp))
+                .background(FinexyWhite)
+                .border(BorderStroke(1.dp, FinexyBorder), RoundedCornerShape(14.dp)),
         ) {
             Row(
                 modifier = Modifier
@@ -387,9 +379,8 @@ private fun FinexyFloatingTopBar(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(CircleShape)
-                            .background(FinexyBrushes.CoralHeroGradient)
-                            .bentoSheenEffect(enabled = true),
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(FinexyCoralMid),
                     ) {
                         Text(
                             text = "W",
@@ -422,7 +413,7 @@ private fun FinexyFloatingTopBar(
                         OutlinedButton(
                             onClick = onOpenRoleSwitcher,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(10.dp),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 containerColor = FinexyPearl,
                                 contentColor = FinexyCharcoal,
@@ -493,80 +484,48 @@ private fun FinexyFloatingBottomPillBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(FinexyWhite)
+            .border(BorderStroke(1.dp, FinexyBorder)),
     ) {
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(7.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.09f))
-                .bentoFrostedGlass(shape = RoundedCornerShape(50)),
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 5.dp, vertical = 5.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                destinations.forEach { dest ->
-                    val selected = currentDest == dest
-                    val itemShape = RoundedCornerShape(50)
-                    val pillBg by animateColorAsState(
-                        targetValue = if (selected) FinexyCharcoal else Color.Transparent,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "nav_pill_bg",
-                    )
-                    val contentColor by animateColorAsState(
-                        targetValue = if (selected) FinexyWhite else FinexyMuted,
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                        label = "nav_pill_fg",
-                    )
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                        label = "nav_pill_scale",
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .minimumInteractiveComponentSize()
-                            .heightIn(min = 48.dp)
-                            .clip(itemShape)
-                            .background(pillBg, itemShape)
-                            .bentoInteractive(
-                                shape = itemShape,
-                                highlightColor = if (selected) FinexyCoralStart else FinexyCharcoal,
-                                onClick = { onSelect(dest) },
-                            )
-                            .testTag(dest.tag),
+            destinations.forEach { dest ->
+                val selected = currentDest == dest
+                val contentColor = if (selected) FinexyCoralMid else FinexyMuted
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
+                        .bentoInteractive(onClick = { onSelect(dest) })
+                        .testTag(dest.tag),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                contentDescription = dest.label,
-                                tint = contentColor,
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .graphicsLayer {
-                                        scaleX = iconScale
-                                        scaleY = iconScale
-                                    },
-                            )
-                            Spacer(Modifier.height(1.dp))
-                            Text(
-                                text = dest.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = contentColor,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Icon(
+                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                            contentDescription = dest.label,
+                            tint = contentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = dest.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = contentColor,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -588,12 +547,11 @@ private fun FinexyFloatingRail(
     ) {
         Surface(
             color = FinexyWhite,
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, FinexyBorder),
             modifier = Modifier
                 .width(72.dp)
-                .fillMaxHeight()
-                .shadow(3.dp, RoundedCornerShape(32.dp), ambientColor = Color.Black.copy(alpha = 0.05f)),
+                .fillMaxHeight(),
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -604,7 +562,7 @@ private fun FinexyFloatingRail(
             ) {
                 destinations.forEach { dest ->
                     val selected = currentDest == dest
-                    val itemShape = RoundedCornerShape(22.dp)
+                    val itemShape = RoundedCornerShape(10.dp)
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
@@ -612,7 +570,7 @@ private fun FinexyFloatingRail(
                             .minimumInteractiveComponentSize()
                             .heightIn(min = 52.dp)
                             .clip(itemShape)
-                            .background(if (selected) FinexyCharcoal else Color.Transparent, itemShape)
+                            .background(if (selected) FinexyCoralSoft else Color.Transparent, itemShape)
                             .bentoInteractive(shape = itemShape, onClick = { onSelect(dest) })
                             .testTag(dest.tag),
                     ) {
@@ -623,14 +581,14 @@ private fun FinexyFloatingRail(
                             Icon(
                                 imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                                 contentDescription = dest.label,
-                                tint = if (selected) FinexyWhite else FinexyMuted,
+                                tint = if (selected) FinexyCoralMid else FinexyMuted,
                                 modifier = Modifier.size(20.dp),
                             )
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = dest.label,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) FinexyWhite else FinexyMuted,
+                                color = if (selected) FinexyCoralMid else FinexyMuted,
                                 maxLines = 1,
                             )
                         }
@@ -640,8 +598,6 @@ private fun FinexyFloatingRail(
         }
     }
 }
-
-private val FinexyCoralStart = Color(0xFFFF7A4D)
 
 @Composable
 fun RoleSwitcherDialog(

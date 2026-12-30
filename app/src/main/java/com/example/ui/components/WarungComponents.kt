@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -46,9 +45,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -63,7 +59,6 @@ import com.example.ui.theme.FinexyAmberBg
 import com.example.ui.theme.FinexyAmberDot
 import com.example.ui.theme.FinexyAmberText
 import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyBrushes
 import com.example.ui.theme.FinexyCharcoal
 import com.example.ui.theme.FinexyCoralBorder
 import com.example.ui.theme.FinexyCoralMid
@@ -80,14 +75,10 @@ import com.example.ui.theme.FinexyRedText
 import com.example.ui.theme.FinexySubtle
 import com.example.ui.theme.FinexyTableHeader
 import com.example.ui.theme.FinexyWhite
-import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneyLargeStyle
 import com.example.ui.theme.MoneyMediumStyle
 import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoFrostedGlass
-import com.example.ui.theme.bentoGradientBorder
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoSheenEffect
 import com.example.ui.theme.finexyShimmer
 import java.math.BigDecimal
 import kotlin.math.roundToLong
@@ -104,22 +95,13 @@ fun FinexyBentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val surfaceColor = if (frosted) FinexyWhite else containerColor
     val baseMod = modifier
-        .shadow(
-            elevation = if (activeBorder) 4.dp else 1.5.dp,
-            shape = shape,
-            ambientColor = Color.Black.copy(alpha = 0.05f),
-            spotColor = Color.Black.copy(alpha = 0.04f),
-        )
-        .then(
-            if (frosted) {
-                Modifier.bentoFrostedGlass(shape = shape, tintColor = containerColor.copy(alpha = 0.90f))
-            } else {
-                Modifier
-                    .clip(shape)
-                    .background(containerColor, shape)
-                    .bentoGradientBorder(active = activeBorder, shape = shape, inactiveColor = borderColor)
-            },
+        .clip(shape)
+        .background(surfaceColor, shape)
+        .border(
+            BorderStroke(if (activeBorder) 1.5.dp else 1.dp, if (activeBorder) FinexyCoralMid else borderColor),
+            shape,
         )
         .then(
             if (onClick != null) {
@@ -142,17 +124,13 @@ fun FinexyCoralHeroCard(
     modifier: Modifier = Modifier,
     shape: Shape = MaterialTheme.shapes.large,
     contentPadding: PaddingValues = PaddingValues(16.dp),
-    enableSheen: Boolean = true,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
-            .shadow(elevation = 5.dp, shape = shape, ambientColor = FinexyCoralMid.copy(alpha = 0.28f), spotColor = FinexyCoralMid.copy(alpha = 0.24f))
             .clip(shape)
-            .background(brush = FinexyBrushes.CoralHeroGradient, shape = shape)
-            .bentoSheenEffect(enabled = enableSheen)
-            .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)), shape)
+            .background(FinexyCoralMid, shape)
             .then(
                 if (onClick != null) {
                     Modifier.bentoInteractive(shape = shape, highlightColor = FinexyWhite, onClick = onClick)
@@ -172,7 +150,6 @@ fun FinexyCoralHeroCard(
 fun FinexyWalletCard(
     title: String,
     balance: BigDecimal,
-    codeLabel: String,
     statusText: String,
     isCoralTheme: Boolean,
     isSelected: Boolean = false,
@@ -180,23 +157,14 @@ fun FinexyWalletCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    val brush = if (isCoralTheme) FinexyBrushes.CoralHeroGradient else FinexyBrushes.CharcoalWalletGradient
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (isSelected) 7.dp else 2.dp,
-                shape = shape,
-                ambientColor = (if (isCoralTheme) FinexyCoralMid else FinexyCharcoal).copy(alpha = 0.28f),
-            )
             .clip(shape)
-            .background(brush = brush, shape = shape)
-            .bentoSheenEffect(enabled = true)
-            .bentoGradientBorder(
-                active = isSelected,
-                shape = shape,
-                inactiveColor = Color.White.copy(alpha = 0.18f),
-                activeWidth = 2.dp,
+            .background(FinexyWhite, shape)
+            .border(
+                BorderStroke(if (isSelected) 1.5.dp else 1.dp, if (isSelected) FinexyCoralMid else FinexyBorder),
+                shape,
             )
             .then(
                 if (onClick != null) {
@@ -204,25 +172,6 @@ fun FinexyWalletCard(
                 } else Modifier,
             ),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val cell = 24.dp.toPx()
-            drawRect(
-                color = Color.White.copy(alpha = 0.06f),
-                topLeft = Offset(size.width * 0.56f, size.height * 0.18f),
-                size = androidx.compose.ui.geometry.Size(cell, cell),
-            )
-            drawRect(
-                color = Color.White.copy(alpha = 0.045f),
-                topLeft = Offset(size.width * 0.56f + cell + 4.dp.toPx(), size.height * 0.18f),
-                size = androidx.compose.ui.geometry.Size(cell, cell),
-            )
-            drawCircle(
-                color = Color.White.copy(alpha = 0.07f),
-                radius = size.height * 0.45f,
-                center = Offset(size.width * 0.92f, size.height * 0.85f),
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -235,39 +184,32 @@ fun FinexyWalletCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Outlined.Contactless,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.88f),
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (isCoralTheme) FinexyCoralSoft else FinexyPearl),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Contactless,
+                            contentDescription = null,
+                            tint = if (isCoralTheme) FinexyCoralMid else FinexyCharcoal,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
                     Surface(
-                        color = Color.White.copy(alpha = 0.22f),
-                        border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.28f)),
-                        shape = RoundedCornerShape(50),
+                        color = if (statusText == "Belum Cair") FinexyAmberBg else FinexyGreenBg,
+                        shape = RoundedCornerShape(8.dp),
                     ) {
                         Text(
                             text = statusText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = FinexyWhite,
+                            color = if (statusText == "Belum Cair") FinexyAmberText else FinexyGreenText,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(FinexyCoralMid.copy(alpha = 0.92f)),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(16.dp)
-                            .clip(CircleShape)
-                            .background(Color(0xFFFBBF24).copy(alpha = 0.88f)),
-                    )
                 }
             }
 
@@ -277,36 +219,18 @@ fun FinexyWalletCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.82f),
+                    color = FinexyInkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(2.dp))
                 AnimatedRupiahText(
                     amount = balance,
-                    color = FinexyWhite,
+                    color = FinexyCharcoal,
                     large = true,
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = codeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = JetBrainsMono,
-                    color = Color.White.copy(alpha = 0.75f),
-                )
-                Text(
-                    text = "WARUNGKU",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.78f),
-                )
-            }
         }
     }
 }
@@ -454,28 +378,21 @@ fun KpiMetricCard(
     modifier: Modifier = Modifier,
 ) {
     val shape = MaterialTheme.shapes.medium
-    val isCoral = coralHero || darkStyle
-    val bgBrush: Brush = if (isCoral) {
-        FinexyBrushes.CoralHeroGradient
-    } else {
-        FinexyBrushes.PearlSubtleGradient
+    val containerColor = when {
+        darkStyle -> FinexyCharcoal
+        coralHero -> FinexyCoralSoft
+        else -> FinexyWhite
     }
-    val borderColor = if (isCoral) Color.White.copy(alpha = 0.25f) else FinexyBorder
+    val contentColor = if (darkStyle) FinexyWhite else FinexyCharcoal
 
     Box(
         modifier = modifier
-            .then(
-                if (isCoral) {
-                    Modifier.shadow(4.dp, shape, ambientColor = FinexyCoralMid.copy(alpha = 0.24f))
-                } else Modifier,
-            )
             .clip(shape)
-            .background(brush = bgBrush, shape = shape)
-            .then(if (isCoral) Modifier.bentoSheenEffect(enabled = true) else Modifier)
-            .border(BorderStroke(1.dp, borderColor), shape = shape)
+            .background(containerColor, shape)
+            .border(BorderStroke(1.dp, if (darkStyle) FinexyCharcoal else FinexyBorder), shape)
             .then(
                 if (onClick != null) {
-                    Modifier.bentoInteractive(shape = shape, highlightColor = if (isCoral) FinexyWhite else FinexyCoralMid, onClick = onClick)
+                    Modifier.bentoInteractive(shape = shape, highlightColor = FinexyCoralMid, onClick = onClick)
                 } else Modifier,
             ),
     ) {
@@ -494,7 +411,7 @@ fun KpiMetricCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (isCoral) Color.White.copy(alpha = 0.92f) else FinexyInkSecondary,
+                    color = if (darkStyle) FinexySubtle else FinexyInkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -504,24 +421,14 @@ fun KpiMetricCard(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isCoral) Color.White.copy(alpha = 0.24f)
-                                else FinexyWhite.copy(alpha = 0.9f),
-                            )
-                            .border(
-                                BorderStroke(
-                                    1.dp,
-                                    if (isCoral) Color.White.copy(alpha = 0.32f) else FinexyBorder,
-                                ),
-                                CircleShape,
-                            ),
+                            .size(30.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(if (coralHero) FinexyWhite else FinexyPearl),
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
-                            tint = if (isCoral) FinexyWhite else FinexyCharcoal,
+                            tint = if (darkStyle) FinexyWhite else if (coralHero) FinexyCoralMid else FinexyCharcoal,
                             modifier = Modifier.size(15.dp),
                         )
                     }
@@ -533,44 +440,32 @@ fun KpiMetricCard(
                 if (numericAmount != null) {
                     AnimatedRupiahText(
                         amount = numericAmount,
-                        color = if (isCoral) FinexyWhite else FinexyCharcoal,
+                        color = contentColor,
                         large = true,
                     )
                 } else {
                     Text(
                         text = value,
                         style = MoneyLargeStyle,
-                        color = if (isCoral) FinexyWhite else FinexyCharcoal,
+                        color = contentColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(Modifier.height(6.dp))
-                    Surface(
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
                         color = when {
-                            isCoral -> Color.White.copy(alpha = 0.22f)
-                            isPositiveDelta -> FinexyGreenBg
-                            accentColor == FinexyRedText -> FinexyRedBg
-                            else -> FinexyAmberBg
+                            darkStyle -> FinexySubtle
+                            isPositiveDelta -> FinexyGreenText
+                            accentColor == FinexyRedText -> FinexyRedText
+                            else -> FinexyAmberText
                         },
-                        border = if (isCoral) BorderStroke(0.6.dp, Color.White.copy(alpha = 0.25f)) else null,
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = when {
-                                isCoral -> FinexyWhite
-                                isPositiveDelta -> FinexyGreenText
-                                accentColor == FinexyRedText -> FinexyRedText
-                                else -> FinexyAmberText
-                            },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }

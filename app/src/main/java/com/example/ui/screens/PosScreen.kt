@@ -102,7 +102,6 @@ import com.example.ui.components.RupiahAmountText
 import com.example.ui.components.StatusBadge
 import com.example.ui.state.WarungUiState
 import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyBrushes
 import com.example.ui.theme.FinexyCharcoal
 import com.example.ui.theme.FinexyCoralBorder
 import com.example.ui.theme.FinexyCoralMid
@@ -120,7 +119,6 @@ import com.example.ui.theme.TableHeaderStyle
 import com.example.ui.theme.bentoFrostedGlass
 import com.example.ui.theme.bentoGradientBorder
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoSheenEffect
 import java.math.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -162,7 +160,7 @@ fun PosScreen(
     var showCheckoutSheet by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Floating Pill Segment Switcher
+        // POS and order-history tabs
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -171,7 +169,7 @@ fun PosScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .bentoFrostedGlass(shape = RoundedCornerShape(50)),
+                    .bentoFrostedGlass(shape = RoundedCornerShape(12.dp)),
             ) {
                 Row(
                     modifier = Modifier
@@ -249,8 +247,7 @@ fun PosScreen(
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .shadow(8.dp, barShape, ambientColor = FinexyCharcoal.copy(alpha = 0.25f))
                                     .clip(barShape)
-                                    .background(FinexyBrushes.CharcoalWalletGradient, barShape)
-                                    .bentoSheenEffect(enabled = true)
+                                    .background(FinexyCharcoal, barShape)
                                     .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), barShape)
                                     .bentoInteractive(shape = barShape, highlightColor = FinexyCoralStart) {
                                         showCheckoutSheet = true
@@ -270,7 +267,7 @@ fun PosScreen(
                                             modifier = Modifier
                                                 .size(38.dp)
                                                 .clip(CircleShape)
-                                                .background(FinexyBrushes.CoralHeroGradient),
+                                                .background(FinexyCoralMid),
                                         ) {
                                             Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = FinexyWhite, modifier = Modifier.size(18.dp))
                                         }
@@ -352,14 +349,14 @@ private fun PosSegmentPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(10.dp)
     val bg by animateColorAsState(
-        targetValue = if (selected) FinexyCharcoal else Color.Transparent,
+        targetValue = if (selected) FinexyCoralSoft else Color.Transparent,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "pos_seg_bg",
     )
     val fg by animateColorAsState(
-        targetValue = if (selected) FinexyWhite else FinexyMuted,
+        targetValue = if (selected) FinexyCoralMid else FinexyMuted,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "pos_seg_fg",
     )

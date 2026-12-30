@@ -79,7 +79,6 @@ import com.example.ui.theme.FinexyCharcoal
 import com.example.ui.theme.FinexyCoralBorder
 import com.example.ui.theme.FinexyCoralMid
 import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyGreenBg
 import com.example.ui.theme.FinexyGreenText
 import com.example.ui.theme.FinexyMuted
 import com.example.ui.theme.FinexyPearl
@@ -88,7 +87,6 @@ import com.example.ui.theme.FinexyWhite
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.bentoInteractive
-import com.example.ui.theme.bentoStaggeredReveal
 import java.math.BigDecimal
 
 @Composable
@@ -139,17 +137,16 @@ fun DashboardScreen(
     var selectedWalletCard by remember { mutableIntStateOf(0) }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        // 1. Finexy Editorial Greeting Header
+        // Dashboard header
         item {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-                    .bentoStaggeredReveal(0),
+                    .padding(horizontal = 4.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -157,7 +154,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Selamat pagi, ${state.activeStaff?.name?.substringBefore(" (") ?: "Owner"}",
+                        text = "Ringkasan usaha",
                         style = MaterialTheme.typography.headlineMedium,
                         color = FinexyCharcoal,
                         maxLines = 1,
@@ -190,12 +187,11 @@ fun DashboardScreen(
             }
         }
 
-        // 2. Finexy Total Balance Bento Card + Dual Pill CTAs + Embedded Wallets
+        // Cash overview and shortcuts
         item {
             FinexyBentoCard(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoStaggeredReveal(1),
+                    .fillMaxWidth(),
                 frosted = true,
                 contentPadding = PaddingValues(16.dp),
             ) {
@@ -205,23 +201,10 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "Total Kas & Bank",
+                        text = "Total saldo usaha",
                         style = MaterialTheme.typography.labelMedium,
                         color = FinexyMuted,
                     )
-                    Surface(
-                        color = FinexyPearl,
-                        border = BorderStroke(1.dp, FinexyBorder),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            text = "IDR • AKTIF",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyCharcoal,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                        )
-                    }
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -232,13 +215,13 @@ fun DashboardScreen(
                 )
                 Spacer(Modifier.height(6.dp))
                 Surface(
-                    color = FinexyGreenBg,
-                    shape = RoundedCornerShape(50),
+                    color = FinexyPearl,
+                    shape = RoundedCornerShape(8.dp),
                 ) {
                     Text(
-                        text = "↑ ${report?.txCount ?: 0} transaksi tercatat hari ini",
+                        text = "${report?.txCount ?: 0} transaksi tercatat hari ini",
                         style = MaterialTheme.typography.labelSmall,
-                        color = FinexyGreenText,
+                        color = FinexyInkSecondary,
                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                     )
                 }
@@ -250,7 +233,7 @@ fun DashboardScreen(
                 ) {
                     Button(
                         onClick = onNavigateToPos,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = FinexyCharcoal,
                             contentColor = FinexyWhite,
@@ -258,7 +241,7 @@ fun DashboardScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .bentoInteractive(shape = RoundedCornerShape(50), highlightColor = FinexyCoralMid)
+                            .bentoInteractive(shape = RoundedCornerShape(12.dp), highlightColor = FinexyCoralMid)
                             .testTag("dash_goto_pos"),
                     ) {
                         Icon(Icons.Outlined.PointOfSale, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -267,7 +250,7 @@ fun DashboardScreen(
                     }
                     OutlinedButton(
                         onClick = onNavigateToFinance,
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, FinexyBorder),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = FinexyWhite,
@@ -276,7 +259,7 @@ fun DashboardScreen(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .bentoInteractive(shape = RoundedCornerShape(50), highlightColor = FinexyCharcoal)
+                            .bentoInteractive(shape = RoundedCornerShape(12.dp), highlightColor = FinexyCharcoal)
                             .testTag("dash_goto_closing"),
                     ) {
                         Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(17.dp))
@@ -339,8 +322,7 @@ fun DashboardScreen(
             val profitLabel = if (report?.cogsIsEstimated == true) "Estimasi Laba" else "Laba Bersih"
             FinexyBentoCard(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoStaggeredReveal(2),
+                    .fillMaxWidth(),
                 contentPadding = PaddingValues(12.dp),
             ) {
                 Row(
@@ -470,8 +452,7 @@ fun DashboardScreen(
                 primaryLegend = "Pemasukan / Saldo",
                 hatchedLegend = "Modal & Biaya",
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoStaggeredReveal(3),
+                    .fillMaxWidth(),
             )
         }
 
@@ -489,8 +470,7 @@ fun DashboardScreen(
                 limitLabel = Formatters.formatRupiah(budgetLimit),
                 progress = ratio,
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoStaggeredReveal(4),
+                    .fillMaxWidth(),
             )
         }
 
@@ -498,8 +478,7 @@ fun DashboardScreen(
         item {
             FinexyBentoCard(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoStaggeredReveal(5),
+                    .fillMaxWidth(),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 FinexySectionHeader(
@@ -530,7 +509,6 @@ fun DashboardScreen(
                     FinexyWalletCard(
                         title = "Laci Kas Tunai",
                         balance = cashBalance,
-                        codeLabel = "•••• 1010",
                         statusText = "Aktif",
                         isCoralTheme = false,
                         isSelected = selectedWalletCard == 0,
@@ -540,7 +518,6 @@ fun DashboardScreen(
                     FinexyWalletCard(
                         title = "Bank & QRIS",
                         balance = bankBalance + qrisBalance,
-                        codeLabel = "•••• 2045",
                         statusText = "Aktif",
                         isCoralTheme = true,
                         isSelected = selectedWalletCard == 1,
@@ -556,8 +533,7 @@ fun DashboardScreen(
             item {
                 FinexyBentoCard(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .bentoStaggeredReveal(6),
+                        .fillMaxWidth(),
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     FinexySectionHeader(
@@ -634,13 +610,11 @@ fun DashboardScreen(
                 EmptyStateView(
                     title = "Belum Ada Penjualan Hari Ini",
                     description = "Daftar menu terlaris dan aktivitas akan muncul otomatis setelah transaksi kasir pertama selesai.",
-                    modifier = Modifier.bentoStaggeredReveal(6),
                 )
             } else {
                 FinexyBentoCard(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .bentoStaggeredReveal(6),
+                        .fillMaxWidth(),
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     FinexySectionHeader(
