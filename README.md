@@ -41,6 +41,10 @@ flutter build apk --release \
 
 Jangan masukkan service-role key ke dalam aplikasi Android.
 
+## Struktur Flutter
+
+Bootstrap, dependency Riverpod, shell, dan controller aplikasi berada di `flutter/lib/app/`; adapter Supabase/preview berada di `flutter/lib/data/`; komponen tampilan bersama di `flutter/lib/core/design_system/`; dan layar dikelompokkan per area bisnis di `flutter/lib/features/`. Controller lintas fitur dan repository Supabase masih dipertahankan sebagai batas migrasi agar perilaku preview serta kontrak backend tidak berubah; detail dan tahapan berikutnya ada di [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
 ## Setup Supabase
 
 1. **Jalankan Migrasi & Seed Database**:

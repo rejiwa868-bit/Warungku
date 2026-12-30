@@ -2,31 +2,23 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
-import '../core/financial_engine.dart';
-import '../core/values.dart';
-import '../data/preview_seed.dart';
-import '../data/warung_repository.dart';
+import '../dependencies.dart';
+import '../../core/financial_engine.dart';
+import '../../core/values.dart';
+import '../../data/local/preview_seed.dart';
+import '../../data/supabase/warung_repository.dart';
 
 const previewDataKey = 'warungku_preview_snapshot_v1';
 const sessionModeKey = 'warungku_app_mode';
 const activeStaffKey = 'warungku_active_staff';
 const _uuid = Uuid();
 
-final sharedPreferencesProvider = Provider<SharedPreferences>(
-  (_) => throw StateError('SharedPreferences belum tersedia.'),
-);
-final supabaseClientProvider = Provider<SupabaseClient?>((_) => null);
-final repositoryProvider = Provider<WarungRepository?>((ref) {
-  final client = ref.watch(supabaseClientProvider);
-  return client == null ? null : WarungRepository(client);
-});
 final warungControllerProvider = StateNotifierProvider<WarungController, WarungState>((ref) {
   final controller = WarungController(
     ref.watch(sharedPreferencesProvider),
-    ref.watch(repositoryProvider),
+    ref.watch(warungRepositoryProvider),
   );
   controller.bootstrap();
   return controller;

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'shared_widgets.dart';
+import '../../../core/design_system/widgets.dart';
 
 class CloudLoginScreen extends StatefulWidget {
   const CloudLoginScreen({required this.onLogin, this.error, super.key});

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../state/warung_controller.dart';
-import 'auth_screens.dart';
-import 'screens.dart';
+import '../../features/auth/presentation/auth_screens.dart';
+import '../application/warung_controller.dart';
+import '../../ui/screens.dart';
 
 class WarungRoot extends ConsumerWidget {
   const WarungRoot({super.key});

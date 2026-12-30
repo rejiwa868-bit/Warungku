@@ -1,4 +1,4 @@
-import '../core/values.dart';
+import '../../core/values.dart';
 
 class PreviewSeed {
   static Map<String, List<Map<String, dynamic>>> create() {
