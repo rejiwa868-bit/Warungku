@@ -1,12 +1,10 @@
 package com.example.ui.screens
 
 import android.content.Intent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,10 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +28,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +41,7 @@ import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ShoppingCart
+import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +60,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -71,14 +71,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.core.FinancialEngine
 import com.example.core.Formatters
@@ -90,35 +88,29 @@ import com.example.domain.PaymentSplit
 import com.example.domain.SaleRecord
 import com.example.domain.UserRole
 import com.example.ui.components.AnimatedRupiahText
-import com.example.ui.components.BadgeTone
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
-import com.example.ui.components.FinexyBentoCard
-import com.example.ui.components.FinexyTableHeaderBar
-import com.example.ui.components.FinexyTableHeaderText
 import com.example.ui.components.LoadingStateView
+import com.example.ui.components.MenuThumbnail
 import com.example.ui.components.PermissionDeniedView
+import com.example.ui.components.PosHairlineDivider
+import com.example.ui.components.PosUnderlineTabs
 import com.example.ui.components.RupiahAmountText
-import com.example.ui.components.StatusBadge
 import com.example.ui.state.WarungUiState
-import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyCharcoal
-import com.example.ui.theme.FinexyCoralBorder
-import com.example.ui.theme.FinexyCoralMid
-import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyCoralStart
-import com.example.ui.theme.FinexyGreenText
-import com.example.ui.theme.FinexyMuted
-import com.example.ui.theme.FinexyPearl
-import com.example.ui.theme.FinexyRedText
-import com.example.ui.theme.FinexySubtle
-import com.example.ui.theme.FinexyWhite
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneyMediumStyle
-import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoFrostedGlass
-import com.example.ui.theme.bentoGradientBorder
-import com.example.ui.theme.bentoInteractive
+import com.example.ui.theme.MoneySmallStyle
+import com.example.ui.theme.PosAccent
+import com.example.ui.theme.PosBorder
+import com.example.ui.theme.PosBorderStrong
+import com.example.ui.theme.PosCanvas
+import com.example.ui.theme.PosInk
+import com.example.ui.theme.PosInkSecondary
+import com.example.ui.theme.PosMuted
+import com.example.ui.theme.PosNegative
+import com.example.ui.theme.PosPositive
+import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.PosSurface
 import java.math.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -140,15 +132,15 @@ fun PosScreen(
     val activeRole = state.activeStaff?.role
     if (activeRole == UserRole.INVENTORY) {
         PermissionDeniedView(
-            title = "Khusus Kasir & Owner",
-            description = "Akun Stok & Dapur tidak memiliki akses kasir. Ganti ke PIN Kasir atau Owner untuk membuka POS.",
+            title = "Khusus Kasir & Pemilik",
+            description = "Akun Staf Stok tidak memiliki akses kasir. Ganti ke akun Kasir atau Pemilik untuk membuka Kasir.",
             onSwitchRole = onRequestSwitchRole,
         )
         return
     }
 
     if (state.isDataLoading && state.menus.isEmpty()) {
-        LoadingStateView("Memuat katalog menu kasir...")
+        LoadingStateView("Menyiapkan daftar menu kasir...")
         return
     }
     if (state.dataError != null && state.menus.isEmpty()) {
@@ -159,64 +151,41 @@ fun PosScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var showCheckoutSheet by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // POS and order-history tabs
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .bentoFrostedGlass(shape = RoundedCornerShape(12.dp)),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    PosSegmentPill(
-                        label = "Kasir POS",
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pos_tab_new"),
-                    )
-                    PosSegmentPill(
-                        label = "Riwayat (${state.sales.size})",
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("pos_tab_history"),
-                    )
-                }
-            }
-        }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PosCanvas),
+    ) {
+        PosUnderlineTabs(
+            tabs = listOf("Kasir", "Riwayat (${state.sales.size})"),
+            selectedIndex = selectedTab,
+            onSelect = { selectedTab = it },
+            tabTag = { idx -> if (idx == 0) "pos_tab_new" else "pos_tab_history" },
+        )
 
         if (selectedTab == 0) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isWide = maxWidth >= 820.dp
                 if (isWide) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(modifier = Modifier.weight(0.6f).fillMaxHeight()) {
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .weight(0.62f)
+                                .fillMaxHeight(),
+                        ) {
                             PosMenuCatalog(
                                 state = state,
                                 onSelectCategory = onSelectCategory,
                                 onAddToCart = onAddToCart,
+                                onUpdateQty = onUpdateQty,
                             )
                         }
-                        FinexyBentoCard(
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.weight(0.4f).fillMaxHeight(),
+                        VerticalDivider(thickness = 1.dp, color = PosBorder)
+                        Box(
+                            modifier = Modifier
+                                .weight(0.38f)
+                                .fillMaxHeight()
+                                .background(PosSurface),
                         ) {
                             PosCheckoutPanel(
                                 state = state,
@@ -236,58 +205,52 @@ fun PosScreen(
                             state = state,
                             onSelectCategory = onSelectCategory,
                             onAddToCart = onAddToCart,
-                            bottomPadding = if (totalQty > 0) 94.dp else 16.dp,
+                            onUpdateQty = onUpdateQty,
+                            bottomPadding = if (totalQty > 0) 88.dp else 16.dp,
                         )
                         if (totalQty > 0) {
-                            val barShape = RoundedCornerShape(50)
-                            Box(
+                            Surface(
+                                color = PosInk,
+                                shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    .shadow(8.dp, barShape, ambientColor = FinexyCharcoal.copy(alpha = 0.25f))
-                                    .clip(barShape)
-                                    .background(FinexyCharcoal, barShape)
-                                    .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)), barShape)
-                                    .bentoInteractive(shape = barShape, highlightColor = FinexyCoralStart) {
-                                        showCheckoutSheet = true
-                                    }
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                                    .heightIn(min = 56.dp)
+                                    .clickable { showCheckoutSheet = true }
                                     .testTag("pos_open_cart_button"),
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(CircleShape)
-                                                .background(FinexyCoralMid),
+                                        Surface(
+                                            color = PosAccent,
+                                            shape = RoundedCornerShape(6.dp),
                                         ) {
-                                            Icon(Icons.Outlined.ShoppingCart, contentDescription = null, tint = FinexyWhite, modifier = Modifier.size(18.dp))
-                                        }
-                                        Spacer(Modifier.width(10.dp))
-                                        Column {
                                             Text(
-                                                "$totalQty Item di Pesanan",
-                                                style = MaterialTheme.typography.labelLarge,
-                                                color = FinexyWhite,
-                                            )
-                                            Text(
-                                                "Ketuk untuk bayar",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = FinexySubtle,
+                                                text = "$totalQty",
+                                                style = MoneySmallStyle,
+                                                fontWeight = FontWeight.Bold,
+                                                color = PosSurface,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                                             )
                                         }
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = "Lihat Pesanan",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = PosSurface,
+                                        )
                                     }
                                     AnimatedRupiahText(
                                         amount = cartTotals.netTotal,
-                                        color = FinexyWhite,
+                                        color = PosSurface,
+                                        style = MoneyMediumStyle,
                                     )
                                 }
                             }
@@ -296,7 +259,8 @@ fun PosScreen(
 
                     if (showCheckoutSheet) {
                         ModalBottomSheet(
-                            containerColor = FinexyWhite,
+                            containerColor = PosSurface,
+                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
                             onDismissRequest = { showCheckoutSheet = false },
                         ) {
                             PosCheckoutPanel(
@@ -312,7 +276,7 @@ fun PosScreen(
                                     onCompleteSale(splits)
                                     showCheckoutSheet = false
                                 },
-                                modifier = Modifier.height(620.dp),
+                                modifier = Modifier.heightIn(max = 620.dp),
                             )
                         }
                     }
@@ -343,89 +307,56 @@ fun PosScreen(
 }
 
 @Composable
-private fun PosSegmentPill(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(10.dp)
-    val bg by animateColorAsState(
-        targetValue = if (selected) FinexyCoralSoft else Color.Transparent,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "pos_seg_bg",
-    )
-    val fg by animateColorAsState(
-        targetValue = if (selected) FinexyCoralMid else FinexyMuted,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "pos_seg_fg",
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .clip(shape)
-            .background(bg, shape)
-            .bentoInteractive(shape = shape, highlightColor = FinexyCoralMid, onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 12.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = fg,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-@Composable
 private fun PosMenuCatalog(
     state: WarungUiState,
     onSelectCategory: (String?) -> Unit,
     onAddToCart: (MenuItem) -> Unit,
-    bottomPadding: androidx.compose.ui.unit.Dp = 16.dp,
+    onUpdateQty: (String, Int) -> Unit,
+    bottomPadding: Dp = 16.dp,
 ) {
     var searchQuery by remember { mutableStateOf("") }
-    val activeMenus = state.menus.filter { it.isActive }
-    val catFiltered = if (state.selectedMenuCategoryId == null) {
-        activeMenus
-    } else {
-        activeMenus.filter { it.categoryId == state.selectedMenuCategoryId }
+    val activeMenus = remember(state.menus) { state.menus.filter { it.isActive } }
+    val catFiltered = remember(activeMenus, state.selectedMenuCategoryId) {
+        if (state.selectedMenuCategoryId == null) {
+            activeMenus
+        } else {
+            activeMenus.filter { it.categoryId == state.selectedMenuCategoryId }
+        }
     }
-    val filteredMenus = if (searchQuery.isBlank()) {
-        catFiltered
-    } else {
-        catFiltered.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    val filteredMenus = remember(catFiltered, searchQuery) {
+        if (searchQuery.isBlank()) catFiltered
+        else catFiltered.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
-    val cartQtyMap = state.cartItems.associate { it.menu.id to it.qty }
+    val cartQtyMap = remember(state.cartItems) { state.cartItems.associate { it.menu.id to it.qty } }
     val categoryNameMap = remember(state.menuCategories) { state.menuCategories.associate { it.id to it.name } }
-    val catColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = FinexyCharcoal,
-        selectedLabelColor = FinexyWhite,
-        containerColor = FinexyWhite,
-        labelColor = FinexyMuted,
+
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = PosInk,
+        selectedLabelColor = PosSurface,
+        containerColor = PosSubtleBg,
+        labelColor = PosInkSecondary,
     )
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp),
+                .background(PosSurface)
+                .padding(top = 12.dp, bottom = 4.dp),
         ) {
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Cari nama menu...") },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = FinexyMuted) },
+                placeholder = { Text("Cari nama menu...", color = PosMuted) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = PosMuted) },
                 singleLine = true,
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = 16.dp),
             )
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 item {
@@ -433,13 +364,13 @@ private fun PosMenuCatalog(
                         selected = state.selectedMenuCategoryId == null,
                         onClick = { onSelectCategory(null) },
                         label = { Text("Semua (${activeMenus.size})") },
-                        shape = RoundedCornerShape(50),
-                        colors = catColors,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = state.selectedMenuCategoryId == null,
-                            borderColor = FinexyBorder,
-                            selectedBorderColor = FinexyCharcoal,
+                            borderColor = PosBorder,
+                            selectedBorderColor = PosInk,
                         ),
                         modifier = Modifier.testTag("pos_cat_all"),
                     )
@@ -449,17 +380,18 @@ private fun PosMenuCatalog(
                         selected = state.selectedMenuCategoryId == cat.id,
                         onClick = { onSelectCategory(cat.id) },
                         label = { Text(cat.name) },
-                        shape = RoundedCornerShape(50),
-                        colors = catColors,
+                        shape = RoundedCornerShape(8.dp),
+                        colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = state.selectedMenuCategoryId == cat.id,
-                            borderColor = FinexyBorder,
-                            selectedBorderColor = FinexyCharcoal,
+                            borderColor = PosBorder,
+                            selectedBorderColor = PosInk,
                         ),
                     )
                 }
             }
+            HorizontalDivider(thickness = 1.dp, color = PosBorder)
         }
 
         if (filteredMenus.isEmpty()) {
@@ -467,72 +399,166 @@ private fun PosMenuCatalog(
                 title = "Menu Tidak Ditemukan",
                 description = "Ubah kata kunci pencarian atau pilih kategori menu lain.",
                 icon = Icons.Outlined.RestaurantMenu,
-                modifier = Modifier.padding(12.dp),
+                modifier = Modifier.padding(top = 12.dp),
             )
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(minSize = 156.dp),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = bottomPadding, top = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(filteredMenus, key = { it.id }) { menu ->
                     val inCartQty = cartQtyMap[menu.id] ?: 0
                     val isSelected = inCartQty > 0
-                    val cardShape = MaterialTheme.shapes.large
-                    Box(
+                    val cardShape = RoundedCornerShape(10.dp)
+                    val categoryName = categoryNameMap[menu.categoryId] ?: "Menu"
+
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(
-                                elevation = if (isSelected) 4.dp else 1.dp,
-                                shape = cardShape,
-                                ambientColor = Color.Black.copy(alpha = 0.05f),
-                            )
                             .clip(cardShape)
-                            .background(if (isSelected) FinexyCoralSoft else FinexyWhite, cardShape)
-                            .bentoGradientBorder(active = isSelected, shape = cardShape, inactiveColor = FinexyBorder)
-                            .bentoInteractive(shape = cardShape, highlightColor = FinexyCoralMid) { onAddToCart(menu) }
+                            .background(PosSurface, cardShape)
+                            .border(
+                                BorderStroke(
+                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                    color = if (isSelected) PosInk else PosBorder,
+                                ),
+                                shape = cardShape,
+                            )
+                            .clickable { onAddToCart(menu) }
                             .testTag("pos_menu_card_${menu.id}"),
                     ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            MenuThumbnail(
+                                categoryId = menu.categoryId,
+                                categoryName = categoryName,
+                                menuName = menu.name,
+                                imageUrl = menu.imageUrl,
+                                contentDescription = menu.name,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(4f / 3f),
+                            )
+                            if (isSelected) {
                                 Surface(
-                                    color = if (isSelected) FinexyWhite else FinexyPearl,
-                                    shape = RoundedCornerShape(50),
+                                    color = PosAccent,
+                                    shape = RoundedCornerShape(6.dp),
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(8.dp),
                                 ) {
                                     Text(
-                                        text = (categoryNameMap[menu.categoryId] ?: "Menu"),
-                                        style = TableHeaderStyle,
-                                        color = if (isSelected) FinexyCoralMid else FinexyMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        text = "${inCartQty}x",
+                                        style = MoneySmallStyle,
+                                        fontWeight = FontWeight.Bold,
+                                        color = PosSurface,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                                     )
                                 }
-                                if (isSelected) {
-                                    Spacer(Modifier.width(4.dp))
-                                    StatusBadge(text = "${inCartQty}x", tone = BadgeTone.EXECUTIVE)
-                                }
                             }
-                            Spacer(Modifier.height(8.dp))
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
+                        ) {
                             Text(
                                 text = menu.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = FinexyCharcoal,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = PosInk,
                                 maxLines = 2,
+                                minLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.height(10.dp))
-                            HorizontalDivider(color = if (isSelected) FinexyCoralBorder else FinexyBorder)
-                            Spacer(Modifier.height(8.dp))
-                            RupiahAmountText(
-                                amount = menu.price,
-                                color = if (isSelected) FinexyCoralMid else FinexyCharcoal,
-                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = Formatters.formatRupiah(menu.price),
+                                    style = MoneySmallStyle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isSelected) PosAccent else PosInkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                if (isSelected) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(48.dp)
+                                                .clickable { onUpdateQty(menu.id, -1) },
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(PosSubtleBg),
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.Remove,
+                                                    contentDescription = "Kurangi ${menu.name}",
+                                                    tint = PosInk,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .size(48.dp)
+                                                .clickable { onUpdateQty(menu.id, 1) },
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .size(30.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(PosInk),
+                                            ) {
+                                                Icon(
+                                                    Icons.Outlined.Add,
+                                                    contentDescription = "Tambah ${menu.name}",
+                                                    tint = PosSurface,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                } else {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(48.dp)
+                                            .clickable { onAddToCart(menu) },
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(PosSubtleBg),
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Add,
+                                                contentDescription = "Tambah ${menu.name} ke pesanan",
+                                                tint = PosInk,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -572,9 +598,8 @@ private fun PosCheckoutPanel(
         splitTransferInput,
     ) {
         if (!splitMode) {
-            if (totals.netTotal > BigDecimal.ZERO) {
-                listOf(PaymentSplit(singleMethod, totals.netTotal))
-            } else emptyList()
+            if (totals.netTotal > BigDecimal.ZERO) listOf(PaymentSplit(singleMethod, totals.netTotal))
+            else emptyList()
         } else {
             buildList {
                 splitCashInput.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }?.let {
@@ -598,90 +623,93 @@ private fun PosCheckoutPanel(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text("RINCIAN PESANAN", style = TableHeaderStyle, color = FinexyCoralMid)
-                Text("Pembayaran Kasir", style = MaterialTheme.typography.titleLarge, color = FinexyCharcoal)
-            }
+            Text(
+                text = "Pesanan Saat Ini",
+                style = MaterialTheme.typography.headlineSmall,
+                color = PosInk,
+            )
             if (state.cartItems.isNotEmpty()) {
-                TextButton(onClick = onClearCart) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(17.dp), tint = FinexyRedText)
+                TextButton(
+                    onClick = onClearCart,
+                    modifier = Modifier.minimumInteractiveComponentSize(),
+                ) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = PosNegative)
                     Spacer(Modifier.width(4.dp))
-                    Text("Kosongkan", color = FinexyRedText)
+                    Text("Kosongkan", color = PosNegative, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
         if (state.cartItems.isEmpty()) {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             EmptyStateView(
                 title = "Belum Ada Pesanan",
-                description = "Ketuk menu pada daftar untuk mulai membuat pesanan.",
-                icon = Icons.Outlined.ShoppingCart,
+                description = "Ketuk menu pada katalog untuk menambahkan pesanan.",
+                icon = Icons.Outlined.ShoppingBag,
             )
             return
         }
 
-        Spacer(Modifier.height(10.dp))
-        FinexyBentoCard(
-            containerColor = FinexyPearl,
-            contentPadding = PaddingValues(10.dp),
-        ) {
-            FinexyTableHeaderBar {
-                FinexyTableHeaderText("Item Menu", modifier = Modifier.weight(1f))
-                FinexyTableHeaderText("Qty", modifier = Modifier.width(84.dp), textAlign = TextAlign.Center)
-            }
-            state.cartItems.forEachIndexed { index, item ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(item.menu.name, style = MaterialTheme.typography.titleSmall, color = FinexyCharcoal)
-                        Text(
-                            "${Formatters.formatRupiah(item.menu.price)} × ${item.qty}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyMuted,
-                        )
+        Spacer(Modifier.height(8.dp))
+        PosHairlineDivider()
+
+        state.cartItems.forEachIndexed { index, item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        item.menu.name,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = PosInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        "${Formatters.formatRupiah(item.menu.price)} × ${item.qty}",
+                        style = MoneySmallStyle,
+                        color = PosMuted,
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = { onUpdateQty(item.menu.id, -1) },
+                        modifier = Modifier.testTag("cart_dec_${item.menu.id}"),
+                    ) {
+                        Icon(Icons.Outlined.Remove, contentDescription = "Kurangi jumlah", tint = PosInk, modifier = Modifier.size(18.dp))
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = { onUpdateQty(item.menu.id, -1) },
-                            modifier = Modifier.testTag("cart_dec_${item.menu.id}"),
-                        ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = "Kurangi jumlah", modifier = Modifier.size(18.dp))
-                        }
-                        Text(
-                            "${item.qty}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontFamily = JetBrainsMono,
-                            modifier = Modifier.padding(horizontal = 2.dp),
-                        )
-                        IconButton(
-                            onClick = { onUpdateQty(item.menu.id, 1) },
-                            modifier = Modifier.testTag("cart_inc_${item.menu.id}"),
-                        ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Tambah jumlah", modifier = Modifier.size(18.dp))
-                        }
+                    Text(
+                        "${item.qty}",
+                        style = MoneySmallStyle,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PosInk,
+                        modifier = Modifier.padding(horizontal = 2.dp),
+                    )
+                    IconButton(
+                        onClick = { onUpdateQty(item.menu.id, 1) },
+                        modifier = Modifier.testTag("cart_inc_${item.menu.id}"),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = "Tambah jumlah", tint = PosInk, modifier = Modifier.size(18.dp))
                     }
                 }
-                if (index < state.cartItems.lastIndex) {
-                    HorizontalDivider(color = FinexyBorder)
-                }
             }
+            if (index < state.cartItems.lastIndex) PosHairlineDivider()
         }
 
-        Spacer(Modifier.height(10.dp))
+        PosHairlineDivider()
+        Spacer(Modifier.height(12.dp))
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = discountInput,
@@ -693,58 +721,61 @@ private fun PosCheckoutPanel(
                 label = { Text("Diskon (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.weight(1f).testTag("pos_discount_input"),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("pos_discount_input"),
             )
             OutlinedTextField(
                 value = state.orderNote,
                 onValueChange = onUpdateOrderNote,
                 label = { Text("Catatan") },
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.weight(1f).testTag("pos_note_input"),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("pos_note_input"),
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-        FinexyBentoCard(
-            containerColor = FinexyCoralSoft,
-            borderColor = FinexyCoralBorder,
-            contentPadding = PaddingValues(14.dp),
-        ) {
+        Spacer(Modifier.height(14.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Subtotal", style = MaterialTheme.typography.bodyMedium, color = PosInkSecondary)
+            RupiahAmountText(totals.grossSales, color = PosInk)
+        }
+        if (totals.totalDiscount > BigDecimal.ZERO) {
+            Spacer(Modifier.height(4.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Subtotal", style = MaterialTheme.typography.bodyMedium, color = FinexyMuted)
-                RupiahAmountText(totals.grossSales, color = FinexyCharcoal)
-            }
-            if (totals.totalDiscount > BigDecimal.ZERO) {
-                Spacer(Modifier.height(4.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Diskon", style = MaterialTheme.typography.bodyMedium, color = FinexyRedText)
-                    RupiahAmountText(-totals.totalDiscount, color = FinexyRedText)
-                }
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = FinexyCoralBorder)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Total Tagihan", style = MaterialTheme.typography.titleMedium, color = FinexyCharcoal)
-                AnimatedRupiahText(totals.netTotal, color = FinexyCoralMid, large = true)
+                Text("Diskon", style = MaterialTheme.typography.bodyMedium, color = PosNegative)
+                RupiahAmountText(-totals.totalDiscount, color = PosNegative)
             }
         }
+        Spacer(Modifier.height(8.dp))
+        PosHairlineDivider()
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Total Tagihan", style = MaterialTheme.typography.titleLarge, color = PosInk)
+            AnimatedRupiahText(totals.netTotal, color = PosInk, large = true)
+        }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(12.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Bayar Campuran (Tunai + QRIS)", style = MaterialTheme.typography.titleSmall, color = FinexyCharcoal)
+            Text("Bayar Campuran", style = MaterialTheme.typography.titleSmall, color = PosInk)
             Switch(
                 checked = splitMode,
                 onCheckedChange = { splitMode = it },
-                colors = SwitchDefaults.colors(checkedThumbColor = FinexyWhite, checkedTrackColor = FinexyCoralMid),
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = PosSurface,
+                    checkedTrackColor = PosInk,
+                ),
                 modifier = Modifier.testTag("pos_split_switch"),
             )
         }
@@ -755,36 +786,41 @@ private fun PosCheckoutPanel(
                     FilterChip(
                         selected = singleMethod == method,
                         onClick = { singleMethod = method },
-                        label = { Text(method.label) },
-                        shape = RoundedCornerShape(50),
+                        label = { Text(method.label, maxLines = 1) },
+                        shape = RoundedCornerShape(8.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = FinexyCharcoal,
-                            selectedLabelColor = FinexyWhite,
-                            containerColor = FinexyPearl,
-                            labelColor = FinexyCharcoal,
+                            selectedContainerColor = PosInk,
+                            selectedLabelColor = PosSurface,
+                            containerColor = PosSubtleBg,
+                            labelColor = PosInkSecondary,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = singleMethod == method,
+                            borderColor = PosBorder,
+                            selectedBorderColor = PosInk,
                         ),
                         modifier = Modifier.testTag("pos_pay_${method.apiValue}"),
                     )
                 }
             }
             if (singleMethod == PaymentMethod.CASH) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
                     value = cashTenderedInput,
                     onValueChange = { cashTenderedInput = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Uang Diterima (Hitung Kembalian)") },
+                    label = { Text("Uang Diterima (Rp)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
-                    shape = MaterialTheme.shapes.small,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (tenderedAmount >= totals.netTotal && tenderedAmount > BigDecimal.ZERO) {
                     Text(
                         "Kembalian: ${Formatters.formatRupiah(cashChange)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontFamily = JetBrainsMono,
-                        color = FinexyGreenText,
-                        modifier = Modifier.padding(top = 4.dp),
+                        style = MoneyMediumStyle,
+                        color = PosPositive,
+                        modifier = Modifier.padding(top = 6.dp),
                     )
                 }
             }
@@ -796,8 +832,10 @@ private fun PosCheckoutPanel(
                 label = { Text("Nominal Tunai (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth().testTag("split_cash_input"),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("split_cash_input"),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -806,8 +844,10 @@ private fun PosCheckoutPanel(
                 label = { Text("Nominal QRIS (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth().testTag("split_qris_input"),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("split_qris_input"),
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
@@ -816,35 +856,41 @@ private fun PosCheckoutPanel(
                 label = { Text("Nominal Transfer (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth().testTag("split_transfer_input"),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("split_transfer_input"),
             )
             if (splitValidation is ValidationResult.Invalid) {
                 Text(
                     splitValidation.reason,
                     style = MaterialTheme.typography.bodySmall,
-                    color = FinexyRedText,
+                    color = PosNegative,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Button(
             onClick = { onCompleteSale(paymentSplits) },
             enabled = !state.actionInFlight && splitValidation is ValidationResult.Valid,
-            colors = ButtonDefaults.buttonColors(containerColor = FinexyCoralMid, contentColor = FinexyWhite),
-            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = PosInk,
+                contentColor = PosSurface,
+            ),
+            shape = RoundedCornerShape(10.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
                 .testTag("pos_confirm_sale_button"),
         ) {
             Text(
-                if (state.actionInFlight) "Memproses Transaksi..." else "Selesaikan & Cetak Struk",
+                if (state.actionInFlight) "Memproses Pembayaran..." else "Proses Pembayaran",
                 fontWeight = FontWeight.SemiBold,
             )
         }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -859,64 +905,74 @@ private fun PosSalesHistoryList(
     var voidReason by remember { mutableStateOf("") }
 
     if (sales.isEmpty()) {
-        Box(modifier = Modifier.padding(12.dp)) {
-            EmptyStateView(
-                title = "Belum Ada Transaksi",
-                description = "Transaksi yang diselesaikan kasir akan tercatat otomatis di sini.",
-                icon = Icons.Outlined.ReceiptLong,
-            )
-        }
+        EmptyStateView(
+            title = "Belum Ada Transaksi",
+            description = "Transaksi yang diselesaikan kasir akan tercatat otomatis di sini.",
+            icon = Icons.Outlined.ReceiptLong,
+            modifier = Modifier.padding(top = 12.dp),
+        )
         return
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PosSurface),
     ) {
         items(sales, key = { it.id }) { sale ->
             val isVoided = sale.status == "voided"
-            FinexyBentoCard(
-                borderColor = if (isVoided) FinexyRedText.copy(alpha = 0.35f) else FinexyBorder,
-                contentPadding = PaddingValues(14.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
-                FinexyTableHeaderBar {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         text = sale.invoiceNumber,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontFamily = JetBrainsMono,
-                        color = FinexyCharcoal,
-                        modifier = Modifier.weight(1f),
+                        style = MoneySmallStyle,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PosInk,
                     )
-                    StatusBadge(
+                    Text(
                         text = if (isVoided) "Dibatalkan" else "Selesai",
-                        tone = if (isVoided) BadgeTone.ERROR else BadgeTone.SUCCESS,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isVoided) PosNegative else PosPositive,
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    "${Formatters.formatDisplayDate(sale.businessDate)} • ${Formatters.formatDisplayTimestamp(sale.createdAt)}",
+                    Formatters.formatDisplayTimestamp(sale.createdAt),
                     style = MaterialTheme.typography.bodySmall,
-                    fontFamily = JetBrainsMono,
-                    color = FinexyMuted,
+                    color = PosMuted,
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 sale.items.forEach { item ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("${item.qty}x ${item.menuNameSnapshot}", style = MaterialTheme.typography.bodySmall, color = FinexyCharcoal)
+                        Text(
+                            "${item.qty}× ${item.menuNameSnapshot}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = PosInkSecondary,
+                            modifier = Modifier.weight(1f),
+                        )
                         Text(
                             Formatters.formatRupiah(item.lineTotal),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyCharcoal,
+                            style = MoneySmallStyle,
+                            color = PosInk,
                         )
                     }
                 }
-
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), color = FinexyBorder)
-
+                Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -928,12 +984,13 @@ private fun PosSalesHistoryList(
                     Text(
                         payText.ifBlank { "-" },
                         style = MaterialTheme.typography.bodySmall,
-                        color = FinexyMuted,
+                        color = PosMuted,
                         modifier = Modifier.weight(1f),
                     )
+                    Spacer(Modifier.width(8.dp))
                     RupiahAmountText(
                         amount = sale.total,
-                        color = if (isVoided) FinexyRedText else FinexyCharcoal,
+                        color = if (isVoided) PosNegative else PosInk,
                     )
                 }
 
@@ -941,7 +998,7 @@ private fun PosSalesHistoryList(
                     Text(
                         "Alasan Batal: ${sale.voidReason}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = FinexyRedText,
+                        color = PosNegative,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -954,10 +1011,13 @@ private fun PosSalesHistoryList(
                             voidReason = ""
                         },
                         enabled = !actionInFlight,
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, FinexyRedText.copy(alpha = 0.4f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = FinexyRedText),
-                        modifier = Modifier.align(Alignment.End).testTag("void_sale_${sale.id}"),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, PosNegative.copy(alpha = 0.4f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosNegative),
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .heightIn(min = 48.dp)
+                            .testTag("void_sale_${sale.id}"),
                     ) {
                         Icon(Icons.Outlined.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -965,22 +1025,23 @@ private fun PosSalesHistoryList(
                     }
                 }
             }
+            PosHairlineDivider(startIndent = 16.dp)
         }
     }
 
     val target = voidTarget
     if (target != null) {
         AlertDialog(
-            containerColor = FinexyWhite,
+            containerColor = PosSurface,
             shape = MaterialTheme.shapes.large,
             onDismissRequest = { voidTarget = null },
-            title = { Text("Batalkan ${target.invoiceNumber}", style = MaterialTheme.typography.headlineSmall) },
+            title = { Text("Batalkan ${target.invoiceNumber}", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
             text = {
                 Column {
                     Text(
                         "Saldo kas/QRIS dan stok bahan akan dikembalikan seperti semula. Catatan pembatalan tetap tersimpan rapi di laporan.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = FinexyMuted,
+                        color = PosMuted,
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
@@ -988,7 +1049,10 @@ private fun PosSalesHistoryList(
                         onValueChange = { voidReason = it },
                         label = { Text("Alasan Pembatalan (Wajib)") },
                         singleLine = false,
-                        modifier = Modifier.fillMaxWidth().testTag("void_reason_input"),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("void_reason_input"),
                     )
                 }
             },
@@ -999,15 +1063,15 @@ private fun PosSalesHistoryList(
                         voidTarget = null
                     },
                     enabled = voidReason.trim().length >= 3,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = FinexyRedText),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PosNegative, contentColor = PosSurface),
                     modifier = Modifier.testTag("confirm_void_button"),
                 ) {
                     Text("Konfirmasi Batal")
                 }
             },
             dismissButton = {
-                TextButton(onClick = { voidTarget = null }) { Text("Batal") }
+                TextButton(onClick = { voidTarget = null }) { Text("Batal", color = PosInk) }
             },
         )
     }
@@ -1042,35 +1106,36 @@ private fun ReceiptSuccessDialog(
     }
 
     AlertDialog(
-        containerColor = FinexyWhite,
+        containerColor = PosSurface,
         shape = MaterialTheme.shapes.large,
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = FinexyGreenText, modifier = Modifier.size(34.dp)) },
+        icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = PosPositive, modifier = Modifier.size(32.dp)) },
         title = {
             Text(
                 if (isDuplicateWarning) "Transaksi Sudah Tercatat" else "Transaksi Berhasil",
                 style = MaterialTheme.typography.headlineSmall,
+                color = PosInk,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(invoiceNumber, style = MaterialTheme.typography.titleMedium, fontFamily = JetBrainsMono, fontWeight = FontWeight.Bold)
-                Text("Total: ${Formatters.formatRupiah(total)}", style = MoneyMediumStyle, color = FinexyCoralMid)
+                Text(invoiceNumber, style = MoneySmallStyle, fontWeight = FontWeight.Bold, color = PosInk)
+                Text(Formatters.formatRupiah(total), style = MoneyMediumStyle, color = PosAccent)
                 Spacer(Modifier.height(6.dp))
                 items.forEach {
-                    Text("${it.qty}x ${it.menu.name} — ${Formatters.formatRupiah(it.lineNet)}", style = MaterialTheme.typography.bodySmall)
+                    Text("${it.qty}× ${it.menu.name} — ${Formatters.formatRupiah(it.lineNet)}", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp), color = FinexyBorder)
+                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = PosBorder)
                 payments.forEach {
-                    Text("${it.method.label}: ${Formatters.formatRupiah(it.amount)}", style = MaterialTheme.typography.bodySmall)
+                    Text("${it.method.label}: ${Formatters.formatRupiah(it.amount)}", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
                 }
             }
         },
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
                 modifier = Modifier.testTag("receipt_new_tx_button"),
             ) {
                 Text("Transaksi Baru")
@@ -1084,9 +1149,9 @@ private fun ReceiptSuccessDialog(
                 }
                 context.startActivity(Intent.createChooser(shareIntent, "Bagikan Struk $invoiceNumber"))
             }) {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosInk)
                 Spacer(Modifier.width(4.dp))
-                Text("Bagikan Struk")
+                Text("Bagikan Struk", color = PosInk)
             }
         },
     )

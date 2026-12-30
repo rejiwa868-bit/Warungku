@@ -65,7 +65,79 @@ object Formatters {
     fun formatDisplayTimestamp(isoTimestamp: String?): String {
         if (isoTimestamp.isNullOrBlank()) return "-"
         val clean = isoTimestamp.take(19).replace("T", " ")
-        return clean
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = jakartaTimeZone }
+            val formatter = SimpleDateFormat("dd MMM yyyy, HH.mm", indonesiaLocale).apply { timeZone = jakartaTimeZone }
+            val parsed = parser.parse(clean)
+            if (parsed != null) formatter.format(parsed) else clean.take(16)
+        } catch (_: Exception) {
+            clean.take(16)
+        }
+    }
+
+    fun formatShortTime(isoTimestamp: String?): String {
+        if (isoTimestamp.isNullOrBlank()) return "-"
+        val clean = isoTimestamp.take(19).replace("T", " ")
+        return try {
+            val parser = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = jakartaTimeZone }
+            val formatter = SimpleDateFormat("HH.mm", indonesiaLocale).apply { timeZone = jakartaTimeZone }
+            val parsed = parser.parse(clean)
+            if (parsed != null) "${formatter.format(parsed)} WIB" else clean.substringAfter(" ").take(5)
+        } catch (_: Exception) {
+            clean.substringAfter(" ").take(5)
+        }
+    }
+
+    fun formatTransactionType(rawType: String): String = when (rawType.lowercase(Locale.ROOT)) {
+        "sale" -> "Penjualan Kasir"
+        "sale_void_reversal" -> "Pengembalian Batal"
+        "purchase" -> "Belanja Bahan"
+        "purchase_payable_settlement" -> "Pelunasan Tempo"
+        "expense", "operating_expense" -> "Biaya Operasional"
+        "owner_equity" -> "Setoran Modal"
+        "owner_draw" -> "Tarik Dana Pemilik"
+        "transfer_out" -> "Transfer Keluar"
+        "transfer_in" -> "Transfer Masuk"
+        "qris_settlement_out" -> "Pencairan QRIS (Keluar)"
+        "qris_settlement_in" -> "Pencairan QRIS (Masuk)"
+        else -> rawType.replace('_', ' ').replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
+        }
+    }
+
+    fun formatPaymentMethodLabel(rawMethod: String): String = when (rawMethod.lowercase(Locale.ROOT)) {
+        "cash" -> "Tunai"
+        "qris" -> "QRIS"
+        "transfer" -> "Transfer Bank"
+        "payable" -> "Tempo"
+        else -> rawMethod.replace('_', ' ').replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
+        }
+    }
+
+    fun formatAuditAction(rawAction: String): String = when (rawAction.uppercase(Locale.ROOT)) {
+        "VOID_SALE" -> "Pembatalan Transaksi"
+        "CLOSE_CASH_DAY" -> "Tutup Kas Harian"
+        "UPDATE_SETTINGS" -> "Perbarui Profil Usaha"
+        "ADJUST_STOCK" -> "Penyesuaian Stok"
+        "POST_EXPENSE" -> "Pencatatan Biaya"
+        "SETTLE_QRIS" -> "Pencairan QRIS"
+        "TRANSFER_CASH" -> "Pindah Saldo Kas"
+        else -> rawAction.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
+        }
+    }
+
+    fun formatEntityType(rawEntity: String): String = when (rawEntity.lowercase(Locale.ROOT)) {
+        "sale", "sales" -> "Transaksi"
+        "cash_closing", "cash_closings" -> "Kas Harian"
+        "business_settings", "settings" -> "Pengaturan"
+        "ingredient", "ingredients", "stock_movements" -> "Stok Bahan"
+        "expense", "expenses" -> "Keuangan"
+        "purchase", "purchases" -> "Belanja"
+        else -> rawEntity.replace('_', ' ').replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
+        }
     }
 
     fun escapeCsv(value: String): String {

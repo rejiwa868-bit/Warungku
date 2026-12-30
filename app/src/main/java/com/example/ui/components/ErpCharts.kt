@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,7 +12,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,11 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,346 +33,358 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.Formatters
-import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyCharcoal
-import com.example.ui.theme.FinexyCoralMid
-import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyCoralStart
-import com.example.ui.theme.FinexyGreenDot
-import com.example.ui.theme.FinexyMuted
-import com.example.ui.theme.FinexyPearl
-import com.example.ui.theme.FinexyWhite
+import com.example.domain.PaymentMethod
+import com.example.domain.SaleRecord
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneySmallStyle
+import com.example.ui.theme.PosAccent
+import com.example.ui.theme.PosBorder
+import com.example.ui.theme.PosInk
+import com.example.ui.theme.PosInkSecondary
+import com.example.ui.theme.PosMuted
+import com.example.ui.theme.PosPositive
+import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.PosWarning
 import java.math.BigDecimal
-import kotlin.math.max
 
-data class FinexyChartColumn(
+data class SalesTimeBucket(
     val label: String,
-    val primaryAmount: BigDecimal,
-    val hatchedAmount: BigDecimal,
+    val rangeLabel: String,
+    val total: BigDecimal,
+    val txCount: Int,
 )
 
+data class PaymentMixItem(
+    val method: PaymentMethod,
+    val label: String,
+    val amount: BigDecimal,
+    val color: Color,
+)
+
+private fun parseHourFromTimestamp(timestamp: String): Int? {
+    val timePart = when {
+        timestamp.contains("T") -> timestamp.substringAfter("T")
+        timestamp.contains(" ") -> timestamp.substringAfter(" ")
+        else -> return null
+    }
+    return timePart.take(2).toIntOrNull()?.takeIf { it in 0..23 }
+}
+
+fun computeSalesByPeriod(
+    sales: List<SaleRecord>,
+    businessDateFilter: String? = null,
+): List<SalesTimeBucket> {
+    val active = sales.filter {
+        it.status != "voided" && (businessDateFilter == null || it.businessDate == businessDateFilter)
+    }
+    val totals = Array(4) { BigDecimal.ZERO }
+    val counts = IntArray(4)
+
+    active.forEach { sale ->
+        val hour = parseHourFromTimestamp(sale.createdAt) ?: 12
+        val idx = when (hour) {
+            in 0..10 -> 0 // Pagi
+            in 11..14 -> 1 // Siang
+            in 15..17 -> 2 // Sore
+            else -> 3 // Malam
+        }
+        totals[idx] = totals[idx] + sale.total
+        counts[idx] += 1
+    }
+
+    return listOf(
+        SalesTimeBucket("Pagi", "05–10", totals[0], counts[0]),
+        SalesTimeBucket("Siang", "11–14", totals[1], counts[1]),
+        SalesTimeBucket("Sore", "15–17", totals[2], counts[2]),
+        SalesTimeBucket("Malam", "18–23", totals[3], counts[3]),
+    )
+}
+
+fun computePaymentMix(
+    sales: List<SaleRecord>,
+    startDate: String? = null,
+    endDate: String? = null,
+): List<PaymentMixItem> {
+    val active = sales.filter { sale ->
+        sale.status != "voided" &&
+            (startDate == null || sale.businessDate >= startDate) &&
+            (endDate == null || sale.businessDate <= endDate)
+    }
+    var cash = BigDecimal.ZERO
+    var qris = BigDecimal.ZERO
+    var transfer = BigDecimal.ZERO
+
+    active.forEach { sale ->
+        sale.payments.forEach { pay ->
+            when (pay.paymentMethod) {
+                PaymentMethod.CASH -> cash += pay.amount
+                PaymentMethod.QRIS -> qris += pay.amount
+                PaymentMethod.TRANSFER -> transfer += pay.amount
+            }
+        }
+    }
+
+    return listOf(
+        PaymentMixItem(PaymentMethod.CASH, "Tunai", cash, PosInk),
+        PaymentMixItem(PaymentMethod.QRIS, "QRIS", qris, PosAccent),
+        PaymentMixItem(PaymentMethod.TRANSFER, "Transfer", transfer, PosPositive),
+    )
+}
+
 @Composable
-fun FinexyProfitLossHatchedChart(
-    title: String,
-    subtitle: String,
-    columns: List<FinexyChartColumn>,
-    primaryLegend: String = "Pemasukan",
-    hatchedLegend: String = "Pengeluaran",
+fun SalesByPeriodChart(
+    buckets: List<SalesTimeBucket>,
     modifier: Modifier = Modifier,
 ) {
-    var selectedIndex by remember(columns.size) { mutableIntStateOf(columns.lastIndex.coerceAtLeast(0)) }
-    val safeIndex = selectedIndex.coerceIn(0, max(0, columns.lastIndex))
-    val activeCol = columns.getOrNull(safeIndex)
-    val maxTotal = columns.maxOfOrNull {
-        (it.primaryAmount.abs() + it.hatchedAmount.abs()).toFloat()
-    }?.coerceAtLeast(1f) ?: 1f
+    val defaultIndex = remember(buckets) {
+        val peakIdx = buckets.indices.maxByOrNull { buckets[it].total } ?: 0
+        if (buckets.getOrNull(peakIdx)?.total ?: BigDecimal.ZERO > BigDecimal.ZERO) peakIdx else 0
+    }
+    var selectedIndex by remember(buckets) { mutableIntStateOf(defaultIndex) }
+    val safeIndex = selectedIndex.coerceIn(0, (buckets.lastIndex).coerceAtLeast(0))
+    val active = buckets.getOrNull(safeIndex)
+    val maxVal = buckets.maxOfOrNull { it.total.toFloat() }?.coerceAtLeast(1f) ?: 1f
+    val hasAnySales = buckets.any { it.total > BigDecimal.ZERO }
 
     val animProgress by animateFloatAsState(
         targetValue = 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        label = "finexy_hatched_chart_anim",
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "sales_period_bars",
     )
 
-    val animatedColIndex by animateFloatAsState(
-        targetValue = safeIndex.toFloat(),
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "finexy_hatched_crosshair_anim",
-    )
-
-    FinexyBentoCard(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.Bottom,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleLarge, color = FinexyCharcoal)
-                Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FinexyMuted)
-            }
-            if (activeCol != null) {
-                Surface(
-                    color = FinexyCoralSoft,
-                    border = BorderStroke(1.dp, FinexyCoralMid.copy(alpha = 0.28f)),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.End,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        Text(activeCol.label, style = MaterialTheme.typography.labelSmall, color = FinexyMuted)
-                        Text(
-                            Formatters.formatRupiah(activeCol.primaryAmount),
-                            style = MoneySmallStyle,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyCharcoal,
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Surface(
-            color = FinexyPearl,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, FinexyBorder),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Laba & Biaya", style = MaterialTheme.typography.titleSmall, color = FinexyCharcoal)
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ChartLegendDot(hatchedLegend, FinexyCoralMid)
-                        ChartLegendDot(primaryLegend, FinexyCharcoal)
-                    }
-                }
-
-                Spacer(Modifier.height(12.dp))
-
-                if (columns.isNotEmpty()) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(126.dp)
-                            .pointerInput(columns) {
-                                detectTapGestures { offset ->
-                                    val colW = size.width.toFloat() / columns.size.coerceAtLeast(1)
-                                    val tapped = (offset.x / colW).toInt().coerceIn(0, columns.lastIndex)
-                                    selectedIndex = tapped
-                                }
-                            },
-                    ) {
-                        val w = size.width
-                        val h = size.height
-                        val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
-                        for (i in 0..3) {
-                            val y = (h - 10f) * (i / 3f) + 4f
-                            drawLine(
-                                color = FinexyBorder,
-                                start = Offset(0f, y),
-                                end = Offset(w, y),
-                                strokeWidth = 1.dp.toPx(),
-                                pathEffect = if (i < 3) dash else null,
-                            )
-                        }
-
-                        val slotWidth = w / columns.size
-                        val barWidth = (slotWidth * 0.56f).coerceIn(18.dp.toPx(), 34.dp.toPx())
-                        val gap = 4.dp.toPx()
-                        val corner = CornerRadius(7.dp.toPx(), 7.dp.toPx())
-
-                        // Spring-animated selection highlight pill + vertical crosshair guide
-                        val activeSlotX = animatedColIndex * slotWidth
-                        drawRoundRect(
-                            color = FinexyWhite,
-                            topLeft = Offset(activeSlotX + 3.dp.toPx(), 0f),
-                            size = Size(slotWidth - 6.dp.toPx(), h),
-                            cornerRadius = CornerRadius(10.dp.toPx(), 10.dp.toPx()),
-                        )
-                        val centerLineX = activeSlotX + slotWidth / 2f
-                        drawLine(
-                            color = FinexyCoralMid.copy(alpha = 0.28f),
-                            start = Offset(centerLineX, 4.dp.toPx()),
-                            end = Offset(centerLineX, h - 4.dp.toPx()),
-                            strokeWidth = 1.2.dp.toPx(),
-                            pathEffect = dash,
-                        )
-
-                        columns.forEachIndexed { idx, col ->
-                            val primaryH = ((col.primaryAmount.abs().toFloat() / maxTotal) * (h - 18f) * animProgress)
-                                .coerceAtLeast(10.dp.toPx())
-                            val hatchedH = ((col.hatchedAmount.abs().toFloat() / maxTotal) * (h - 18f) * animProgress)
-                                .coerceAtLeast(if (col.hatchedAmount > BigDecimal.ZERO) 12.dp.toPx() else 0f)
-
-                            val x = idx * slotWidth + (slotWidth - barWidth) / 2f
-                            val isSelected = idx == safeIndex
-
-                            val bottomY = h - 4f - primaryH
-                            drawRoundRect(
-                                color = if (isSelected) FinexyCharcoal else FinexyCharcoal.copy(alpha = 0.82f),
-                                topLeft = Offset(x, bottomY),
-                                size = Size(barWidth, primaryH),
-                                cornerRadius = corner,
-                            )
-
-                            if (hatchedH > 0f) {
-                                val topBarY = (bottomY - gap - hatchedH).coerceAtLeast(2.dp.toPx())
-                                val actualHatchedH = (bottomY - gap - topBarY).coerceAtLeast(6.dp.toPx())
-                                val rectPath = Path().apply {
-                                    addRoundRect(
-                                        RoundRect(
-                                            rect = Rect(Offset(x, topBarY), Size(barWidth, actualHatchedH)),
-                                            cornerRadius = corner,
-                                        ),
-                                    )
-                                }
-                                clipPath(rectPath) {
-                                    drawRect(
-                                        color = if (isSelected) FinexyCoralMid else FinexyCoralStart.copy(alpha = 0.86f),
-                                        topLeft = Offset(x, topBarY),
-                                        size = Size(barWidth, actualHatchedH),
-                                    )
-                                    val step = 6.dp.toPx()
-                                    var stripeX = x - actualHatchedH
-                                    while (stripeX < x + barWidth + actualHatchedH) {
-                                        drawLine(
-                                            color = Color.White.copy(alpha = 0.30f),
-                                            start = Offset(stripeX, topBarY + actualHatchedH),
-                                            end = Offset(stripeX + actualHatchedH, topBarY),
-                                            strokeWidth = 1.6.dp.toPx(),
-                                        )
-                                        stripeX += step
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(6.dp))
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        columns.forEachIndexed { idx, col ->
-                            val isSelected = idx == safeIndex
-                            Text(
-                                text = col.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isSelected) FinexyCharcoal else FinexyMuted,
-                                maxLines = 1,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { selectedIndex = idx }
-                                    .padding(vertical = 3.dp),
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChartLegendDot(label: String, color: Color) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(color),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = FinexyMuted)
-    }
-}
-
-@Composable
-fun FinexyStripedLimitCard(
-    title: String,
-    spentLabel: String,
-    limitLabel: String,
-    progress: Float,
-    modifier: Modifier = Modifier,
-) {
-    val clamped = progress.coerceIn(0.04f, 1f)
-    val animProgress by animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessLow,
-        ),
-        label = "finexy_striped_limit",
-    )
-
-    FinexyBentoCard(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = FinexyCharcoal)
-        Spacer(Modifier.height(12.dp))
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(14.dp)
-                .clip(RoundedCornerShape(50)),
-        ) {
-            val w = size.width
-            val h = size.height
-            drawRoundRect(
-                color = FinexyPearl,
-                size = size,
-                cornerRadius = CornerRadius(h / 2f, h / 2f),
-            )
-            val trackStep = 8.dp.toPx()
-            var tx = -h
-            while (tx < w + h) {
-                drawLine(
-                    color = FinexyBorder.copy(alpha = 0.7f),
-                    start = Offset(tx, h),
-                    end = Offset(tx + h, 0f),
-                    strokeWidth = 1.5.dp.toPx(),
+                Text(
+                    text = "Penjualan per Sesi",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = PosInk,
                 )
-                tx += trackStep
-            }
-
-            val fillW = w * animProgress
-            val fillPath = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        rect = Rect(Offset.Zero, Size(fillW, h)),
-                        cornerRadius = CornerRadius(h / 2f, h / 2f),
-                    ),
+                Text(
+                    text = if (hasAnySales) "Ketuk batang untuk melihat detail jam" else "Belum ada transaksi selesai hari ini",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PosMuted,
                 )
             }
-            clipPath(fillPath) {
-                drawRect(color = FinexyCoralMid, size = Size(fillW, h))
-                var sx = -h
-                while (sx < fillW + h) {
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.25f),
-                        start = Offset(sx, h),
-                        end = Offset(sx + h, 0f),
-                        strokeWidth = 1.6.dp.toPx(),
+            if (active != null && hasAnySales) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${active.label} (${active.rangeLabel})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PosMuted,
                     )
-                    sx += 6.dp.toPx()
+                    Text(
+                        text = "${Formatters.formatRupiah(active.total)} • ${active.txCount} nota",
+                        style = MoneySmallStyle,
+                        fontWeight = FontWeight.SemiBold,
+                        color = PosInk,
+                    )
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
+
+        Spacer(Modifier.height(14.dp))
+
+        if (buckets.isNotEmpty()) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+                    .pointerInput(buckets) {
+                        detectTapGestures { offset ->
+                            val colW = size.width.toFloat() / buckets.size.coerceAtLeast(1)
+                            selectedIndex = (offset.x / colW).toInt().coerceIn(0, buckets.lastIndex)
+                        }
+                    },
+            ) {
+                val w = size.width
+                val h = size.height
+                val baselineY = h - 1.dp.toPx()
+
+                // Single clean baseline
+                drawLine(
+                    color = PosBorder,
+                    start = Offset(0f, baselineY),
+                    end = Offset(w, baselineY),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                // Single subtle midpoint guide
+                drawLine(
+                    color = PosBorder.copy(alpha = 0.65f),
+                    start = Offset(0f, baselineY * 0.5f),
+                    end = Offset(w, baselineY * 0.5f),
+                    strokeWidth = 1.dp.toPx(),
+                )
+
+                val slotW = w / buckets.size
+                val barW = (slotW * 0.48f).coerceIn(24.dp.toPx(), 48.dp.toPx())
+                val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+
+                buckets.forEachIndexed { idx, bucket ->
+                    val ratio = (bucket.total.toFloat() / maxVal).coerceIn(0f, 1f)
+                    val barH = if (bucket.total > BigDecimal.ZERO) {
+                        (ratio * (baselineY - 8.dp.toPx()) * animProgress).coerceAtLeast(6.dp.toPx())
+                    } else {
+                        3.dp.toPx()
+                    }
+                    val x = idx * slotW + (slotW - barW) / 2f
+                    val y = baselineY - barH
+                    val color = when {
+                        bucket.total <= BigDecimal.ZERO -> PosSubtleBg
+                        idx == safeIndex -> PosAccent
+                        else -> PosInk
+                    }
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(x, y),
+                        size = Size(barW, barH),
+                        cornerRadius = corner,
+                    )
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth()) {
+                buckets.forEachIndexed { idx, bucket ->
+                    val isSelected = idx == safeIndex && hasAnySales
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .clickable { selectedIndex = idx }
+                            .padding(top = 6.dp, bottom = 2.dp),
+                    ) {
+                        Text(
+                            text = bucket.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (isSelected) PosInk else PosInkSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = bucket.rangeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = JetBrainsMono,
+                            color = PosMuted,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun PaymentMixBar(
+    items: List<PaymentMixItem>,
+    modifier: Modifier = Modifier,
+    title: String = "Komposisi Metode Bayar",
+) {
+    val total = items.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount }
+    val totalFloat = total.toFloat().coerceAtLeast(1f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(spentLabel, style = MaterialTheme.typography.bodySmall, fontFamily = JetBrainsMono, color = FinexyCharcoal)
-            Text(limitLabel, style = MaterialTheme.typography.bodySmall, fontFamily = JetBrainsMono, color = FinexyMuted)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = PosInk,
+            )
+            Text(
+                text = Formatters.formatRupiah(total),
+                style = MoneySmallStyle,
+                color = PosInkSecondary,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp)),
+        ) {
+            val w = size.width
+            val h = size.height
+            drawRect(color = PosSubtleBg, size = size)
+            if (total > BigDecimal.ZERO) {
+                var startX = 0f
+                items.filter { it.amount > BigDecimal.ZERO }.forEachIndexed { idx, item ->
+                    val segW = (item.amount.toFloat() / totalFloat) * w
+                    if (segW > 0f) {
+                        val gap = if (idx > 0) 2.dp.toPx() else 0f
+                        drawRect(
+                            color = item.color,
+                            topLeft = Offset(startX + gap, 0f),
+                            size = Size((segW - gap).coerceAtLeast(1f), h),
+                        )
+                        startX += segW
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items.forEach { item ->
+                val pct = if (total > BigDecimal.ZERO) {
+                    ((item.amount.toFloat() / totalFloat) * 100f).toInt()
+                } else 0
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(item.color),
+                        )
+                        Spacer(Modifier.width(5.dp))
+                        Text(
+                            text = "${item.label} $pct%",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = PosInkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = Formatters.formatRupiah(item.amount),
+                        style = MoneySmallStyle,
+                        color = PosInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-fun ErpMarginStructureGauge(
+fun MarginBreakdownBar(
     netSales: BigDecimal,
     cogsTotal: BigDecimal,
     operatingExpenses: BigDecimal,
@@ -387,52 +396,53 @@ fun ErpMarginStructureGauge(
     val opexRatio = (operatingExpenses.toFloat() / salesFloat).coerceIn(0f, 1f - cogsRatio)
     val marginRatio = (1f - cogsRatio - opexRatio).coerceAtLeast(0f)
 
-    val animCogs by animateFloatAsState(cogsRatio, tween(480, easing = FastOutSlowInEasing), label = "cogs_gauge")
-    val animOpex by animateFloatAsState(opexRatio, tween(480, easing = FastOutSlowInEasing), label = "opex_gauge")
-    val animMargin by animateFloatAsState(marginRatio, tween(480, easing = FastOutSlowInEasing), label = "margin_gauge")
+    val animCogs by animateFloatAsState(cogsRatio, tween(420, easing = FastOutSlowInEasing), label = "cogs_bar")
+    val animOpex by animateFloatAsState(opexRatio, tween(420, easing = FastOutSlowInEasing), label = "opex_bar")
+    val animMargin by animateFloatAsState(marginRatio, tween(420, easing = FastOutSlowInEasing), label = "margin_bar")
 
     val netMarginPct = if (netSales > BigDecimal.ZERO) {
-        ((operatingProfit.toFloat() / netSales.toFloat()) * 100f).toInt()
+        ((operatingProfit.toFloat() / salesFloat) * 100f).toInt()
     } else 0
 
-    FinexyBentoCard(modifier = modifier, contentPadding = PaddingValues(16.dp)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column {
-                Text("Porsi Modal, Biaya & Laba", style = MaterialTheme.typography.titleMedium, color = FinexyCharcoal)
-                Text("Perbandingan biaya terhadap total penjualan", style = MaterialTheme.typography.bodySmall, color = FinexyMuted)
-            }
+            Text(
+                text = "Struktur Modal, Biaya & Laba",
+                style = MaterialTheme.typography.titleMedium,
+                color = PosInk,
+            )
             StatusBadge(
-                text = "Laba $netMarginPct%",
+                text = "Margin $netMarginPct%",
                 tone = if (operatingProfit >= BigDecimal.ZERO) BadgeTone.SUCCESS else BadgeTone.ERROR,
             )
         }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(12.dp)
-                .clip(RoundedCornerShape(50)),
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp)),
         ) {
             val w = size.width
             val h = size.height
-            drawRect(color = FinexyPearl, size = size)
+            drawRect(color = PosSubtleBg, size = size)
             if (netSales > BigDecimal.ZERO) {
                 val cogsW = w * animCogs
                 val opexW = w * animOpex
                 val marginW = w * animMargin
                 if (cogsW > 0f) {
-                    drawRect(color = FinexyCoralMid, topLeft = Offset.Zero, size = Size(cogsW, h))
+                    drawRect(color = PosAccent, topLeft = Offset.Zero, size = Size(cogsW, h))
                 }
                 if (opexW > 0f) {
-                    drawRect(color = FinexyCharcoal, topLeft = Offset(cogsW, 0f), size = Size(opexW, h))
+                    drawRect(color = PosInk, topLeft = Offset(cogsW, 0f), size = Size(opexW, h))
                 }
                 if (marginW > 0f) {
-                    drawRect(color = FinexyGreenDot, topLeft = Offset(cogsW + opexW, 0f), size = Size(marginW, h))
+                    drawRect(color = PosPositive, topLeft = Offset(cogsW + opexW, 0f), size = Size(marginW, h))
                 }
             }
         }
@@ -442,29 +452,33 @@ fun ErpMarginStructureGauge(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            GaugeLegendItem("Modal Bahan ${(cogsRatio * 100).toInt()}%", FinexyCoralMid)
-            GaugeLegendItem("Biaya ${(opexRatio * 100).toInt()}%", FinexyCharcoal)
-            GaugeLegendItem("Laba ${(marginRatio * 100).toInt()}%", FinexyGreenDot)
+            LegendSwatch("Modal ${(cogsRatio * 100).toInt()}%", PosAccent)
+            LegendSwatch("Biaya ${(opexRatio * 100).toInt()}%", PosInk)
+            LegendSwatch("Laba ${(marginRatio * 100).toInt()}%", PosPositive)
         }
     }
 }
 
 @Composable
-private fun GaugeLegendItem(label: String, color: Color) {
+private fun LegendSwatch(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
+                .size(7.dp)
+                .clip(RoundedCornerShape(2.dp))
                 .background(color),
         )
         Spacer(Modifier.width(5.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = FinexyMuted)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = PosInkSecondary,
+        )
     }
 }
 
 @Composable
-fun ErpStockHealthGauge(
+fun StockLevelBar(
     currentStock: BigDecimal,
     minimumStock: BigDecimal,
     isLow: Boolean,
@@ -472,26 +486,25 @@ fun ErpStockHealthGauge(
 ) {
     val minVal = minimumStock.toFloat().coerceAtLeast(1f)
     val capacity = minVal * 2.5f
-    val fillRatio = (currentStock.toFloat() / capacity).coerceIn(0.05f, 1f)
+    val fillRatio = (currentStock.toFloat() / capacity).coerceIn(0.04f, 1f)
     val animFill by animateFloatAsState(
         targetValue = fillRatio,
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "stock_gauge",
+        label = "stock_level",
     )
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(9.dp)
-            .clip(RoundedCornerShape(50)),
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp)),
     ) {
         val w = size.width
         val h = size.height
-        drawRect(color = FinexyPearl, size = size)
-        val fillW = w * animFill
+        drawRect(color = PosSubtleBg, size = size)
         drawRoundRect(
-            color = if (isLow) FinexyCoralMid else FinexyGreenDot,
-            size = Size(fillW, h),
+            color = if (isLow) PosWarning else PosPositive,
+            size = Size(w * animFill, h),
             cornerRadius = CornerRadius(h / 2f, h / 2f),
         )
     }

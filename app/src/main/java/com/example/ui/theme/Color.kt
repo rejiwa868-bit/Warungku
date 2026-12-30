@@ -2,41 +2,32 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Warm neutral surfaces with a restrained burnt-orange accent.
-val FinexyCanvas = Color(0xFFF7F6F2)
-val FinexyWhite = Color(0xFFFFFFFF)
-val FinexyPearl = Color(0xFFF4F3EF)
-val FinexyTableHeader = Color(0xFFF1F0EC)
-val FinexyBorder = Color(0xFFE5E3DC)
-val FinexyBorderStrong = Color(0xFFD2D0C8)
+// Crisp utilitarian POS palette inspired by Square & Moka.
+val PosCanvas = Color(0xFFF5F6F7)
+val PosSurface = Color(0xFFFFFFFF)
+val PosSubtleBg = Color(0xFFF1F2F4)
+val PosBorder = Color(0xFFE6E8EB)
+val PosBorderStrong = Color(0xFFCFD4DA)
 
-// Charcoal inks
-val FinexyCharcoal = Color(0xFF202521)
-val FinexyCharcoalMid = Color(0xFF303832)
-val FinexyCharcoalSoft = Color(0xFF46504A)
-val FinexyInkSecondary = Color(0xFF535B55)
-val FinexyMuted = Color(0xFF707870)
-val FinexySubtle = Color(0xFF969D96)
+// High-contrast neutral inks
+val PosInk = Color(0xFF111315)
+val PosInkSecondary = Color(0xFF5E6670)
+val PosMuted = Color(0xFF868E96)
 
-// Burnt-orange brand accent
-val FinexyCoralStart = Color(0xFFE78558)
-val FinexyCoralMid = Color(0xFFC65B34)
-val FinexyCoralEnd = Color(0xFFA84928)
-val FinexyCoralSoft = Color(0xFFFBEEE7)
-val FinexyCoralBorder = Color(0xFFECC9B8)
+// Restrained brand accent (terracotta) for active cart indicators & subtle highlights only
+val PosAccent = Color(0xFFC65B34)
+val PosAccentSoft = Color(0xFFFCF1EC)
+val PosAccentBorder = Color(0xFFEFD2C6)
 
-// Semantic Status & Delta Pills
-val FinexyGreenBg = Color(0xFFE7F8EE)
-val FinexyGreenText = Color(0xFF15803D)
-val FinexyGreenDot = Color(0xFF22C55E)
+// Semantic status inks & soft backgrounds
+val PosPositive = Color(0xFF0F7B43)
+val PosPositiveBg = Color(0xFFEBF7F0)
 
-val FinexyRedBg = Color(0xFFFEECEC)
-val FinexyRedText = Color(0xFFDC2626)
-val FinexyRedDot = Color(0xFFEF4444)
+val PosWarning = Color(0xFFB45309)
+val PosWarningBg = Color(0xFFFEF4E6)
 
-val FinexyAmberBg = Color(0xFFFEF3C7)
-val FinexyAmberText = Color(0xFFB45309)
-val FinexyAmberDot = Color(0xFFF59E0B)
+val PosNegative = Color(0xFFC92A2A)
+val PosNegativeBg = Color(0xFFFDECEC)
 
-val FinexyBlueBg = Color(0xFFEFF6FF)
-val FinexyBlueText = Color(0xFF1D4ED8)
+val PosInfo = Color(0xFF1D4ED8)
+val PosInfoBg = Color(0xFFEEF4FF)

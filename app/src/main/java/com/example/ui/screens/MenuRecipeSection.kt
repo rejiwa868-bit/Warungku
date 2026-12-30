@@ -1,10 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,39 +54,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.core.FinancialEngine
 import com.example.core.Formatters
 import com.example.domain.MenuCategory
 import com.example.domain.MenuItem
-import com.example.ui.components.BadgeTone
-import com.example.ui.components.FinexyBentoCard
-import com.example.ui.components.FinexyCoralHeroCard
-import com.example.ui.components.FinexySectionHeader
-import com.example.ui.components.FinexyTableHeaderBar
-import com.example.ui.components.FinexyTableHeaderText
+import com.example.ui.components.MenuThumbnail
 import com.example.ui.components.PermissionDeniedView
-import com.example.ui.components.StatusBadge
+import com.example.ui.components.PosHairlineDivider
+import com.example.ui.components.PosSection
+import com.example.ui.components.PosSectionHeader
 import com.example.ui.state.WarungUiState
-import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyCharcoal
-import com.example.ui.theme.FinexyCoralBorder
-import com.example.ui.theme.FinexyCoralMid
-import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyGreenDot
-import com.example.ui.theme.FinexyGreenText
-import com.example.ui.theme.FinexyMuted
-import com.example.ui.theme.FinexyPearl
-import com.example.ui.theme.FinexyWhite
-import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.TableHeaderStyle
+import com.example.ui.theme.MoneySmallStyle
+import com.example.ui.theme.PosAccent
+import com.example.ui.theme.PosBorder
+import com.example.ui.theme.PosBorderStrong
+import com.example.ui.theme.PosCanvas
+import com.example.ui.theme.PosInk
+import com.example.ui.theme.PosInkSecondary
+import com.example.ui.theme.PosMuted
+import com.example.ui.theme.PosPositive
+import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.PosSurface
 import java.math.BigDecimal
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MenuRecipeSection(
     state: WarungUiState,
@@ -114,31 +108,36 @@ fun MenuRecipeSection(
     var showCategoryDialog by remember { mutableStateOf(false) }
 
     val settings = state.businessSettings
+    val categoryNameMap = remember(state.menuCategories) {
+        state.menuCategories.associate { it.id to it.name }
+    }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PosCanvas),
     ) {
         item {
-            FinexyCoralHeroCard(contentPadding = PaddingValues(16.dp)) {
+            PosSection(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("RESEP & POTONG STOK OTOMATIS", style = TableHeaderStyle, color = Color.White.copy(alpha = 0.85f))
-                        Spacer(Modifier.height(3.dp))
-                        Text("Potong Stok Otomatis Saat Penjualan", style = MaterialTheme.typography.titleMedium, color = FinexyWhite)
-                        Spacer(Modifier.height(3.dp))
                         Text(
-                            "Penjualan menu yang memiliki resep akan otomatis mengurangi stok bahan baku.",
+                            "Potong Stok Otomatis",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = PosInk,
+                        )
+                        Text(
+                            "Kurangi stok bahan sesuai resep saat transaksi kasir selesai.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.82f),
+                            color = PosMuted,
                         )
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(12.dp))
                     Switch(
                         checked = settings?.autoDeductRecipeStock ?: false,
                         onCheckedChange = { checked ->
@@ -147,52 +146,60 @@ fun MenuRecipeSection(
                             }
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = FinexyCoralMid,
-                            checkedTrackColor = FinexyWhite,
-                            uncheckedThumbColor = FinexyWhite,
-                            uncheckedTrackColor = Color.White.copy(alpha = 0.35f),
+                            checkedThumbColor = PosSurface,
+                            checkedTrackColor = PosInk,
                         ),
                     )
                 }
             }
+            Spacer(Modifier.height(12.dp))
         }
 
         item {
-            FinexySectionHeader(
-                title = "Daftar Menu (${state.menus.size})",
-                subtitle = "Harga jual, modal resep & untung",
-                trailing = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PosSurface),
+            ) {
+                HorizontalDivider(thickness = 1.dp, color = PosBorder)
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    PosSectionHeader(
+                        title = "Daftar Menu (${state.menus.size})",
+                        subtitle = "Harga jual, modal resep & margin",
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         OutlinedButton(
                             onClick = { showCategoryDialog = true },
-                            shape = RoundedCornerShape(50),
-                            border = BorderStroke(1.dp, FinexyBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = FinexyWhite, contentColor = FinexyCharcoal),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, PosBorderStrong),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp),
                         ) { Text("+ Kategori") }
                         Button(
                             onClick = {
                                 editingMenu = null
                                 showMenuDialog = true
                             },
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal, contentColor = FinexyWhite),
-                            modifier = Modifier.testTag("add_menu_button"),
+                            shape = RoundedCornerShape(10.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("add_menu_button"),
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Menu")
+                            Text("Tambah Menu")
                         }
                     }
-                },
-            )
-        }
-
-        item {
-            FinexyBentoCard(contentPadding = PaddingValues(10.dp)) {
-                FinexyTableHeaderBar {
-                    FinexyTableHeaderText("Menu, Modal & Keuntungan", modifier = Modifier.weight(1f))
-                    FinexyTableHeaderText("Status", textAlign = TextAlign.End)
                 }
+                HorizontalDivider(thickness = 1.dp, color = PosBorder)
             }
         }
 
@@ -204,84 +211,112 @@ fun MenuRecipeSection(
             val marginPct = if (menu.price > BigDecimal.ZERO) {
                 (margin.toFloat() / menu.price.toFloat()).coerceIn(0f, 1f)
             } else 0f
-            val animatedMarginPct by animateFloatAsState(
-                targetValue = marginPct,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow),
-                label = "menu_margin_pct",
-            )
+            val categoryName = categoryNameMap[menu.categoryId] ?: "Menu"
 
-            FinexyBentoCard(
-                activeBorder = recipes.isNotEmpty(),
-                borderColor = if (recipes.isNotEmpty()) FinexyCoralBorder else FinexyBorder,
-                contentPadding = PaddingValues(14.dp),
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(PosSurface)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    MenuThumbnail(
+                        categoryId = menu.categoryId,
+                        categoryName = categoryName,
+                        menuName = menu.name,
+                        imageUrl = menu.imageUrl,
+                        contentDescription = menu.name,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(menu.name, style = MaterialTheme.typography.titleMedium, color = FinexyCharcoal)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = menu.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PosInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = if (menu.isActive) "Aktif" else "Arsip",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (menu.isActive) PosPositive else PosMuted,
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
                         Text(
-                            "Jual: ${Formatters.formatRupiah(menu.price)} • Modal: ${Formatters.formatRupiah(effectiveCost)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyMuted,
+                            "Jual ${Formatters.formatRupiah(menu.price)} • Modal ${Formatters.formatRupiah(effectiveCost)}",
+                            style = MoneySmallStyle,
+                            color = PosInkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            "Untung: ${Formatters.formatRupiah(margin)} (${(marginPct * 100).toInt()}% • ${if (recipes.isNotEmpty()) "${recipes.size} bahan resep" else "Perkiraan awal"})",
+                            "Margin ${Formatters.formatRupiah(margin)} (${(marginPct * 100).toInt()}%)",
                             style = MaterialTheme.typography.bodySmall,
-                            fontFamily = JetBrainsMono,
-                            color = FinexyGreenText,
+                            color = PosPositive,
                         )
                     }
-                    StatusBadge(
-                        text = if (menu.isActive) "Aktif" else "Arsip",
-                        tone = if (menu.isActive) BadgeTone.EXECUTIVE else BadgeTone.NEUTRAL,
-                    )
                 }
                 Spacer(Modifier.height(10.dp))
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50)),
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp)),
                 ) {
+                    drawRect(color = PosSubtleBg, size = size)
                     drawRoundRect(
-                        color = FinexyPearl,
-                        size = size,
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
-                    )
-                    drawRoundRect(
-                        color = FinexyGreenDot,
-                        size = Size(size.width * animatedMarginPct, size.height),
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        color = PosPositive,
+                        size = Size(size.width * marginPct, size.height),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                     OutlinedButton(
                         onClick = { recipeMenu = menu },
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(1.dp, FinexyCoralBorder),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = FinexyCoralSoft,
-                            contentColor = FinexyCoralMid,
-                        ),
+                        shape = RoundedCornerShape(8.dp),
+                        border = BorderStroke(1.dp, PosBorderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
+                        modifier = Modifier.heightIn(min = 48.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.width(6.dp))
                         Text("Resep (${recipes.size})")
                     }
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
                     IconButton(onClick = {
                         editingMenu = menu
                         showMenuDialog = true
                     }) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Ubah menu ${menu.name}", tint = FinexyCharcoal)
+                        Icon(
+                            Icons.Outlined.Edit,
+                            contentDescription = "Ubah menu ${menu.name}",
+                            tint = PosInkSecondary,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
                 }
             }
+            PosHairlineDivider(startIndent = 16.dp)
         }
     }
 
@@ -300,12 +335,19 @@ fun MenuRecipeSection(
     if (showCategoryDialog) {
         var catName by remember { mutableStateOf("") }
         AlertDialog(
-            containerColor = FinexyWhite,
+            containerColor = PosSurface,
             shape = MaterialTheme.shapes.large,
             onDismissRequest = { showCategoryDialog = false },
-            title = { Text("Tambah Kategori Menu", style = MaterialTheme.typography.headlineSmall) },
+            title = { Text("Tambah Kategori Menu", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
             text = {
-                OutlinedTextField(value = catName, onValueChange = { catName = it }, label = { Text("Nama Kategori") }, singleLine = true)
+                OutlinedTextField(
+                    value = catName,
+                    onValueChange = { catName = it },
+                    label = { Text("Nama Kategori") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             },
             confirmButton = {
                 Button(
@@ -314,11 +356,11 @@ fun MenuRecipeSection(
                         showCategoryDialog = false
                     },
                     enabled = catName.isNotBlank(),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
                 ) { Text("Simpan") }
             },
-            dismissButton = { TextButton(onClick = { showCategoryDialog = false }) { Text("Batal") } },
+            dismissButton = { TextButton(onClick = { showCategoryDialog = false }) { Text("Batal", color = PosInk) } },
         )
     }
 
@@ -350,10 +392,10 @@ private fun MenuUpsertDialog(
     var isActive by remember { mutableStateOf(existing?.isActive ?: true) }
 
     AlertDialog(
-        containerColor = FinexyWhite,
+        containerColor = PosSurface,
         shape = MaterialTheme.shapes.large,
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Tambah Menu Baru" else "Ubah Menu", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text(if (existing == null) "Tambah Menu Baru" else "Ubah Menu", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
@@ -364,7 +406,10 @@ private fun MenuUpsertDialog(
                         readOnly = true,
                         label = { Text("Kategori") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
                     )
                     ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
                         categories.forEach { c ->
@@ -372,13 +417,14 @@ private fun MenuUpsertDialog(
                         }
                     }
                 }
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Menu") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Menu") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     value = price,
                     onValueChange = { price = it.filter { c -> c.isDigit() } },
                     label = { Text("Harga Jual (Rp)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
@@ -387,10 +433,15 @@ private fun MenuUpsertDialog(
                     label = { Text("Perkiraan Modal per Porsi (Rp)") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("Tampilkan di Kasir (Aktif)")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Tampilkan di Kasir", color = PosInk)
                     Switch(checked = isActive, onCheckedChange = { isActive = it })
                 }
             }
@@ -407,11 +458,11 @@ private fun MenuUpsertDialog(
                     )
                 },
                 enabled = catId.isNotBlank() && name.isNotBlank() && price.isNotBlank(),
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
             ) { Text("Simpan") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
     )
 }
 
@@ -432,21 +483,21 @@ private fun RecipeEditorDialog(
     var qtyInput by remember { mutableStateOf("0.1") }
 
     AlertDialog(
-        containerColor = FinexyWhite,
+        containerColor = PosSurface,
         shape = MaterialTheme.shapes.large,
         onDismissRequest = onDismiss,
-        title = { Text("Takaran Resep: ${menu.name}", style = MaterialTheme.typography.headlineSmall) },
+        title = { Text("Resep: ${menu.name}", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Total Modal Resep: ${Formatters.formatRupiah(totalHpp)} / porsi (Jual: ${Formatters.formatRupiah(menu.price)})",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontFamily = JetBrainsMono,
-                    color = FinexyCoralMid,
+                    "Modal per porsi: ${Formatters.formatRupiah(totalHpp)} (Jual ${Formatters.formatRupiah(menu.price)})",
+                    style = MoneySmallStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = PosAccent,
                 )
-                HorizontalDivider(color = FinexyBorder)
+                HorizontalDivider(color = PosBorder)
                 if (recipes.isEmpty()) {
-                    Text("Belum ada komposisi bahan untuk menu ini.", style = MaterialTheme.typography.bodySmall)
+                    Text("Belum ada komposisi bahan untuk menu ini.", style = MaterialTheme.typography.bodySmall, color = PosMuted)
                 } else {
                     recipes.forEach { rec ->
                         Row(
@@ -455,29 +506,31 @@ private fun RecipeEditorDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(rec.ingredientName, style = MaterialTheme.typography.bodyMedium)
+                                Text(rec.ingredientName, style = MaterialTheme.typography.bodyMedium, color = PosInk)
                                 Text(
                                     "${Formatters.formatStock(rec.qtyRequired, rec.baseUnit)} = ${Formatters.formatRupiah(rec.lineCost)}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = JetBrainsMono,
-                                    color = FinexyMuted,
+                                    style = MoneySmallStyle,
+                                    color = PosMuted,
                                 )
                             }
                             IconButton(onClick = { onDeleteIngredient(rec.id) }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus bahan resep")
+                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus bahan resep", tint = PosInkSecondary)
                             }
                         }
                     }
                 }
-                HorizontalDivider(color = FinexyBorder)
-                Text("Tambah Takaran Bahan", style = MaterialTheme.typography.labelLarge)
+                HorizontalDivider(color = PosBorder)
+                Text("Tambah Takaran Bahan", style = MaterialTheme.typography.labelLarge, color = PosInk)
                 ExposedDropdownMenuBox(expanded = ingExpanded, onExpandedChange = { ingExpanded = it }) {
                     OutlinedTextField(
                         value = selectedIng?.let { "${it.name} (${it.baseUnit})" } ?: "Pilih Bahan",
                         onValueChange = {},
                         readOnly = true,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ingExpanded) },
-                        modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                            .fillMaxWidth(),
                     )
                     ExposedDropdownMenu(expanded = ingExpanded, onDismissRequest = { ingExpanded = false }) {
                         state.ingredients.forEach { ing ->
@@ -491,6 +544,7 @@ private fun RecipeEditorDialog(
                     label = { Text("Takaran per porsi (${selectedIng?.baseUnit ?: ""})") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
@@ -499,8 +553,8 @@ private fun RecipeEditorDialog(
                         val qty = qtyInput.replace(',', '.').toBigDecimalOrNull() ?: return@Button
                         if (qty > BigDecimal.ZERO) onAddIngredient(ing.id, qty)
                     },
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(containerColor = FinexyCoralMid),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = PosAccent, contentColor = PosSurface),
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("+ Tambah Komposisi") }
             }
@@ -508,8 +562,8 @@ private fun RecipeEditorDialog(
         confirmButton = {
             Button(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
             ) { Text("Selesai") }
         },
     )

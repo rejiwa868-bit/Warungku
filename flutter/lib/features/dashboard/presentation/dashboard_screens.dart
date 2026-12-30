@@ -1,126 +1,328 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/application/warung_controller.dart';
+import '../../../core/design_system/warung_tokens.dart';
 import '../../../core/design_system/widgets.dart';
 import '../../../core/values.dart';
-import '../../../app/application/warung_controller.dart';
 
 class DashboardScreen extends ConsumerWidget {
-  const DashboardScreen({required this.state, super.key});
+  const DashboardScreen({
+    required this.state,
+    this.onOpenPos,
+    this.onOpenInventory,
+    this.onOpenFinance,
+    super.key,
+  });
+
   final WarungState state;
+  final VoidCallback? onOpenPos;
+  final VoidCallback? onOpenInventory;
+  final VoidCallback? onOpenFinance;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(warungControllerProvider.notifier);
     final report = state.rows('period_report').firstOrNull ?? const <String, dynamic>{};
     final balances = state.rows('account_balances');
-    final total = balances.fold(Money.zero, (sum, row) => sum + Money.from(row['current_balance']));
+    final totalLiquidity = balances.fold(Money.zero, (sum, row) => sum + Money.from(row['current_balance']));
     final lowStock = state.rows('ingredients').where((row) {
       return Quantity.from(row['current_stock']) <= Quantity.from(row['minimum_stock']);
     }).toList();
     final sales = state.rows('sales');
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-      children: [
-        Text('Ringkasan usaha', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        Text(
-          '${state.rows('business_settings').firstOrNull?['business_name'] ?? 'WarungKu'} · ${displayDate(jakartaDate())}',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.black54),
-        ),
-        const SizedBox(height: 18),
-        LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth > 800 ? 4 : 2;
-          final width = (constraints.maxWidth - 12 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              SizedBox(width: width, child: MetricCard(title: 'Kas & bank', value: formatRupiah(total), icon: Icons.account_balance_wallet_outlined, accent: true)),
-              SizedBox(width: width, child: MetricCard(title: 'Omzet hari ini', value: moneyFromRow(report, 'net_sales'), icon: Icons.trending_up, caption: '${report['tx_count'] ?? 0} transaksi')),
-              SizedBox(width: width, child: MetricCard(title: 'Laba operasional', value: moneyFromRow(report, 'operating_profit'), icon: Icons.show_chart, caption: report['cogs_is_estimated'] == true ? 'HPP perkiraan' : 'HPP terukur')),
-              SizedBox(width: width, child: MetricCard(title: 'Stok menipis', value: '${lowStock.length} bahan', icon: Icons.warning_amber_outlined, caption: lowStock.isEmpty ? 'Semua stok aman' : 'Perlu diperiksa')),
-            ],
-          );
-        }),
-        const SizedBox(height: 20),
-        const SectionHeading('Saldo per akun', subtitle: 'Posisi kas, rekening bank, dan QRIS belum cair'),
-        LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth > 720 ? 3 : 1;
-          final width = columns == 1 ? constraints.maxWidth : (constraints.maxWidth - 12 * (columns - 1)) / columns;
-          return Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: balances.map((account) {
-              final type = '${account['account_type']}';
-              final icon = switch (type) {
-                'cash' => Icons.payments_outlined,
-                'bank' => Icons.account_balance_outlined,
-                _ => Icons.qr_code_2,
-              };
-              return SizedBox(
-                width: width,
-                child: SurfaceCard(
-                  child: Row(children: [
-                    CircleAvatar(backgroundColor: const Color(0xFFFBEEE7), child: Icon(icon, color: const Color(0xFFC65B34))),
-                    const SizedBox(width: 12),
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(rowTitle(account, 'name'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 4),
-                      Text(moneyFromRow(account, 'current_balance'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                    ])),
-                  ]),
-                ),
-              );
-            }).toList(),
-          );
-        }),
-        const SizedBox(height: 20),
-        SectionHeading('Stok perlu perhatian', subtitle: '${lowStock.length} bahan berada di bawah batas minimum'),
-        if (lowStock.isEmpty)
-          const SurfaceCard(child: ListTile(leading: Icon(Icons.check_circle_outline, color: Color(0xFF15803D)), title: Text('Semua stok dalam batas aman')))
-        else
-          ...lowStock.take(5).map((item) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.inventory_2_outlined, color: Color(0xFFC65B34)),
-                  title: Text(rowTitle(item, 'name')),
-                  subtitle: Text('Minimum ${formatQuantity(Quantity.from(item['minimum_stock']), '${item['base_unit']}')}'),
-                  trailing: Text(formatQuantity(Quantity.from(item['current_stock']), '${item['base_unit']}')),
-                ),
-              )),
-        const SizedBox(height: 20),
-        SectionHeading('Transaksi terbaru', subtitle: 'Penjualan yang tercatat'),
-        if (sales.isEmpty)
-          const EmptyNotice('Belum ada transaksi.')
-        else
-          ...sales.take(5).map((sale) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.receipt_long_outlined),
-                  title: Text(rowTitle(sale, 'invoice_number')),
-                  subtitle: Text('${displayDate(rowTitle(sale, 'business_date'))} · ${rowTitle(sale, 'status')}'),
-                  trailing: Text(moneyFromRow(sale, 'total'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-              )),
-        if (state.isPreviewMode)
-          TextButton.icon(
-            onPressed: () async {
-              final confirm = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Reset data preview?'),
-                  content: const Text('Semua transaksi dan perubahan lokal akan dikembalikan ke data contoh.'),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-                    FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Reset data')),
+    final txCount = int.tryParse('${report['tx_count'] ?? 0}') ?? 0;
+    final operatingProfit = Money.from(report['operating_profit']);
+    final opExpenses = Money.from(report['operating_expenses']);
+    final cogsTotal = Money.from(report['cogs_total']);
+    final businessName = '${state.rows('business_settings').firstOrNull?['business_name'] ?? 'WarungKu'}';
+
+    return ResponsiveContent(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: 28),
+        children: [
+          // 1. Single Hero Metric Section (flat white, hairline dividers)
+          PosSection(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '$businessName • ${displayDate(jakartaDate())}',
+                        style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (state.isPreviewMode) ...[
+                      const SizedBox(width: 8),
+                      const StatusTag(
+                        label: 'Simulasi',
+                        color: WarungTokens.accent,
+                        background: WarungTokens.accentSoft,
+                      ),
+                    ],
                   ],
                 ),
-              );
-              if (confirm == true) await controller.resetPreviewData();
-            },
-            icon: const Icon(Icons.restart_alt),
-            label: const Text('Reset data preview'),
+                const SizedBox(height: 16),
+                const Text(
+                  'Omzet Bersih Hari Ini',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: WarungTokens.inkSecondary),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  moneyFromRow(report, 'net_sales'),
+                  style: WarungTokens.heroMoneyStyle(),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  txCount > 0
+                      ? '$txCount transaksi selesai • ${report['cogs_source_label'] ?? 'Estimasi modal bahan'}'
+                      : 'Belum ada transaksi hari ini',
+                  style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    if (onOpenPos != null)
+                      FilledButton.icon(
+                        onPressed: onOpenPos,
+                        icon: const Icon(Icons.point_of_sale_outlined, size: 18),
+                        label: const Text('Buka Kasir'),
+                      ),
+                    if (onOpenFinance != null)
+                      OutlinedButton(
+                        onPressed: onOpenFinance,
+                        child: const Text('Tutup Kas'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                const Divider(),
+                const SizedBox(height: 14),
+                IntrinsicHeight(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _StatColumn(
+                          label: report['cogs_is_estimated'] == true ? 'Estimasi Laba' : 'Laba Bersih',
+                          value: formatRupiah(operatingProfit),
+                          color: operatingProfit >= Money.zero ? WarungTokens.positive : WarungTokens.negative,
+                        ),
+                      ),
+                      const VerticalDivider(width: 24),
+                      Expanded(
+                        child: _StatColumn(
+                          label: 'Biaya',
+                          value: formatRupiah(opExpenses),
+                          color: opExpenses > Money.zero ? WarungTokens.negative : WarungTokens.ink,
+                        ),
+                      ),
+                      const VerticalDivider(width: 24),
+                      Expanded(
+                        child: _StatColumn(
+                          label: 'Modal Bahan',
+                          value: formatRupiah(cogsTotal),
+                          color: WarungTokens.ink,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-      ],
+
+          const SizedBox(height: 12),
+
+          // 2. Cash Position Ledger Rows
+          PosSection(
+            showTopBorder: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SectionHeading(
+                  'Posisi Kas',
+                  subtitle: 'Total likuiditas ${formatRupiah(totalLiquidity)}',
+                  trailing: onOpenFinance == null
+                      ? null
+                      : TextButton(
+                          onPressed: onOpenFinance,
+                          child: const Text('Kelola ›'),
+                        ),
+                ),
+                for (var i = 0; i < balances.length; i++) ...[
+                  _CashRow(
+                    type: '${balances[i]['account_type']}',
+                    title: rowTitle(balances[i], 'name'),
+                    amount: moneyFromRow(balances[i], 'current_balance'),
+                    isPendingQris: balances[i]['account_type'] == 'qris_clearing' &&
+                        Money.from(balances[i]['current_balance']) > Money.zero,
+                    onTap: onOpenFinance,
+                  ),
+                  if (i < balances.length - 1) const Divider(indent: 36),
+                ],
+              ],
+            ),
+          ),
+
+          if (lowStock.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PosSection(
+              showTopBorder: true,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SectionHeading(
+                    'Stok Perlu Diisi',
+                    subtitle: '${lowStock.length} bahan di bawah batas minimum',
+                    trailing: onOpenInventory == null
+                        ? null
+                        : TextButton(
+                            onPressed: onOpenInventory,
+                            child: const Text('Stok ›', style: TextStyle(color: WarungTokens.accent)),
+                          ),
+                  ),
+                  for (var i = 0; i < lowStock.take(5).length; i++) ...[
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      onTap: onOpenInventory,
+                      title: Text(rowTitle(lowStock[i], 'name'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+                      subtitle: Text(
+                        'Batas ${formatQuantity(Quantity.from(lowStock[i]['minimum_stock']), '${lowStock[i]['base_unit']}')}',
+                        style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                      ),
+                      trailing: Text(
+                        formatQuantity(Quantity.from(lowStock[i]['current_stock']), '${lowStock[i]['base_unit']}'),
+                        style: WarungTokens.moneySmallStyle(color: WarungTokens.warning, weight: FontWeight.w600),
+                      ),
+                    ),
+                    if (i < lowStock.take(5).length - 1) const Divider(),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 12),
+
+          // 3. Recent Transactions
+          PosSection(
+            showTopBorder: true,
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionHeading('Transaksi Terbaru', subtitle: 'Penjualan terbaru di kasir'),
+                if (sales.isEmpty)
+                  const EmptyNotice('Belum ada transaksi hari ini.', icon: Icons.receipt_long_outlined)
+                else
+                  for (var i = 0; i < sales.take(6).length; i++) ...[
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        rowTitle(sales[i], 'invoice_number'),
+                        style: WarungTokens.moneySmallStyle(weight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '${displayDate(rowTitle(sales[i], 'business_date'))} • ${saleStatusLabel(rowTitle(sales[i], 'status'))}',
+                        style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                      ),
+                      trailing: Text(
+                        moneyFromRow(sales[i], 'total'),
+                        style: WarungTokens.moneySmallStyle(
+                          color: sales[i]['status'] == 'voided' ? WarungTokens.negative : WarungTokens.ink,
+                          weight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (i < sales.take(6).length - 1) const Divider(),
+                  ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatColumn extends StatelessWidget {
+  const _StatColumn({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: WarungTokens.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: WarungTokens.moneySmallStyle(color: color, weight: FontWeight.w600)),
+          ),
+        ],
+      );
+}
+
+class _CashRow extends StatelessWidget {
+  const _CashRow({
+    required this.type,
+    required this.title,
+    required this.amount,
+    required this.isPendingQris,
+    this.onTap,
+  });
+
+  final String type;
+  final String title;
+  final String amount;
+  final bool isPendingQris;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (type) {
+      'cash' => Icons.payments_outlined,
+      'bank' => Icons.account_balance_outlined,
+      _ => Icons.qr_code_2,
+    };
+    final subtitle = switch (type) {
+      'cash' => 'Siap digunakan di kasir',
+      'bank' => 'Saldo operasional & transfer',
+      _ => isPendingQris ? 'Menunggu pencairan ke bank' : 'Semua saldo sudah cair',
+    };
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      onTap: onTap,
+      leading: Icon(icon, size: 20, color: WarungTokens.inkSecondary),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: WarungTokens.muted)),
+      trailing: Text(
+        amount,
+        style: WarungTokens.moneySmallStyle(
+          color: isPendingQris ? WarungTokens.warning : WarungTokens.ink,
+          weight: FontWeight.w600,
+        ),
+      ),
     );
   }
 }

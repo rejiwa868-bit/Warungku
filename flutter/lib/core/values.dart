@@ -3,10 +3,11 @@ import 'package:intl/intl.dart';
 
 @immutable
 class Money implements Comparable<Money> {
-  const Money._(this.cents);
+  const Money._(this._cents);
 
-  final BigInt cents;
-  static const zero = Money._(BigInt.zero);
+  final BigInt? _cents;
+  BigInt get cents => _cents ?? BigInt.zero;
+  static const zero = Money._(null);
 
   factory Money.from(Object? value) {
     if (value == null) return zero;
@@ -136,6 +137,18 @@ String displayDate(String isoDate) {
     return DateFormat('dd MMM yyyy', 'id_ID').format(DateTime.parse(isoDate.substring(0, 10)));
   } on FormatException {
     return isoDate;
+  }
+}
+
+String displayTimestamp(String? isoTimestamp) {
+  if (isoTimestamp == null || isoTimestamp.trim().isEmpty) return '-';
+  final clean = isoTimestamp.trim().replaceFirst(' ', 'T');
+  try {
+    final parsed = DateTime.parse(clean);
+    final jakarta = parsed.isUtc ? parsed.add(const Duration(hours: 7)) : parsed;
+    return DateFormat('dd MMM yyyy, HH.mm', 'id_ID').format(jakarta);
+  } on FormatException {
+    return displayDate(isoTimestamp);
   }
 }
 

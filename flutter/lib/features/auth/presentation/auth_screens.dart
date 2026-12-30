@@ -1,11 +1,18 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/design_system/warung_tokens.dart';
 import '../../../core/design_system/widgets.dart';
 
 class CloudLoginScreen extends StatefulWidget {
-  const CloudLoginScreen({required this.onLogin, this.error, super.key});
+  const CloudLoginScreen({
+    required this.onLogin,
+    this.onBackToPreview,
+    this.error,
+    super.key,
+  });
 
   final Future<void> Function(String email, String password) onLogin;
+  final VoidCallback? onBackToPreview;
   final String? error;
 
   @override
@@ -33,59 +40,87 @@ class _CloudLoginScreenState extends State<CloudLoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        backgroundColor: WarungTokens.surface,
         body: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 58,
-                    height: 58,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(16)),
-                    child: const Text('W', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 26)),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(WarungTokens.radiusMedium),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Image.asset(
+                        'assets/images/warung_hero.jpg',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('WarungKu', style: Theme.of(context).textTheme.displaySmall),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Kasir, stok bahan & keuangan usaha dalam satu aplikasi web dan Android.',
+                    style: TextStyle(fontSize: 14, color: WarungTokens.muted),
                   ),
                   const SizedBox(height: 22),
-                  Text('Masuk ke WarungKu', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  const Text('Hubungkan perangkat kasir ke akun Supabase warung Anda.'),
-                  const SizedBox(height: 24),
+                  Text('Masuk Akun Cloud', style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: const InputDecoration(
+                      labelText: 'Email Akun',
+                      prefixIcon: Icon(Icons.email_outlined, size: 18),
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: _password,
                     obscureText: _obscure,
                     onSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
-                      labelText: 'Kata sandi',
+                      labelText: 'Kata Sandi',
+                      prefixIcon: const Icon(Icons.lock_outline, size: 18),
                       suffixIcon: IconButton(
+                        tooltip: _obscure ? 'Tampilkan sandi' : 'Sembunyikan sandi',
                         onPressed: () => setState(() => _obscure = !_obscure),
-                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
                       ),
                     ),
                   ),
                   if (widget.error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(widget.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: WarungTokens.negativeSoft,
+                        borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
+                      ),
+                      child: Text(widget.error!, style: const TextStyle(fontSize: 12, color: WarungTokens.negative)),
+                    ),
                   ],
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   FilledButton(
                     onPressed: _busy ? null : _submit,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: _busy
-                          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Text('Masuk'),
-                    ),
+                    child: _busy
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Text('Masuk ke WarungKu'),
                   ),
+                  if (widget.onBackToPreview != null) ...[
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      onPressed: _busy ? null : widget.onBackToPreview,
+                      child: const Text('Lanjut Mode Simulasi'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -129,42 +164,68 @@ class _StaffPinScreenState extends State<StaffPinScreen> {
     final staff = widget.staff.where((item) => item['is_active'] != false).toList();
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(onPressed: widget.onBack, icon: const Icon(Icons.arrow_back)),
-        title: const Text('Pilih shift'),
-        actions: [IconButton(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh))],
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: widget.onBack,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: const Text('Pilih Staf & PIN'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat ulang staf',
+            onPressed: widget.onRefresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
+          constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              const SectionHeading('Pilih profil staf', subtitle: 'Masukkan PIN shift 4 digit untuk mulai bertugas.'),
+              const SectionHeading(
+                'Pilih profil staf',
+                subtitle: 'Masukkan PIN 4 digit untuk mulai bertugas.',
+              ),
               if (staff.isEmpty)
-                const EmptyNotice('Belum ada profil staf aktif.')
+                const EmptyNotice('Daftar staf belum tersedia.')
               else
-                ...staff.map((item) {
-                  final selected = _staffId == item['id'];
-                  return Card(
-                    color: selected ? const Color(0xFFFBEEE7) : Colors.white,
-                    child: ListTile(
-                      onTap: () => setState(() {
-                        _staffId = '${item['id']}';
-                        _pin.clear();
-                      }),
-                      leading: CircleAvatar(
-                        backgroundColor: selected ? const Color(0xFFC65B34) : const Color(0xFFF4F3EF),
-                        foregroundColor: selected ? Colors.white : const Color(0xFF202521),
-                        child: Text('${item['name']}'.trim().isEmpty ? '?' : '${item['name']}'.trim()[0].toUpperCase()),
-                      ),
-                      title: Text('${item['name']}'),
-                      subtitle: Text(roleLabel('${item['role']}')),
-                      trailing: selected ? const Icon(Icons.check_circle, color: Color(0xFFC65B34)) : null,
-                    ),
-                  );
-                }),
+                Container(
+                  decoration: BoxDecoration(
+                    color: WarungTokens.surface,
+                    border: Border.all(color: WarungTokens.border),
+                    borderRadius: BorderRadius.circular(WarungTokens.radiusMedium),
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < staff.length; i++) ...[
+                        ListTile(
+                          selected: _staffId == '${staff[i]['id']}',
+                          selectedTileColor: WarungTokens.subtleBg,
+                          onTap: () => setState(() {
+                            _staffId = '${staff[i]['id']}';
+                            _pin.clear();
+                          }),
+                          title: Text(
+                            '${staff[i]['name']}'.replaceAll('(Owner)', '(Pemilik)'),
+                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            roleLabel('${staff[i]['role']}'),
+                            style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                          ),
+                          trailing: _staffId == '${staff[i]['id']}'
+                              ? const Icon(Icons.check_circle, color: WarungTokens.accent, size: 20)
+                              : const Icon(Icons.chevron_right, color: WarungTokens.muted, size: 20),
+                        ),
+                        if (i < staff.length - 1) const Divider(height: 1),
+                      ],
+                    ],
+                  ),
+                ),
               if (_staffId != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 TextField(
                   controller: _pin,
                   autofocus: true,
@@ -172,14 +233,22 @@ class _StaffPinScreenState extends State<StaffPinScreen> {
                   maxLength: 4,
                   obscureText: true,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(letterSpacing: 12, fontSize: 22, fontWeight: FontWeight.w700),
-                  decoration: const InputDecoration(labelText: 'PIN shift', counterText: ''),
+                  style: const TextStyle(
+                    fontFamily: WarungTokens.monoFontFamily,
+                    letterSpacing: 12,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                  decoration: const InputDecoration(
+                    labelText: 'PIN 4 digit',
+                    counterText: '',
+                  ),
                   onSubmitted: (_) => widget.onVerify(_staffId!, _pin.text),
                 ),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: widget.loading ? null : () => widget.onVerify(_staffId!, _pin.text),
-                  child: Text(widget.loading ? 'Memverifikasi…' : 'Mulai shift'),
+                  child: Text(widget.loading ? 'Memverifikasi…' : 'Masuk Shift'),
                 ),
               ],
             ],

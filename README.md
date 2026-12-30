@@ -63,6 +63,33 @@ Bootstrap, dependency Riverpod, shell, dan controller aplikasi berada di `flutte
 
 Flutter dan Kotlin memakai konfigurasi build yang berbeda: panduan parameter `--dart-define` di atas berlaku untuk Flutter. Aplikasi Kotlin lama tetap dikonfigurasi sesuai dokumentasi Android sebelumnya.
 
+## Menjalankan & Deploy Versi Website (Flutter Web)
+
+Versi website berada pada basis kode yang sama di folder `flutter/` (dilengkapi `flutter/web/`, PWA manifest, font multi-ketebalan lokal, unduh CSV langsung di browser, dan tata letak Kasir dua panel untuk layar lebar).
+
+Menjalankan secara lokal di browser Chrome:
+
+```sh
+cd flutter
+flutter pub get
+flutter run -d chrome
+```
+
+Build produksi statis (opsional tambahkan `--dart-define` Supabase jika ingin terhubung ke cloud):
+
+```sh
+cd flutter
+flutter build web --release \
+  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-anon-key
+```
+
+Hasil build siap diunggah ke GitHub Pages, Cloudflare Pages, Vercel, atau Netlify dari folder `flutter/build/web`. Repositori ini juga sudah menyertakan alur otomatis di `.github/workflows/flutter-web.yml`:
+
+1. Push repositori ke branch `main` di GitHub.
+2. Buka **Settings → Pages → Source**, lalu pilih **GitHub Actions**.
+3. *(Opsional Mode Cloud)* Tambahkan `SUPABASE_URL` dan `SUPABASE_ANON_KEY` di **Settings → Secrets and variables → Actions**, lalu tambahkan URL GitHub Pages Anda ke **Site URL / Redirect URLs** di dashboard Supabase. Tanpa secret, website otomatis berjalan dalam **Mode Simulasi** di browser.
+
 ## Dokumentasi Lengkap
 
 Lihat folder `docs/` untuk detail PRD, arsitektur, skema database, kontrak RPC/API, aturan bisnis finansial, panduan pengguna, dan laporan pengujian.

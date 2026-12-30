@@ -26,3 +26,32 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/images/menu_nasi.jpg
+    - assets/images/menu_lauk.jpg
+    - assets/images/menu_sayur.jpg
+    - assets/images/menu_minum.jpg
+    - assets/images/warung_hero.jpg
+  fonts:
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/plus_jakarta_sans_regular.ttf
+          weight: 400
+        - asset: assets/fonts/plus_jakarta_sans_medium.ttf
+          weight: 500
+        - asset: assets/fonts/plus_jakarta_sans_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/plus_jakarta_sans_bold.ttf
+          weight: 700
+        - asset: assets/fonts/plus_jakarta_sans_extrabold.ttf
+          weight: 800
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/jetbrains_mono_regular.ttf
+          weight: 400
+        - asset: assets/fonts/jetbrains_mono_medium.ttf
+          weight: 500
+        - asset: assets/fonts/jetbrains_mono_semibold.ttf
+          weight: 600
+        - asset: assets/fonts/jetbrains_mono_bold.ttf
+          weight: 700

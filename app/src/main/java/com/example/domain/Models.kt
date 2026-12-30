@@ -10,7 +10,7 @@ sealed interface UiState<out T> {
 }
 
 enum class UserRole(val apiValue: String, val label: String) {
-    OWNER("owner", "Owner"),
+    OWNER("owner", "Pemilik"),
     CASHIER("cashier", "Kasir"),
     INVENTORY("inventory", "Stok & Dapur");
 

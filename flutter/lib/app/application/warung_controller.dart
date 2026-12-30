@@ -474,6 +474,7 @@ class WarungController extends StateNotifier<WarungState> {
 
   void setOrderDiscount(Money discount) => state = state.copyWith(orderDiscount: discount.max(Money.zero));
   void setOrderNote(String note) => state = state.copyWith(orderNote: note);
+  void clearCart() => state = state.copyWith(cart: const {}, orderDiscount: Money.zero, orderNote: '');
 
   List<CartLine> _cartLines() => state.cart.entries.map((entry) {
         final menu = state.rows('menus').firstWhere((row) => row['id'] == entry.key);
@@ -1114,7 +1115,7 @@ class WarungController extends StateNotifier<WarungState> {
               'id': _uuid.v4(),
               'cash_account_id': entry.$1,
               'transaction_type': entry.$2,
-              'amount': amount.apiValue,
+              'amount': entry.$3.apiValue,
               'reference_type': 'transfer',
               'transaction_date': jakartaDate(),
               'note': note,

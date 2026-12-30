@@ -7,7 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,26 +27,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Assessment
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +58,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,7 +69,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -82,6 +81,7 @@ import com.example.domain.StaffProfile
 import com.example.domain.UserRole
 import com.example.ui.components.BadgeTone
 import com.example.ui.components.LoadingStateView
+import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.StatusBadge
 import com.example.ui.screens.CloudLoginScreen
 import com.example.ui.screens.DashboardScreen
@@ -91,19 +91,15 @@ import com.example.ui.screens.PosScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.StaffPinScreen
 import com.example.ui.state.WarungViewModel
-import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyCanvas
-import com.example.ui.theme.FinexyCharcoal
-import com.example.ui.theme.FinexyCoralBorder
-import com.example.ui.theme.FinexyCoralMid
-import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyMuted
-import com.example.ui.theme.FinexyPearl
-import com.example.ui.theme.FinexyRedText
-import com.example.ui.theme.FinexyWhite
-import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoGradientBorder
-import com.example.ui.theme.bentoInteractive
+import com.example.ui.theme.PosAccent
+import com.example.ui.theme.PosBorder
+import com.example.ui.theme.PosBorderStrong
+import com.example.ui.theme.PosCanvas
+import com.example.ui.theme.PosInk
+import com.example.ui.theme.PosMuted
+import com.example.ui.theme.PosNegative
+import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.PosSurface
 
 enum class WarungDestination(
     val label: String,
@@ -111,7 +107,7 @@ enum class WarungDestination(
     val unselectedIcon: ImageVector,
     val tag: String,
 ) {
-    DASHBOARD("Beranda", Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
+    DASHBOARD("Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
     POS("Kasir", Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "nav_pos"),
     INVENTORY("Stok", Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "nav_inventory"),
     FINANCE("Kas", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
@@ -124,7 +120,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
 
     if (state.isBootstrapping) {
         Surface(
-            color = FinexyCanvas,
+            color = PosCanvas,
             modifier = Modifier.fillMaxSize(),
         ) {
             LoadingStateView("Menyiapkan aplikasi WarungKu...")
@@ -159,7 +155,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
 
     val resolvedStaff = activeStaff ?: StaffProfile(
         id = "u-owner",
-        name = "Pak Hendra (Owner)",
+        name = "Pak Hendra (Pemilik)",
         email = "owner@warungku.id",
         phone = "",
         role = UserRole.OWNER,
@@ -203,15 +199,15 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(FinexyCanvas),
+            .background(PosCanvas),
     ) {
         val useRail = maxWidth >= 760.dp
 
         Scaffold(
-            containerColor = FinexyCanvas,
+            containerColor = PosCanvas,
             contentWindowInsets = WindowInsets.navigationBars,
             topBar = {
-                FinexyFloatingTopBar(
+                PosTopBar(
                     currentDest = currentDest,
                     resolvedStaff = resolvedStaff,
                     isPreviewMode = state.isPreviewMode,
@@ -223,7 +219,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
             },
             bottomBar = {
                 if (!useRail && visibleDestinations.size > 1) {
-                    FinexyFloatingBottomPillBar(
+                    PosBottomBar(
                         destinations = visibleDestinations,
                         currentDest = currentDest,
                         onSelect = { currentDest = it },
@@ -234,9 +230,9 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                 SnackbarHost(snackbarHostState) { data ->
                     Snackbar(
                         snackbarData = data,
-                        containerColor = if (state.snackbarIsError) FinexyRedText else FinexyCharcoal,
-                        contentColor = FinexyWhite,
-                        shape = RoundedCornerShape(18.dp),
+                        containerColor = if (state.snackbarIsError) PosNegative else PosInk,
+                        contentColor = PosSurface,
+                        shape = RoundedCornerShape(10.dp),
                     )
                 }
             },
@@ -247,7 +243,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                     .padding(innerPadding),
             ) {
                 if (useRail && visibleDestinations.size > 1) {
-                    FinexyFloatingRail(
+                    PosNavigationRail(
                         destinations = visibleDestinations,
                         currentDest = currentDest,
                         onSelect = { currentDest = it },
@@ -257,9 +253,9 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                 AnimatedContent(
                     targetState = currentDest,
                     transitionSpec = {
-                        fadeIn(animationSpec = tween(210)) togetherWith fadeOut(animationSpec = tween(150))
+                        fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
                     },
-                    label = "finexy_module_switch",
+                    label = "pos_module_switch",
                     modifier = Modifier.fillMaxSize(),
                 ) { dest ->
                     when (dest) {
@@ -342,7 +338,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
 }
 
 @Composable
-private fun FinexyFloatingTopBar(
+private fun PosTopBar(
     currentDest: WarungDestination,
     resolvedStaff: StaffProfile,
     isPreviewMode: Boolean,
@@ -351,177 +347,163 @@ private fun FinexyFloatingTopBar(
     onSwitchStaff: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(FinexyWhite)
-                .border(BorderStroke(1.dp, FinexyBorder), RoundedCornerShape(14.dp)),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(FinexyCoralMid),
-                    ) {
-                        Text(
-                            text = "W",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = FinexyWhite,
-                        )
-                    }
-                    Spacer(Modifier.width(9.dp))
-                    Column {
-                        Text(
-                            text = currentDest.label,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = FinexyCharcoal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text = resolvedStaff.name,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FinexyMuted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isPreviewMode) {
-                        OutlinedButton(
-                            onClick = onOpenRoleSwitcher,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = FinexyPearl,
-                                contentColor = FinexyCharcoal,
-                            ),
-                            border = BorderStroke(1.dp, FinexyBorder),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("topbar_role_switcher"),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(FinexyCoralMid),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                resolvedStaff.role.label,
-                                maxLines = 1,
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                            Icon(
-                                Icons.Outlined.ArrowDropDown,
-                                contentDescription = "Ganti peran preview",
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier.testTag("topbar_refresh"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.Refresh,
-                            contentDescription = "Muat ulang data",
-                            tint = FinexyCharcoal,
-                        )
-                    }
-
-                    if (!isPreviewMode) {
-                        IconButton(
-                            onClick = onSwitchStaff,
-                            modifier = Modifier.testTag("topbar_switch_staff"),
-                        ) {
-                            Icon(Icons.Outlined.SwapHoriz, contentDescription = "Ganti Shift PIN", tint = FinexyCharcoal)
-                        }
-                        IconButton(
-                            onClick = onLogout,
-                            modifier = Modifier.testTag("topbar_logout"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Keluar akun cloud", tint = FinexyCharcoal)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FinexyFloatingBottomPillBar(
-    destinations: List<WarungDestination>,
-    currentDest: WarungDestination,
-    onSelect: (WarungDestination) -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .background(FinexyWhite)
-            .border(BorderStroke(1.dp, FinexyBorder)),
+            .background(PosSurface)
+            .statusBarsPadding(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .heightIn(min = 56.dp)
+                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = currentDest.label,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = PosInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = resolvedStaff.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PosMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isPreviewMode) {
+                    OutlinedButton(
+                        onClick = onOpenRoleSwitcher,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = PosSurface,
+                            contentColor = PosInk,
+                        ),
+                        border = BorderStroke(1.dp, PosBorderStrong),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("topbar_role_switcher"),
+                    ) {
+                        Text(
+                            resolvedStaff.role.label,
+                            maxLines = 1,
+                            style = MaterialTheme.typography.labelMedium,
+                        )
+                        Icon(
+                            Icons.Outlined.ArrowDropDown,
+                            contentDescription = "Ganti peran",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+
+                IconButton(
+                    onClick = onRefresh,
+                    modifier = Modifier.testTag("topbar_refresh"),
+                ) {
+                    Icon(
+                        Icons.Outlined.Refresh,
+                        contentDescription = "Muat ulang data",
+                        tint = PosInk,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+
+                if (!isPreviewMode) {
+                    IconButton(
+                        onClick = onSwitchStaff,
+                        modifier = Modifier.testTag("topbar_switch_staff"),
+                    ) {
+                        Icon(
+                            Icons.Outlined.SwapHoriz,
+                            contentDescription = "Ganti Shift PIN",
+                            tint = PosInk,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IconButton(
+                        onClick = onLogout,
+                        modifier = Modifier.testTag("topbar_logout"),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.Logout,
+                            contentDescription = "Keluar akun cloud",
+                            tint = PosInk,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        }
+        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+    }
+}
+
+@Composable
+private fun PosBottomBar(
+    destinations: List<WarungDestination>,
+    currentDest: WarungDestination,
+    onSelect: (WarungDestination) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(PosSurface)
+            .navigationBarsPadding(),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             destinations.forEach { dest ->
                 val selected = currentDest == dest
-                val contentColor = if (selected) FinexyCoralMid else FinexyMuted
+                val tint = if (selected) PosInk else PosMuted
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
-                        .heightIn(min = 48.dp)
-                        .bentoInteractive(onClick = { onSelect(dest) })
+                        .heightIn(min = 58.dp)
+                        .clickable { onSelect(dest) }
                         .testTag(dest.tag),
                 ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .width(28.dp)
+                                .height(2.dp)
+                                .background(PosInk),
+                        )
+                    }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp),
+                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
                     ) {
                         Icon(
                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                             contentDescription = dest.label,
-                            tint = contentColor,
+                            tint = tint,
                             modifier = Modifier.size(20.dp),
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = dest.label,
                             style = MaterialTheme.typography.labelSmall,
-                            color = contentColor,
+                            color = tint,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -534,68 +516,66 @@ private fun FinexyFloatingBottomPillBar(
 }
 
 @Composable
-private fun FinexyFloatingRail(
+private fun PosNavigationRail(
     destinations: List<WarungDestination>,
     currentDest: WarungDestination,
     onSelect: (WarungDestination) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxHeight()
-            .padding(start = 12.dp, top = 6.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Surface(
-            color = FinexyWhite,
-            shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, FinexyBorder),
+    Row(modifier = Modifier.fillMaxHeight()) {
+        Column(
             modifier = Modifier
                 .width(72.dp)
-                .fillMaxHeight(),
+                .fillMaxHeight()
+                .background(PosSurface)
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .padding(vertical = 14.dp, horizontal = 6.dp),
-            ) {
-                destinations.forEach { dest ->
-                    val selected = currentDest == dest
-                    val itemShape = RoundedCornerShape(10.dp)
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .heightIn(min = 52.dp)
-                            .clip(itemShape)
-                            .background(if (selected) FinexyCoralSoft else Color.Transparent, itemShape)
-                            .bentoInteractive(shape = itemShape, onClick = { onSelect(dest) })
-                            .testTag(dest.tag),
+            destinations.forEach { dest ->
+                val selected = currentDest == dest
+                val tint = if (selected) PosInk else PosMuted
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 56.dp)
+                        .background(if (selected) PosSubtleBg else Color.Transparent)
+                        .clickable { onSelect(dest) }
+                        .testTag(dest.tag),
+                ) {
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .width(2.dp)
+                                .height(28.dp)
+                                .background(PosAccent),
+                        )
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(vertical = 6.dp),
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(vertical = 6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                contentDescription = dest.label,
-                                tint = if (selected) FinexyCoralMid else FinexyMuted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = dest.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (selected) FinexyCoralMid else FinexyMuted,
-                                maxLines = 1,
-                            )
-                        }
+                        Icon(
+                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                            contentDescription = dest.label,
+                            tint = tint,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = dest.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = tint,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
         }
+        VerticalDivider(thickness = 1.dp, color = PosBorder)
     }
 }
 
@@ -607,98 +587,75 @@ fun RoleSwitcherDialog(
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
-        containerColor = FinexyWhite,
+        containerColor = PosSurface,
         shape = MaterialTheme.shapes.large,
         onDismissRequest = onDismiss,
         title = {
             Column {
-                Text(
-                    "PROFIL & HAK AKSES",
-                    style = TableHeaderStyle,
-                    color = FinexyCoralMid,
-                )
+                Text("Ganti Peran Staf", style = MaterialTheme.typography.headlineSmall, color = PosInk)
                 Spacer(Modifier.height(2.dp))
-                Text("Ganti Peran Cepat", style = MaterialTheme.typography.headlineSmall, color = FinexyCharcoal)
+                Text(
+                    "Pilih akun untuk mencoba hak akses tiap peran tanpa PIN.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = PosMuted,
+                )
             }
         },
         text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.testTag("role_switcher_dialog"),
-            ) {
-                Text(
-                    "Pilih peran staf untuk mencoba hak akses menu tanpa PIN:",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = FinexyMuted,
-                )
-                staffList.forEach { staff ->
+            Column(modifier = Modifier.testTag("role_switcher_dialog")) {
+                staffList.forEachIndexed { idx, staff ->
                     val isSelected = staff.id == activeStaffId
                     val accessNote = when (staff.role) {
-                        UserRole.OWNER -> "Akses Penuh: Beranda, Kasir, Stok, Kas & Laporan"
-                        UserRole.CASHIER -> "Kasir & Riwayat Penjualan"
-                        UserRole.INVENTORY -> "Stok Bahan, Mutasi & Belanja"
+                        UserRole.OWNER -> "Akses penuh semua menu"
+                        UserRole.CASHIER -> "Kasir & riwayat penjualan"
+                        UserRole.INVENTORY -> "Stok bahan, mutasi & belanja"
                     }
-                    val shape = MaterialTheme.shapes.medium
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(shape)
-                            .background(if (isSelected) FinexyCoralSoft else FinexyPearl)
-                            .bentoGradientBorder(active = isSelected, shape = shape, inactiveColor = FinexyBorder)
-                            .bentoInteractive(shape = shape, highlightColor = FinexyCoralMid) { onSelectStaff(staff) }
+                            .minimumInteractiveComponentSize()
+                            .background(if (isSelected) PosSubtleBg else PosSurface)
+                            .clickable { onSelectStaff(staff) }
+                            .padding(horizontal = 8.dp, vertical = 12.dp)
                             .testTag("quick_role_card_${staff.id}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(CircleShape)
-                                        .background(if (isSelected) FinexyCoralMid else FinexyWhite),
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Badge,
-                                        contentDescription = null,
-                                        tint = if (isSelected) FinexyWhite else FinexyCharcoal,
-                                        modifier = Modifier.size(17.dp),
-                                    )
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(staff.name, style = MaterialTheme.typography.titleSmall, color = FinexyCharcoal)
-                                    Text(
-                                        accessNote,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = FinexyMuted,
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            StatusBadge(
-                                text = staff.role.label,
-                                tone = when (staff.role) {
-                                    UserRole.OWNER -> BadgeTone.EXECUTIVE
-                                    UserRole.CASHIER -> BadgeTone.NEUTRAL
-                                    UserRole.INVENTORY -> BadgeTone.WARNING
-                                },
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                staff.name,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = PosInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                accessNote,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PosMuted,
                             )
                         }
+                        Spacer(Modifier.width(8.dp))
+                        StatusBadge(
+                            text = if (isSelected) "Aktif" else staff.role.label,
+                            tone = when {
+                                isSelected -> BadgeTone.EXECUTIVE
+                                staff.role == UserRole.OWNER -> BadgeTone.SUCCESS
+                                staff.role == UserRole.INVENTORY -> BadgeTone.WARNING
+                                else -> BadgeTone.NEUTRAL
+                            },
+                        )
+                    }
+                    if (idx < staffList.lastIndex) {
+                        PosHairlineDivider()
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Tutup", color = FinexyCharcoal) }
+            TextButton(onClick = onDismiss) {
+                Text("Tutup", color = PosInk, fontWeight = FontWeight.SemiBold)
+            }
         },
     )
 }

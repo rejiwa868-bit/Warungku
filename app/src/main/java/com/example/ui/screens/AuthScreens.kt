@@ -5,8 +5,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,8 +31,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.filled.Storefront
-import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
@@ -57,7 +57,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -72,28 +71,21 @@ import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.StaffProfile
 import com.example.domain.UserRole
-import com.example.ui.components.BadgeTone
-import com.example.ui.components.FinexyBentoCard
-import com.example.ui.components.FinexyCoralHeroCard
-import com.example.ui.components.StatusBadge
-import com.example.ui.theme.FinexyAmberBg
-import com.example.ui.theme.FinexyAmberText
-import com.example.ui.theme.FinexyBorder
-import com.example.ui.theme.FinexyCanvas
-import com.example.ui.theme.FinexyCharcoal
-import com.example.ui.theme.FinexyCoralBorder
-import com.example.ui.theme.FinexyCoralMid
-import com.example.ui.theme.FinexyCoralSoft
-import com.example.ui.theme.FinexyMuted
-import com.example.ui.theme.FinexyPearl
-import com.example.ui.theme.FinexyRedBg
-import com.example.ui.theme.FinexyRedText
-import com.example.ui.theme.FinexyWhite
+import com.example.ui.components.PosHairlineDivider
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.TableHeaderStyle
-import com.example.ui.theme.bentoFrostedGlass
-import com.example.ui.theme.bentoGradientBorder
-import com.example.ui.theme.bentoInteractive
+import com.example.ui.theme.PosAccent
+import com.example.ui.theme.PosBorder
+import com.example.ui.theme.PosBorderStrong
+import com.example.ui.theme.PosCanvas
+import com.example.ui.theme.PosInk
+import com.example.ui.theme.PosInkSecondary
+import com.example.ui.theme.PosMuted
+import com.example.ui.theme.PosNegative
+import com.example.ui.theme.PosNegativeBg
+import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.PosSurface
+import com.example.ui.theme.PosWarning
+import com.example.ui.theme.PosWarningBg
 
 @Composable
 fun CloudLoginScreen(
@@ -107,11 +99,7 @@ fun CloudLoginScreen(
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
-    val previewPainter = if (LocalInspectionMode.current) {
-        painterResource(R.drawable.img_warung_hero_1798634466863)
-    } else null
-
-    Scaffold(containerColor = FinexyCanvas) { innerPadding ->
+    Scaffold(containerColor = PosSurface) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -121,193 +109,167 @@ fun CloudLoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 520.dp)
+                    .widthIn(max = 460.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.Start,
             ) {
-                FinexyCoralHeroCard(contentPadding = PaddingValues(14.dp)) {
-                    Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        AsyncImage(
-                            model = R.drawable.img_warung_hero_1798634466863,
-                            contentDescription = "Ilustrasi konter WarungKu",
-                            placeholder = previewPainter,
-                            error = previewPainter,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(16f / 9f),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Start,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.22f)),
-                        ) {
-                            Icon(Icons.Filled.Storefront, contentDescription = "Logo WarungKu", tint = FinexyWhite, modifier = Modifier.size(20.dp))
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("WarungKu", style = MaterialTheme.typography.headlineMedium, color = FinexyWhite)
-                            Text(
-                                "Kasir, Stok Bahan & Keuangan dalam Satu Aplikasi",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color.White.copy(alpha = 0.85f),
-                            )
-                        }
-                    }
+                if (LocalInspectionMode.current) {
+                    Image(
+                        painter = painterResource(R.drawable.img_warung_hero_1798634466863),
+                        contentDescription = "Ilustrasi konter WarungKu",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
+                } else {
+                    AsyncImage(
+                        model = R.drawable.img_warung_hero_1798634466863,
+                        contentDescription = "Ilustrasi konter WarungKu",
+                        placeholder = painterResource(R.drawable.img_warung_hero_1798634466863),
+                        error = painterResource(R.drawable.img_warung_hero_1798634466863),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(10.dp)),
+                    )
                 }
 
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(18.dp))
+                Text("WarungKu", style = MaterialTheme.typography.displaySmall, color = PosInk)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "Kasir, stok bahan & keuangan usaha dalam satu aplikasi.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = PosMuted,
+                )
 
                 if (!isSupabaseConfigured) {
-                    FinexyBentoCard(
-                        containerColor = FinexyAmberBg,
-                        borderColor = FinexyAmberText.copy(alpha = 0.35f),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp),
-                        contentPadding = PaddingValues(14.dp),
+                    Spacer(Modifier.height(16.dp))
+                    Surface(
+                        color = PosWarningBg,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.Info, contentDescription = null, tint = FinexyAmberText)
-                            Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.padding(14.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Outlined.Info, contentDescription = null, tint = PosWarning, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "Konfigurasi Supabase Diperlukan",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = PosWarning,
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
                             Text(
-                                "Konfigurasi Supabase Diperlukan",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = FinexyAmberText,
+                                "1. Isi SUPABASE_URL dan SUPABASE_ANON_KEY pada panel Secrets.\n" +
+                                    "2. Jalankan SQL di supabase/migrations/ dan supabase/seed.sql.\n" +
+                                    "3. Buat akun Auth di Supabase Authentication > Users.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = PosWarning,
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
+                    }
+                }
+
+                Spacer(Modifier.height(20.dp))
+                Text("Masuk Akun Cloud", style = MaterialTheme.typography.titleLarge, color = PosInk)
+                Spacer(Modifier.height(10.dp))
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    label = { Text("Email Akun") },
+                    leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = PosMuted) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("login_email_input"),
+                )
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = { Text("Kata Sandi") },
+                    leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = PosMuted) },
+                    trailingIcon = {
+                        IconButton(onClick = { showPassword = !showPassword }) {
+                            Icon(
+                                imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = if (showPassword) "Sembunyikan sandi" else "Tampilkan sandi",
+                                tint = PosMuted,
+                            )
+                        }
+                    },
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("login_password_input"),
+                )
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        color = PosNegativeBg,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            "1. Isi SUPABASE_URL dan SUPABASE_ANON_KEY pada panel Secrets di AI Studio.\n" +
-                                "2. Jalankan skrip SQL di folder supabase/migrations/ dan supabase/seed.sql pada SQL Editor Supabase Anda.\n" +
-                                "3. Buat minimal satu akun Auth di Supabase Authentication > Users untuk login perangkat warung.",
+                            text = errorMessage,
+                            color = PosNegative,
                             style = MaterialTheme.typography.bodySmall,
-                            color = FinexyAmberText,
+                            modifier = Modifier.padding(10.dp),
                         )
                     }
                 }
 
-                FinexyBentoCard(
-                    frosted = true,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = { onLogin(email, password) },
+                    enabled = !isBusy,
+                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("login_submit_button"),
                 ) {
-                    Text("AKUN CLOUD", style = TableHeaderStyle, color = FinexyCoralMid)
-                    Spacer(Modifier.height(2.dp))
-                    Text("Masuk Mode Cloud", style = MaterialTheme.typography.headlineSmall, color = FinexyCharcoal)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "Masuk dengan akun cloud warung Anda sebelum membuka shift kasir.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = FinexyMuted,
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email Akun") },
-                        leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("login_email_input"),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Kata Sandi") },
-                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
-                        trailingIcon = {
-                            IconButton(onClick = { showPassword = !showPassword }) {
-                                Icon(
-                                    imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                    contentDescription = if (showPassword) "Sembunyikan sandi" else "Tampilkan sandi",
-                                )
-                            }
-                        },
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("login_password_input"),
-                    )
-
-                    if (!errorMessage.isNullOrBlank()) {
-                        Spacer(Modifier.height(10.dp))
-                        Surface(
-                            color = FinexyRedBg,
-                            shape = MaterialTheme.shapes.small,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = errorMessage,
-                                color = FinexyRedText,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(10.dp),
-                            )
-                        }
+                    if (isBusy) {
+                        CircularProgressIndicator(
+                            color = PosSurface,
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text("Menghubungkan...")
+                    } else {
+                        Text("Masuk ke WarungKu", fontWeight = FontWeight.SemiBold)
                     }
+                }
 
-                    Spacer(Modifier.height(14.dp))
-                    Button(
-                        onClick = { onLogin(email, password) },
+                if (onBackToPreview != null) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onBackToPreview,
                         enabled = !isBusy,
-                        colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal, contentColor = FinexyWhite),
-                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, PosBorderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
+                        shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .testTag("login_submit_button"),
+                            .testTag("back_to_preview_button"),
                     ) {
-                        if (isBusy) {
-                            CircularProgressIndicator(
-                                color = FinexyWhite,
-                                strokeWidth = 2.dp,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Menghubungkan...")
-                        } else {
-                            Text("Masuk ke WarungKu")
-                        }
-                    }
-
-                    if (onBackToPreview != null) {
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedButton(
-                            onClick = onBackToPreview,
-                            enabled = !isBusy,
-                            border = BorderStroke(1.dp, FinexyCoralBorder),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                containerColor = FinexyCoralSoft,
-                                contentColor = FinexyCoralMid,
-                            ),
-                            shape = RoundedCornerShape(50),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("back_to_preview_button"),
-                        ) {
-                            Text("Kembali ke Mode Preview Lokal")
-                        }
+                        Text("Lanjut Mode Simulasi")
                     }
                 }
             }
@@ -328,7 +290,7 @@ fun StaffPinScreen(
     var selectedStaff by remember(staffList) { mutableStateOf(staffList.firstOrNull()) }
     var pinDigits by remember { mutableStateOf("") }
 
-    Scaffold(containerColor = FinexyCanvas) { innerPadding ->
+    Scaffold(containerColor = PosCanvas) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -338,9 +300,9 @@ fun StaffPinScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = 520.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(
@@ -348,43 +310,43 @@ fun StaffPinScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Column {
-                        Text("PILIH STAF", style = TableHeaderStyle, color = FinexyCoralMid)
-                        Text("Pilih Akun Kasir / Staf", style = MaterialTheme.typography.headlineSmall, color = FinexyCharcoal)
-                        Text(
-                            "Cloud: $cloudEmail",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = FinexyMuted,
-                        )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pilih Staf & PIN", style = MaterialTheme.typography.headlineMedium, color = PosInk)
+                        Text(cloudEmail, style = MaterialTheme.typography.bodySmall, color = PosMuted)
                     }
                     TextButton(
                         onClick = onLogoutCloud,
                         modifier = Modifier.testTag("logout_cloud_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp), tint = FinexyCharcoal)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Keluar", color = FinexyCharcoal)
+                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosInk)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Keluar", color = PosInk)
                     }
                 }
 
                 Spacer(Modifier.height(10.dp))
 
                 if (staffList.isEmpty()) {
-                    FinexyBentoCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(20.dp)) {
+                    Surface(
+                        color = PosSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, PosBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Column(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("Daftar staf belum tersedia", style = MaterialTheme.typography.titleMedium)
+                            Text("Daftar staf belum tersedia", style = MaterialTheme.typography.titleMedium, color = PosInk)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 "Pastikan skrip supabase/seed.sql telah dijalankan pada database Supabase Anda.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = FinexyMuted,
+                                color = PosMuted,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(12.dp))
-                            OutlinedButton(onClick = onRefreshStaff, shape = RoundedCornerShape(50)) {
+                            OutlinedButton(onClick = onRefreshStaff, shape = RoundedCornerShape(10.dp)) {
                                 Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Muat Ulang Staf")
@@ -392,78 +354,54 @@ fun StaffPinScreen(
                         }
                     }
                 } else {
-                    Text(
-                        "1. Pilih Staf Bertugas",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = FinexyCharcoal,
+                    Surface(
+                        color = PosSurface,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, PosBorder),
                         modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(6.dp))
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        staffList.forEach { staff ->
-                            val isSelected = selectedStaff?.id == staff.id
-                            val shape = MaterialTheme.shapes.medium
-                            val cardBg by animateColorAsState(
-                                targetValue = if (isSelected) FinexyCoralSoft else FinexyWhite,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
-                                label = "staff_card_bg",
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(shape)
-                                    .background(cardBg, shape)
-                                    .bentoGradientBorder(
-                                        active = isSelected,
-                                        shape = shape,
-                                        inactiveColor = FinexyBorder,
-                                        activeWidth = 1.6.dp,
-                                    )
-                                    .bentoInteractive(shape = shape, highlightColor = FinexyCoralMid) {
-                                        selectedStaff = staff
-                                        pinDigits = ""
-                                    }
-                                    .testTag("staff_card_${staff.role.apiValue}"),
-                            ) {
+                    ) {
+                        Column {
+                            staffList.forEachIndexed { idx, staff ->
+                                val isSelected = selectedStaff?.id == staff.id
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(10.dp),
+                                        .background(if (isSelected) PosSubtleBg else PosSurface)
+                                        .clickable {
+                                            selectedStaff = staff
+                                            pinDigits = ""
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .testTag("staff_card_${staff.role.apiValue}"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            Icons.Outlined.Badge,
-                                            contentDescription = null,
-                                            tint = if (isSelected) FinexyCoralMid else FinexyMuted,
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            staff.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                            color = PosInk,
                                         )
-                                        Spacer(Modifier.width(10.dp))
-                                        Column {
-                                            Text(staff.name, style = MaterialTheme.typography.titleSmall, color = FinexyCharcoal)
-                                            Text(staff.email, style = MaterialTheme.typography.bodySmall, color = FinexyMuted)
-                                        }
+                                        Text(staff.email, style = MaterialTheme.typography.bodySmall, color = PosMuted)
                                     }
-                                    StatusBadge(
+                                    Text(
                                         text = staff.role.label,
-                                        tone = when (staff.role) {
-                                            UserRole.OWNER -> BadgeTone.EXECUTIVE
-                                            UserRole.CASHIER -> BadgeTone.NEUTRAL
-                                            UserRole.INVENTORY -> BadgeTone.WARNING
-                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSelected) PosAccent else PosInkSecondary,
                                     )
                                 }
+                                if (idx < staffList.lastIndex) PosHairlineDivider()
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(
-                        "2. Masukkan PIN 4-Digit (${selectedStaff?.name ?: "-"})",
+                        "Masukkan PIN 4 digit (${selectedStaff?.name ?: "-"})",
                         style = MaterialTheme.typography.titleSmall,
-                        color = FinexyCharcoal,
-                        modifier = Modifier.fillMaxWidth(),
+                        color = PosInk,
                     )
                     Spacer(Modifier.height(8.dp))
 
@@ -474,12 +412,12 @@ fun StaffPinScreen(
                         repeat(4) { index ->
                             val filled = index < pinDigits.length
                             val dotSize by animateDpAsState(
-                                targetValue = if (filled) 18.dp else 14.dp,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+                                targetValue = if (filled) 16.dp else 12.dp,
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                                 label = "pin_dot_size",
                             )
                             val dotColor by animateColorAsState(
-                                targetValue = if (filled) FinexyCoralMid else FinexyBorder,
+                                targetValue = if (filled) PosInk else PosBorderStrong,
                                 animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                                 label = "pin_dot_color",
                             )
@@ -494,7 +432,7 @@ fun StaffPinScreen(
 
                     if (!pinError.isNullOrBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(pinError, color = FinexyRedText, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        Text(pinError, color = PosNegative, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -508,7 +446,7 @@ fun StaffPinScreen(
                     Column(
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.widthIn(max = 300.dp),
+                        modifier = Modifier.widthIn(max = 280.dp),
                     ) {
                         rows.forEach { row ->
                             Row(
@@ -516,42 +454,39 @@ fun StaffPinScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 row.forEach { key ->
-                                    OutlinedButton(
-                                        onClick = {
-                                            when (key) {
-                                                "C" -> pinDigits = ""
-                                                "<" -> if (pinDigits.isNotEmpty()) pinDigits = pinDigits.dropLast(1)
-                                                else -> if (pinDigits.length < 4) {
-                                                    val next = pinDigits + key
-                                                    pinDigits = next
-                                                    val target = selectedStaff
-                                                    if (next.length == 4 && target != null && !isBusy) {
-                                                        onVerifyPin(target.id, next)
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        enabled = !isBusy,
-                                        shape = RoundedCornerShape(50),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = FinexyWhite,
-                                            contentColor = FinexyCharcoal,
-                                        ),
-                                        border = BorderStroke(1.dp, FinexyBorder),
-                                        contentPadding = PaddingValues(0.dp),
+                                    Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(PosSurface)
+                                            .border(BorderStroke(1.dp, PosBorder), RoundedCornerShape(10.dp))
+                                            .clickable(enabled = !isBusy) {
+                                                when (key) {
+                                                    "C" -> pinDigits = ""
+                                                    "<" -> if (pinDigits.isNotEmpty()) pinDigits = pinDigits.dropLast(1)
+                                                    else -> if (pinDigits.length < 4) {
+                                                        val next = pinDigits + key
+                                                        pinDigits = next
+                                                        val target = selectedStaff
+                                                        if (next.length == 4 && target != null && !isBusy) {
+                                                            onVerifyPin(target.id, next)
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             .testTag("pin_key_$key"),
                                     ) {
                                         if (key == "<") {
-                                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Hapus digit")
+                                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Hapus digit", tint = PosInk)
                                         } else {
                                             Text(
                                                 text = key,
                                                 fontFamily = JetBrainsMono,
                                                 fontWeight = FontWeight.Bold,
                                                 style = MaterialTheme.typography.titleLarge,
+                                                color = if (key == "C") PosMuted else PosInk,
                                             )
                                         }
                                     }
@@ -562,21 +497,19 @@ fun StaffPinScreen(
 
                     Spacer(Modifier.height(10.dp))
                     if (isBusy) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = FinexyCoralMid)
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = PosInk)
                     } else {
                         Button(
-                            onClick = {
-                                selectedStaff?.let { onVerifyPin(it.id, pinDigits) }
-                            },
+                            onClick = { selectedStaff?.let { onVerifyPin(it.id, pinDigits) } },
                             enabled = selectedStaff != null && pinDigits.length == 4,
-                            colors = ButtonDefaults.buttonColors(containerColor = FinexyCharcoal, contentColor = FinexyWhite),
-                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
                                 .testTag("pin_confirm_button"),
                         ) {
-                            Text("Buka Shift Kasir")
+                            Text("Masuk Shift", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
