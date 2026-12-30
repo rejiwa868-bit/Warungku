@@ -1,6 +1,8 @@
 # WarungKu — Aplikasi Kasir & Manajemen Warung Makan UMKM
 
-WarungKu adalah aplikasi Android native (Kotlin + Jetpack Compose) yang terhubung ke **Supabase** (PostgreSQL, Supabase Auth, Row Level Security, dan Atomic RPC) untuk mengelola operasional warung makan UMKM secara lengkap dalam Bahasa Indonesia dan mata uang Rupiah (IDR, `Asia/Jakarta`).
+WarungKu menyediakan aplikasi Android Flutter di direktori `flutter/`, memakai Supabase (PostgreSQL, Supabase Auth, Row Level Security, dan RPC) sebagai backend. Kode Kotlin + Jetpack Compose yang ada tetap dipertahankan sebagai referensi selama migrasi Flutter divalidasi.
+
+Flutter menjalankan mode Preview lokal secara default dan dapat memakai konfigurasi Supabase lewat `--dart-define`. Skema dan kontrak RPC yang ada tidak diubah oleh aplikasi Flutter.
 
 ## Fitur Utama
 
@@ -11,27 +13,51 @@ WarungKu adalah aplikasi Android native (Kotlin + Jetpack Compose) yang terhubun
 - **Keuangan, Settlement QRIS & Tutup Kas**: Buku besar akun kas (`Kas Tunai`, `QRIS Clearing`, `Bank`), pengeluaran operasional, tambah modal owner, prive, transfer antar akun, pencairan **Settlement QRIS** (dengan potongan MDR opsional), dan **Tutup Kas Harian** dengan pencatatan selisih & snapshot permanen.
 - **Dashboard Owner, Laporan & Ekspor CSV**: Ringkasan omzet, jumlah transaksi, pengeluaran, estimasi laba dengan label sumber HPP yang jelas, laporan Laba Rugi & Arus Kas, audit log, dan ekspor CSV via Storage Access Framework.
 
-## Cara Setup & Menjalankan
+## Menjalankan Aplikasi Flutter
 
-1. **Mode Preview UI/UX (Tanpa Login)**:
-   Cukup jalankan aplikasi — WarungKu otomatis membuka **Dashboard Owner** dengan dataset contoh realistis. Gunakan tombol peran di bilah atas untuk mencoba tampilan *Kasir* maupun *Stok & Dapur*, atau reset data preview melalui tab **Laporan**.
-2. **Mengaktifkan Mode Cloud Supabase (Opsional saat Produksi)**:
-   Masukkan nilai berikut pada panel **Secrets** di AI Studio (mengacu pada `.env.example`):
-   - `SUPABASE_URL`: URL proyek Supabase Anda (`https://xxxx.supabase.co`)
-   - `SUPABASE_ANON_KEY`: Anon / Publishable key proyek Supabase Anda
-2. **Jalankan Migrasi & Seed Database**:
+Pastikan Flutter SDK, Android SDK, dan JDK 17 tersedia. Dari direktori repository:
+
+```sh
+cd flutter
+flutter pub get
+flutter run
+```
+
+Tanpa konfigurasi tambahan, aplikasi membuka Preview lokal. Untuk menghubungkan Supabase, jalankan dengan URL proyek dan anon/publishable key:
+
+```sh
+flutter run \
+  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-anon-key
+```
+
+Build APK release dengan parameter `--dart-define` yang sama:
+
+```sh
+flutter build apk --release \
+  --dart-define=SUPABASE_URL=https://xxxx.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=your-anon-key
+```
+
+Jangan masukkan service-role key ke dalam aplikasi Android.
+
+## Setup Supabase
+
+1. **Jalankan Migrasi & Seed Database**:
    Buka **SQL Editor** di dashboard Supabase Anda dan jalankan secara berurutan:
    1. `supabase/migrations/0001_warungku_schema.sql`
    2. `supabase/migrations/0002_warungku_rls_and_rpcs.sql`
    3. `supabase/seed.sql`
-3. **Buat Akun Auth Perangkat**:
+2. **Buat Akun Auth Perangkat**:
    Di **Supabase Authentication > Users**, buat minimal 1 akun email/password untuk menghubungkan perangkat Android warung ke proyek Supabase.
-4. **Login & PIN Shift Default (dari `seed.sql`)**:
+3. **Login & PIN Shift Default (dari `seed.sql`)**:
    - **Owner (`Pak Hendra`)**: PIN `1234`
    - **Kasir 1 (`Siti`)**: PIN `1111`
    - **Kasir 2 (`Budi`)**: PIN `2222`
    - **Stok & Dapur (`Rina`)**: PIN `3333`
    *(Segera ubah PIN default setelah setup awal pada database produksi).*
+
+Flutter dan Kotlin memakai konfigurasi build yang berbeda: panduan parameter `--dart-define` di atas berlaku untuk Flutter. Aplikasi Kotlin lama tetap dikonfigurasi sesuai dokumentasi Android sebelumnya.
 
 ## Dokumentasi Lengkap
 
