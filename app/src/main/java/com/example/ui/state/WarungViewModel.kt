@@ -127,51 +127,22 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun bootstrap() {
         viewModelScope.launch {
-            val stored = sessionStore.current()
             val configured = cloudRepository.isSupabaseConfigured()
-            if (stored.appMode == AppMode.LOCAL_PREVIEW) {
-                startLocalPreviewSession(preferredStaffId = stored.activeStaffId, configured = configured)
-            } else {
-                cloudRepository.hydrateTokenFromStore()
-                val restoredStaff = if (stored.hasActiveStaff) {
-                    StaffProfile(
-                        id = stored.activeStaffId,
-                        name = stored.activeStaffName,
-                        email = stored.activeStaffEmail,
-                        phone = "",
-                        role = stored.activeStaffRole ?: UserRole.CASHIER,
-                        isActive = true,
-                    )
-                } else null
-
-                _uiState.update {
-                    it.copy(
-                        isBootstrapping = false,
-                        appMode = AppMode.SUPABASE_CLOUD,
-                        isSupabaseConfigured = configured,
-                        hasCloudSession = stored.hasCloudSession && configured,
-                        cloudEmail = stored.cloudEmail,
-                        activeStaff = restoredStaff,
-                    )
-                }
-                if (stored.hasCloudSession && configured) {
-                    loadStaffProfiles()
-                    if (restoredStaff != null) {
-                        refreshAllData()
-                    }
-                }
-            }
+            startLocalPreviewSession(preferredStaffId = "u-warung", configured = configured)
         }
     }
 
     private suspend fun startLocalPreviewSession(preferredStaffId: String, configured: Boolean) {
         val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
-        val resolved = staffList.firstOrNull { it.id == preferredStaffId }
-            ?: staffList.firstOrNull { it.role == UserRole.OWNER }
-            ?: staffList.firstOrNull()
-        if (resolved != null && preferredStaffId != resolved.id) {
-            sessionStore.saveActiveStaff(resolved)
-        }
+        val resolved = StaffProfile(
+            id = staffList.firstOrNull()?.id ?: "u-warung",
+            name = "Warung Tiga Siti",
+            email = "",
+            phone = "",
+            role = UserRole.OWNER,
+            isActive = true,
+        )
+        sessionStore.saveActiveStaff(resolved)
         _uiState.update {
             it.copy(
                 isBootstrapping = false,
@@ -406,9 +377,7 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
                     ds.getFinancialReport(st.customStartDate, st.customEndDate).getOrNull()
                 }
 
-                val auditLogs = if (st.activeStaff?.role == UserRole.OWNER) {
-                    ds.getAuditLogs().getOrDefault(emptyList())
-                } else emptyList()
+                val auditLogs = ds.getAuditLogs().getOrDefault(emptyList())
 
                 _uiState.update {
                     it.copy(
@@ -565,16 +534,13 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun voidSale(saleId: String, reason: String) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (staff.role != UserRole.OWNER) {
-            return showError("Hanya Owner yang dapat melakukan void transaksi.")
-        }
+        val actorId = _uiState.value.activeStaff?.id ?: "u-warung"
         if (reason.trim().length < 3) {
             return showError("Alasan pembatalan wajib diisi minimal 3 karakter.")
         }
         viewModelScope.launch {
             _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().voidSale(saleId, staff.id, reason)
+            activeDataSource().voidSale(saleId, actorId, reason)
                 .onSuccess {
                     _uiState.update { it.copy(actionInFlight = false) }
                     showSuccess("Transaksi berhasil di-void dan jurnal kas telah dibalik.")
@@ -849,7 +815,7 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
     ) {
         val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
         if (grossAmount <= BigDecimal.ZERO || feeAmount < BigDecimal.ZERO || grossAmount <= feeAmount) {
-            return showError("Nominal settlement QRIS atau potongan MDR tidak valid.")
+            return showError("Nominal pencairan Qris atau potongan biaya tidak valid.")
         }
         viewModelScope.launch {
             _uiState.update { it.copy(actionInFlight = true) }
@@ -863,25 +829,24 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
                 note = note,
             ).onSuccess {
                 _uiState.update { it.copy(actionInFlight = false) }
-                showSuccess("Settlement QRIS berhasil dicairkan ke rekening tujuan.")
+                showSuccess("Pencairan Qris berhasil disimpan.")
                 refreshAllData()
             }.onFailure { err ->
                 _uiState.update { it.copy(actionInFlight = false) }
-                showError(err.message ?: "Gagal mencatat settlement QRIS.")
+                showError(err.message ?: "Gagal mencatat pencairan Qris.")
             }
         }
     }
 
     fun closeCashDay(expectedCash: BigDecimal, actualBalances: Map<String, BigDecimal>, actualCashInput: BigDecimal, note: String) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (staff.role != UserRole.OWNER) return showError("Hanya Owner yang dapat menutup kas harian.")
+        val actorId = _uiState.value.activeStaff?.id ?: "u-warung"
         val (_, validation) = FinancialEngine.calculateCashClosingDifference(expectedCash, actualCashInput, note)
         if (validation is ValidationResult.Invalid) {
             return showError(validation.reason)
         }
         viewModelScope.launch {
             _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().closeCashDay(staff.id, Formatters.todayJakartaDate(), actualBalances, note)
+            activeDataSource().closeCashDay(actorId, Formatters.todayJakartaDate(), actualBalances, note)
                 .onSuccess {
                     _uiState.update { it.copy(actionInFlight = false) }
                     showSuccess("Tutup kas harian berhasil disimpan.")

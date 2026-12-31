@@ -123,69 +123,15 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
             color = PosCanvas,
             modifier = Modifier.fillMaxSize(),
         ) {
-            LoadingStateView("Menyiapkan aplikasi WarungKu...")
+            LoadingStateView("Menyiapkan Warung Tiga Siti...")
         }
         return
     }
 
-    if (!state.isPreviewMode && !state.hasCloudSession) {
-        CloudLoginScreen(
-            isSupabaseConfigured = state.isSupabaseConfigured,
-            isBusy = state.isAuthBusy,
-            errorMessage = state.authError,
-            onLogin = viewModel::signInCloud,
-            onBackToPreview = viewModel::enableLocalPreviewMode,
-        )
-        return
-    }
-
-    val activeStaff = state.activeStaff
-    if (!state.isPreviewMode && activeStaff == null) {
-        StaffPinScreen(
-            cloudEmail = state.cloudEmail,
-            staffList = state.staffProfiles,
-            isBusy = state.isAuthBusy,
-            pinError = state.pinError,
-            onRefreshStaff = viewModel::loadStaffProfiles,
-            onVerifyPin = viewModel::verifyStaffPin,
-            onLogoutCloud = viewModel::signOutCloud,
-        )
-        return
-    }
-
-    val resolvedStaff = activeStaff ?: StaffProfile(
-        id = "u-owner",
-        name = "Pak Hendra (Pemilik)",
-        email = "owner@warungku.id",
-        phone = "",
-        role = UserRole.OWNER,
-        isActive = true,
-    )
-
-    val visibleDestinations = remember(resolvedStaff.role) {
-        when (resolvedStaff.role) {
-            UserRole.OWNER -> WarungDestination.entries
-            UserRole.CASHIER -> listOf(WarungDestination.POS)
-            UserRole.INVENTORY -> listOf(WarungDestination.INVENTORY)
-        }
-    }
-
-    var currentDest by rememberSaveable(resolvedStaff.role) {
-        mutableStateOf(
-            when (resolvedStaff.role) {
-                UserRole.OWNER -> WarungDestination.DASHBOARD
-                UserRole.CASHIER -> WarungDestination.POS
-                UserRole.INVENTORY -> WarungDestination.INVENTORY
-            },
-        )
-    }
-
-    var showRoleSwitcher by remember { mutableStateOf(false) }
-    val switchRoleAction: () -> Unit = if (state.isPreviewMode) {
-        { showRoleSwitcher = true }
-    } else {
-        viewModel::requestStaffSwitch
-    }
+    val businessName = state.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" } ?: "Warung Tiga Siti"
+    val visibleDestinations = WarungDestination.entries
+    var currentDest by rememberSaveable { mutableStateOf(WarungDestination.DASHBOARD) }
+    val noOpSwitch: () -> Unit = {}
 
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(state.snackbarMessage) {
@@ -209,12 +155,8 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
             topBar = {
                 PosTopBar(
                     currentDest = currentDest,
-                    resolvedStaff = resolvedStaff,
-                    isPreviewMode = state.isPreviewMode,
-                    onOpenRoleSwitcher = { showRoleSwitcher = true },
+                    businessName = businessName,
                     onRefresh = viewModel::refreshAllData,
-                    onSwitchStaff = viewModel::requestStaffSwitch,
-                    onLogout = viewModel::signOutCloud,
                 )
             },
             bottomBar = {
@@ -265,7 +207,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                             onNavigateToInventory = { currentDest = WarungDestination.INVENTORY },
                             onNavigateToFinance = { currentDest = WarungDestination.FINANCE },
                             onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = switchRoleAction,
+                            onRequestSwitchRole = noOpSwitch,
                         )
 
                         WarungDestination.POS -> PosScreen(
@@ -280,7 +222,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                             onDismissReceipt = viewModel::dismissReceipt,
                             onVoidSale = viewModel::voidSale,
                             onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = switchRoleAction,
+                            onRequestSwitchRole = noOpSwitch,
                         )
 
                         WarungDestination.INVENTORY -> InventoryScreen(
@@ -295,7 +237,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                             onDeleteRecipeIngredient = viewModel::deleteRecipeIngredient,
                             onUpdateAutoDeductSetting = viewModel::updateBusinessSettings,
                             onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = switchRoleAction,
+                            onRequestSwitchRole = noOpSwitch,
                         )
 
                         WarungDestination.FINANCE -> FinanceScreen(
@@ -305,7 +247,7 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                             onSettleQris = viewModel::settleQris,
                             onCloseCashDay = viewModel::closeCashDay,
                             onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = switchRoleAction,
+                            onRequestSwitchRole = noOpSwitch,
                         )
 
                         WarungDestination.REPORTS -> ReportsScreen(
@@ -314,38 +256,22 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
                             onUpdateBusinessSettings = viewModel::updateBusinessSettings,
                             onExportFeedback = { msg -> viewModel.notifyUser(msg, msg.startsWith("Gagal")) },
                             onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = switchRoleAction,
+                            onRequestSwitchRole = noOpSwitch,
                             onResetPreviewData = viewModel::resetPreviewData,
-                            onEnableCloudMode = viewModel::enableCloudMode,
+                            onEnableCloudMode = {},
                         )
                     }
                 }
             }
         }
     }
-
-    if (showRoleSwitcher && state.isPreviewMode) {
-        RoleSwitcherDialog(
-            staffList = state.staffProfiles,
-            activeStaffId = resolvedStaff.id,
-            onSelectStaff = { staff ->
-                viewModel.switchRoleQuick(staff)
-                showRoleSwitcher = false
-            },
-            onDismiss = { showRoleSwitcher = false },
-        )
-    }
 }
 
 @Composable
 private fun PosTopBar(
     currentDest: WarungDestination,
-    resolvedStaff: StaffProfile,
-    isPreviewMode: Boolean,
-    onOpenRoleSwitcher: () -> Unit,
+    businessName: String,
     onRefresh: () -> Unit,
-    onSwitchStaff: () -> Unit,
-    onLogout: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -370,7 +296,7 @@ private fun PosTopBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = resolvedStaff.name,
+                    text = businessName,
                     style = MaterialTheme.typography.bodySmall,
                     color = PosMuted,
                     maxLines = 1,
@@ -378,70 +304,16 @@ private fun PosTopBar(
                 )
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (isPreviewMode) {
-                    OutlinedButton(
-                        onClick = onOpenRoleSwitcher,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(8.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = PosSurface,
-                            contentColor = PosInk,
-                        ),
-                        border = BorderStroke(1.dp, PosBorderStrong),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("topbar_role_switcher"),
-                    ) {
-                        Text(
-                            resolvedStaff.role.label,
-                            maxLines = 1,
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                        Icon(
-                            Icons.Outlined.ArrowDropDown,
-                            contentDescription = "Ganti peran",
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("topbar_refresh"),
-                ) {
-                    Icon(
-                        Icons.Outlined.Refresh,
-                        contentDescription = "Muat ulang data",
-                        tint = PosInk,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                if (!isPreviewMode) {
-                    IconButton(
-                        onClick = onSwitchStaff,
-                        modifier = Modifier.testTag("topbar_switch_staff"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.SwapHoriz,
-                            contentDescription = "Ganti Shift PIN",
-                            tint = PosInk,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = onLogout,
-                        modifier = Modifier.testTag("topbar_logout"),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.Logout,
-                            contentDescription = "Keluar akun cloud",
-                            tint = PosInk,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
+            IconButton(
+                onClick = onRefresh,
+                modifier = Modifier.testTag("topbar_refresh"),
+            ) {
+                Icon(
+                    Icons.Outlined.Refresh,
+                    contentDescription = "Muat ulang data",
+                    tint = PosInk,
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
         HorizontalDivider(thickness = 1.dp, color = PosBorder)

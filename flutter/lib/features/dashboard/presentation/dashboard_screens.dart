@@ -33,7 +33,7 @@ class DashboardScreen extends ConsumerWidget {
     final operatingProfit = Money.from(report['operating_profit']);
     final opExpenses = Money.from(report['operating_expenses']);
     final cogsTotal = Money.from(report['cogs_total']);
-    final businessName = '${state.rows('business_settings').firstOrNull?['business_name'] ?? 'WarungKu'}';
+    final businessName = '${state.rows('business_settings').firstOrNull?['business_name'] ?? 'Warung Tiga Siti'}';
 
     return ResponsiveContent(
       child: ListView(
@@ -55,14 +55,6 @@ class DashboardScreen extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    if (state.isPreviewMode) ...[
-                      const SizedBox(width: 8),
-                      const StatusTag(
-                        label: 'Simulasi',
-                        color: WarungTokens.accent,
-                        background: WarungTokens.accentSoft,
-                      ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 16),
@@ -306,9 +298,9 @@ class _CashRow extends StatelessWidget {
       _ => Icons.qr_code_2,
     };
     final subtitle = switch (type) {
-      'cash' => 'Siap digunakan di kasir',
-      'bank' => 'Saldo operasional & transfer',
-      _ => isPendingQris ? 'Menunggu pencairan ke bank' : 'Semua saldo sudah cair',
+      'cash' => 'Uang Cash tersedia di kasir',
+      'bank' => 'Saldo Transfer masuk & operasional',
+      _ => isPendingQris ? 'Menunggu pencairan ke Transfer' : 'Semua saldo Qris sudah cair',
     };
     return ListTile(
       contentPadding: EdgeInsets.zero,

@@ -40,15 +40,15 @@ class PreviewSeed {
       _ingredient('i13', 'Jeruk Peras', 'kg', '4', '1.5', '18000'),
     ];
     final sales = [
-      _sale('sale1', 'INV-${today.replaceAll('-', '')}-0001', today, 52000, 'Tunai', 'completed'),
-      _sale('sale2', 'INV-${today.replaceAll('-', '')}-0002', today, 30000, 'QRIS', 'completed'),
-      _sale('sale3', 'INV-${today.replaceAll('-', '')}-0003', today, 50000, 'Tunai + QRIS', 'completed'),
+      _sale('sale1', 'INV-${today.replaceAll('-', '')}-0001', today, 52000, 'Uang Cash', 'completed'),
+      _sale('sale2', 'INV-${today.replaceAll('-', '')}-0002', today, 30000, 'Qris', 'completed'),
+      _sale('sale3', 'INV-${today.replaceAll('-', '')}-0003', today, 50000, 'Uang Cash + Qris', 'completed'),
     ];
     return {
       'business_settings': [
         {
           'id': 'biz-1',
-          'business_name': 'Warung Makan Sederhana WarungKu',
+          'business_name': 'Warung Tiga Siti',
           'business_address': 'Jl. Merdeka No. 18, Jakarta Selatan',
           'timezone': 'Asia/Jakarta',
           'currency': 'IDR',
@@ -56,15 +56,12 @@ class PreviewSeed {
         }
       ],
       'staff_profiles': [
-        _staff('u-owner', 'Pak Hendra (Owner)', 'owner'),
-        _staff('u-kasir-1', 'Siti (Kasir 1)', 'cashier'),
-        _staff('u-kasir-2', 'Budi (Kasir 2)', 'cashier'),
-        _staff('u-stok', 'Rina (Stok & Dapur)', 'inventory'),
+        _staff('u-warung', 'Warung Tiga Siti', 'owner'),
       ],
       'account_balances': [
-        _account('acc-cash', 'Kas Tunai Laci', 'cash', 552000),
-        _account('acc-qris', 'QRIS Clearing', 'qris_clearing', 30000),
-        _account('acc-bank', 'Bank BCA Warung', 'bank', 2500000),
+        _account('acc-cash', 'Uang Cash', 'cash', 552000),
+        _account('acc-qris', 'Qris', 'qris_clearing', 30000),
+        _account('acc-bank', 'Transfer', 'bank', 2500000),
       ],
       'menu_categories': categories,
       'menus': menus,
@@ -78,8 +75,9 @@ class PreviewSeed {
       'expense_categories': [
         {'id': 'exp-gas', 'name': 'Gas LPG & Bahan Bakar', 'accounting_type': 'operating_expense', 'is_active': true},
         {'id': 'exp-electric', 'name': 'Listrik & Air', 'accounting_type': 'operating_expense', 'is_active': true},
-        {'id': 'exp-equity', 'name': 'Tambah Modal Owner', 'accounting_type': 'owner_equity', 'is_active': true},
-        {'id': 'exp-draw', 'name': 'Prive / Tarik Dana Owner', 'accounting_type': 'owner_draw', 'is_active': true},
+        {'id': 'exp-qris-fee', 'name': 'Biaya Admin Qris', 'accounting_type': 'operating_expense', 'is_active': true},
+        {'id': 'exp-equity', 'name': 'Tambah Modal Usaha', 'accounting_type': 'owner_equity', 'is_active': true},
+        {'id': 'exp-draw', 'name': 'Tarik Dana Usaha', 'accounting_type': 'owner_draw', 'is_active': true},
       ],
       'sales': sales,
       'stock_movements': <Map<String, dynamic>>[],
@@ -164,7 +162,7 @@ class PreviewSeed {
   static Map<String, dynamic> _staff(String id, String name, String role) => {
         'id': id,
         'name': name,
-        'email': '$id@warungku.id',
+        'email': '',
         'phone': '',
         'role': role,
         'is_active': true,
@@ -182,7 +180,7 @@ class PreviewSeed {
   static Map<String, dynamic> _sale(String id, String invoice, String date, int total, String method, String status) => {
         'id': id,
         'invoice_number': invoice,
-        'user_id': 'u-kasir-1',
+        'user_id': 'u-warung',
         'business_date': date,
         'subtotal': total,
         'discount': 0,
@@ -193,14 +191,14 @@ class PreviewSeed {
         'note': '',
         'created_at': '${date}T12:00:00+07:00',
         'sale_items': <Map<String, dynamic>>[],
-        'payments': method == 'Tunai + QRIS'
+        'payments': method == 'Uang Cash + Qris'
             ? [
                 {'payment_method': 'cash', 'amount': total ~/ 2, 'status': 'paid', 'reference_number': ''},
                 {'payment_method': 'qris', 'amount': total - total ~/ 2, 'status': 'paid', 'reference_number': ''},
               ]
             : [
                 {
-                  'payment_method': method.toLowerCase() == 'tunai' ? 'cash' : method.toLowerCase(),
+                  'payment_method': method.toLowerCase() == 'uang cash' ? 'cash' : method.toLowerCase(),
                   'amount': total,
                   'status': 'paid',
                   'reference_number': '',

@@ -207,7 +207,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       return '${paymentMethodLabel('${item['payment_method']}')}: ${formatRupiah(Money.from(item['amount']))}';
     }).join('\n');
     final text = [
-      '=== WarungKu ===',
+      '=== Warung Tiga Siti ===',
       'No: ${receipt['invoice_number']}',
       'Tanggal: ${displayDate('${receipt['business_date']}')}',
       '------------------------',
@@ -687,7 +687,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal Tunai (Rp)'),
+              decoration: const InputDecoration(labelText: 'Nominal Uang Cash (Rp)'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -695,7 +695,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal QRIS (Rp)'),
+              decoration: const InputDecoration(labelText: 'Nominal Qris (Rp)'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -703,7 +703,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal Transfer Bank (Rp)'),
+              decoration: const InputDecoration(labelText: 'Nominal Transfer (Rp)'),
             ),
           ],
           if (!validation.isValid) ...[
@@ -799,7 +799,7 @@ class _SalesHistoryView extends ConsumerWidget {
                   ],
                 ),
               ),
-              trailing: state.isOwner && !voided
+              trailing: !voided
                   ? IconButton(
                       tooltip: 'Batalkan transaksi',
                       onPressed: () async {

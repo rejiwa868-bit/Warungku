@@ -65,11 +65,11 @@ class WarungState {
   final String idempotencyKey;
   final Map<String, dynamic>? lastReceipt;
 
-  bool get isOwner => activeStaff?['role'] == 'owner';
-  bool get canSell => activeStaff?['role'] == 'owner' || activeStaff?['role'] == 'cashier';
-  bool get canManageInventory => activeStaff?['role'] == 'owner' || activeStaff?['role'] == 'inventory';
-  String get userId => '${activeStaff?['id'] ?? 'u-owner'}';
-  String get staffName => '${activeStaff?['name'] ?? 'Pemilik'}';
+  bool get isOwner => true;
+  bool get canSell => true;
+  bool get canManageInventory => true;
+  String get userId => '${activeStaff?['id'] ?? 'u-warung'}';
+  String get staffName => '${activeStaff?['name'] ?? 'Warung Tiga Siti'}';
 
   List<Map<String, dynamic>> rows(String key) => data[key] ?? const [];
 
@@ -136,34 +136,71 @@ class WarungController extends StateNotifier<WarungState> {
                 (value as List).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList(),
               ));
         }
-      } else {
+      }
+      var migrated = false;
+      final settings = data['business_settings'];
+      if (settings != null && settings.isNotEmpty) {
+        final name = '${settings.first['business_name'] ?? ''}';
+        if (name.isEmpty || name == 'Warung Makan Sederhana WarungKu' || name == 'WarungKu') {
+          settings[0]['business_name'] = 'Warung Tiga Siti';
+          migrated = true;
+        }
+      }
+      final accounts = data['account_balances'];
+      if (accounts != null) {
+        for (final acc in accounts) {
+          final type = '${acc['account_type'] ?? ''}';
+          final name = '${acc['name'] ?? ''}';
+          if (type == 'cash' && (name == 'Kas Tunai Laci' || name == 'Kas Tunai')) {
+            acc['name'] = 'Uang Cash';
+            migrated = true;
+          } else if (type == 'qris_clearing' && (name == 'QRIS Clearing' || name == 'QRIS Belum Cair')) {
+            acc['name'] = 'Qris';
+            migrated = true;
+          } else if (type == 'bank' && (name == 'Bank BCA Warung' || name == 'Rekening Bank')) {
+            acc['name'] = 'Transfer';
+            migrated = true;
+          }
+        }
+      }
+      final expenseCats = data['expense_categories'];
+      if (expenseCats != null) {
+        for (final cat in expenseCats) {
+          final name = '${cat['name'] ?? ''}';
+          if (name == 'Tambah Modal Owner') {
+            cat['name'] = 'Tambah Modal Usaha';
+            migrated = true;
+          } else if (name == 'Prive / Tarik Dana Owner' || name == 'Tarik Dana Pemilik') {
+            cat['name'] = 'Tarik Dana Usaha';
+            migrated = true;
+          }
+        }
+      }
+      final singleProfile = <String, dynamic>{
+        'id': 'u-warung',
+        'name': 'Warung Tiga Siti',
+        'email': '',
+        'phone': '',
+        'role': 'owner',
+        'is_active': true,
+      };
+      data['staff_profiles'] = [singleProfile];
+      if (saved == null || migrated) {
         await _persistSnapshot(data);
       }
       _updatePreviewReport(data);
 
-      final useCloud = _preferences.getString(sessionModeKey) == 'cloud' && _repository != null;
-      final savedStaff = _preferences.getString(activeStaffKey);
-      final restoredStaff = savedStaff == null ? null : Map<String, dynamic>.from(jsonDecode(savedStaff) as Map);
-      final clientStaff = _repository?.client.auth.currentUser;
-      final localStaff = restoredStaff == null
-          ? data['staff_profiles']!.firstWhere((s) => s['role'] == 'owner')
-          : data['staff_profiles']!.where((s) => s['id'] == restoredStaff['id']).firstOrNull ??
-              data['staff_profiles']!.firstWhere((s) => s['role'] == 'owner');
+      await _preferences.setString(sessionModeKey, 'preview');
+      await _preferences.setString(activeStaffKey, jsonEncode(singleProfile));
       state = state.copyWith(
         isBootstrapping: false,
-        isPreviewMode: !useCloud,
-        isCloudConfigured: _repository != null,
+        isPreviewMode: true,
+        isCloudConfigured: false,
         data: data,
-        activeStaff: useCloud && clientStaff != null ? restoredStaff : localStaff,
-        clearActiveStaff: useCloud && clientStaff == null,
-        cloudEmail: clientStaff?.email ?? '',
-        staffProfiles: data['staff_profiles']!,
+        activeStaff: singleProfile,
+        cloudEmail: '',
+        staffProfiles: [singleProfile],
       );
-      if (useCloud && clientStaff != null && restoredStaff == null) {
-        await loadStaffProfiles();
-      } else if (useCloud && restoredStaff != null) {
-        await refreshAllData();
-      }
     } catch (error) {
       state = state.copyWith(
         isBootstrapping: false,
@@ -434,7 +471,7 @@ class WarungController extends StateNotifier<WarungState> {
       orderDiscount: Money.zero,
       orderNote: '',
       clearLastReceipt: true,
-      message: 'Data preview berhasil direset.',
+      message: 'Data awal Warung Tiga Siti berhasil dipulihkan.',
     );
   }
 
@@ -643,7 +680,7 @@ class WarungController extends StateNotifier<WarungState> {
             'reference_type': 'sales',
             'reference_id': saleId,
             'transaction_date': date,
-            'note': 'Penjualan $invoice (${payment.method.toUpperCase()})',
+            'note': 'Penjualan $invoice (${switch (payment.method) { 'cash' => 'Uang Cash', 'qris' => 'Qris', _ => 'Transfer' }})',
             'created_at': DateTime.now().toIso8601String(),
           });
         }
@@ -663,7 +700,6 @@ class WarungController extends StateNotifier<WarungState> {
   Future<void> dismissReceipt() async => state = state.copyWith(clearLastReceipt: true);
 
   Future<void> voidSale(String saleId, String reason) => _action(() async {
-        if (!state.isOwner) throw StateError('Hanya Owner yang dapat membatalkan transaksi.');
         if (reason.trim().length < 3) throw StateError('Alasan pembatalan wajib diisi minimal 3 karakter.');
         if (!state.isPreviewMode) {
           await _repository!.voidSale(saleId, state.userId, reason);
@@ -1136,7 +1172,7 @@ class WarungController extends StateNotifier<WarungState> {
   }) =>
       _action(() async {
         if (gross <= Money.zero || fee < Money.zero || fee >= gross || sourceId == destinationId) {
-          throw StateError('Nominal settlement, biaya MDR, atau akun tujuan tidak valid.');
+          throw StateError('Nominal pencairan Qris, biaya admin, atau akun tujuan tidak valid.');
         }
         if (!state.isPreviewMode) {
           await _repository!.settleQris(
@@ -1153,7 +1189,7 @@ class WarungController extends StateNotifier<WarungState> {
           final data = _copyData();
           final source = data['account_balances']!.firstWhere((row) => row['account_id'] == sourceId);
           final destination = data['account_balances']!.firstWhere((row) => row['account_id'] == destinationId);
-          if (Money.from(source['current_balance']) < gross) throw StateError('Saldo QRIS belum cair tidak mencukupi.');
+          if (Money.from(source['current_balance']) < gross) throw StateError('Saldo Qris tidak mencukupi.');
           source['current_balance'] = (Money.from(source['current_balance']) - gross).apiValue;
           destination['current_balance'] = (Money.from(destination['current_balance']) + gross - fee).apiValue;
           source['ledger_delta'] = (Money.from(source['ledger_delta']) - gross).apiValue;
@@ -1188,10 +1224,10 @@ class WarungController extends StateNotifier<WarungState> {
           }
           await _savePreviewData(data);
         }
-      }, 'Settlement QRIS berhasil dicatat.');
+      }, 'Pencairan Qris berhasil dicatat.');
 
   Future<void> closeCashDay(Money actualCash, String note) => _action(() async {
-        if (actualCash < Money.zero) throw StateError('Kas aktual tidak boleh negatif.');
+        if (actualCash < Money.zero) throw StateError('Uang Cash aktual tidak boleh negatif.');
         if (!state.isPreviewMode) {
           final balances = <String, String>{};
           for (final account in state.rows('account_balances')) {
@@ -1202,11 +1238,11 @@ class WarungController extends StateNotifier<WarungState> {
           await refreshAllData();
         } else {
           final currentCash = state.rows('account_balances').where((row) => row['account_type'] == 'cash').firstOrNull;
-          if (currentCash == null) throw StateError('Akun kas tunai tidak ditemukan.');
+          if (currentCash == null) throw StateError('Akun Uang Cash tidak ditemukan.');
           final expected = Money.from(currentCash['current_balance']);
           final difference = actualCash - expected;
           if (difference != Money.zero && note.trim().isEmpty) {
-            throw StateError('Alasan selisih kas wajib diisi.');
+            throw StateError('Alasan selisih Uang Cash wajib diisi.');
           }
           final data = _copyData();
           final cash = data['account_balances']!.firstWhere((row) => row['account_type'] == 'cash');

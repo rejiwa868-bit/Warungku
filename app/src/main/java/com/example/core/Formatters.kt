@@ -95,20 +95,20 @@ object Formatters {
         "purchase_payable_settlement" -> "Pelunasan Tempo"
         "expense", "operating_expense" -> "Biaya Operasional"
         "owner_equity" -> "Setoran Modal"
-        "owner_draw" -> "Tarik Dana Pemilik"
+        "owner_draw" -> "Tarik Dana Usaha"
         "transfer_out" -> "Transfer Keluar"
         "transfer_in" -> "Transfer Masuk"
-        "qris_settlement_out" -> "Pencairan QRIS (Keluar)"
-        "qris_settlement_in" -> "Pencairan QRIS (Masuk)"
+        "qris_settlement_out" -> "Pencairan Qris (Keluar)"
+        "qris_settlement_in" -> "Pencairan Qris (Masuk)"
         else -> rawType.replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
         }
     }
 
     fun formatPaymentMethodLabel(rawMethod: String): String = when (rawMethod.lowercase(Locale.ROOT)) {
-        "cash" -> "Tunai"
-        "qris" -> "QRIS"
-        "transfer" -> "Transfer Bank"
+        "cash" -> "Uang Cash"
+        "qris" -> "Qris"
+        "transfer" -> "Transfer"
         "payable" -> "Tempo"
         else -> rawMethod.replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
@@ -121,8 +121,8 @@ object Formatters {
         "UPDATE_SETTINGS" -> "Perbarui Profil Usaha"
         "ADJUST_STOCK" -> "Penyesuaian Stok"
         "POST_EXPENSE" -> "Pencatatan Biaya"
-        "SETTLE_QRIS" -> "Pencairan QRIS"
-        "TRANSFER_CASH" -> "Pindah Saldo Kas"
+        "SETTLE_QRIS" -> "Pencairan Qris"
+        "TRANSFER_CASH" -> "Pindah Saldo"
         else -> rawAction.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
         }

@@ -21,9 +21,9 @@ enum class UserRole(val apiValue: String, val label: String) {
 }
 
 enum class PaymentMethod(val apiValue: String, val label: String) {
-    CASH("cash", "Tunai"),
-    QRIS("qris", "QRIS"),
-    TRANSFER("transfer", "Transfer Bank");
+    CASH("cash", "Uang Cash"),
+    QRIS("qris", "Qris"),
+    TRANSFER("transfer", "Transfer");
 
     companion object {
         fun fromApi(value: String?): PaymentMethod =
@@ -32,9 +32,9 @@ enum class PaymentMethod(val apiValue: String, val label: String) {
 }
 
 enum class AccountType(val apiValue: String, val label: String) {
-    CASH("cash", "Kas Tunai"),
-    QRIS_CLEARING("qris_clearing", "QRIS Belum Cair"),
-    BANK("bank", "Rekening Bank");
+    CASH("cash", "Uang Cash"),
+    QRIS_CLEARING("qris_clearing", "Qris"),
+    BANK("bank", "Transfer");
 
     companion object {
         fun fromApi(value: String?): AccountType =
@@ -44,8 +44,8 @@ enum class AccountType(val apiValue: String, val label: String) {
 
 enum class AccountingType(val apiValue: String, val label: String) {
     OPERATING_EXPENSE("operating_expense", "Biaya Operasional"),
-    OWNER_EQUITY("owner_equity", "Modal Pemilik"),
-    OWNER_DRAW("owner_draw", "Tarik Dana Pemilik"),
+    OWNER_EQUITY("owner_equity", "Modal Usaha"),
+    OWNER_DRAW("owner_draw", "Tarik Dana Usaha"),
     INVENTORY_PURCHASE("inventory_purchase", "Belanja Bahan"),
     PAYABLE_SETTLEMENT("payable_settlement", "Bayar Utang"),
     OTHER("other", "Lainnya");

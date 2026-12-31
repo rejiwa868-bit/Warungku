@@ -85,15 +85,6 @@ fun DashboardScreen(
     onRetry: () -> Unit,
     onRequestSwitchRole: () -> Unit,
 ) {
-    if (state.activeStaff?.role != UserRole.OWNER) {
-        PermissionDeniedView(
-            title = "Beranda Khusus Pemilik",
-            description = "Ringkasan omzet, saldo kas, dan laba usaha hanya dapat dilihat oleh Pemilik.",
-            onSwitchRole = onRequestSwitchRole,
-        )
-        return
-    }
-
     if (state.isDataLoading && state.todayReport == null && state.accountBalances.isEmpty()) {
         LoadingStateView("Menyiapkan ringkasan usaha...")
         return
@@ -154,7 +145,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "${state.businessSettings?.businessName ?: "WarungKu"} • ${Formatters.formatDisplayDate(today)}",
+                        text = "${state.businessSettings?.businessName ?: "Warung Tiga Siti"} • ${Formatters.formatDisplayDate(today)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = PosMuted,
                         maxLines = 1,
@@ -321,7 +312,7 @@ fun DashboardScreen(
                 Spacer(Modifier.height(6.dp))
                 CashPositionRow(
                     icon = Icons.Outlined.Payments,
-                    title = "Kas Tunai Laci",
+                    title = "Uang Cash",
                     subtitle = "Siap digunakan di kasir",
                     amount = cashBalance,
                     onClick = onNavigateToFinance,
@@ -330,16 +321,16 @@ fun DashboardScreen(
                 PosHairlineDivider(startIndent = 52.dp)
                 CashPositionRow(
                     icon = Icons.Outlined.AccountBalance,
-                    title = "Rekening Bank",
-                    subtitle = "Saldo operasional & transfer",
+                    title = "Transfer",
+                    subtitle = "Saldo rekening & transfer",
                     amount = bankBalance,
                     onClick = onNavigateToFinance,
                 )
                 PosHairlineDivider(startIndent = 52.dp)
                 CashPositionRow(
                     icon = Icons.Outlined.QrCode2,
-                    title = "QRIS Belum Cair",
-                    subtitle = if (qrisBalance > BigDecimal.ZERO) "Menunggu pencairan ke bank" else "Semua saldo sudah cair",
+                    title = "Qris",
+                    subtitle = if (qrisBalance > BigDecimal.ZERO) "Menunggu pencairan ke Transfer" else "Semua saldo sudah cair",
                     amount = qrisBalance,
                     amountColor = if (qrisBalance > BigDecimal.ZERO) PosWarning else PosInk,
                     onClick = onNavigateToFinance,

@@ -69,9 +69,29 @@ class LocalInteractiveWarungStore(
         val loaded = if (!raw.isNullOrBlank()) {
             runCatching { snapshotAdapter.fromJson(raw) }.getOrNull()
         } else null
-        val resolved = loaded ?: LocalPreviewSeedFactory.createInitialSeed().also { seed ->
+        val rawResolved = loaded ?: LocalPreviewSeedFactory.createInitialSeed().also { seed ->
             persistLocked(seed)
         }
+        val normalizedSettings = if (
+            rawResolved.businessSettings.businessName == "Warung Makan Sederhana WarungKu" ||
+            rawResolved.businessSettings.businessName == "WarungKu"
+        ) {
+            rawResolved.businessSettings.copy(businessName = "Warung Tiga Siti")
+        } else {
+            rawResolved.businessSettings
+        }
+        val normalizedAccounts = rawResolved.cashAccounts.map { acc ->
+            when (acc.accountType.lowercase(Locale.ROOT)) {
+                "cash" -> if (acc.name == "Kas Tunai Laci" || acc.name == "Kas Tunai") acc.copy(name = "Uang Cash") else acc
+                "qris_clearing" -> if (acc.name == "QRIS Clearing" || acc.name == "QRIS Belum Cair") acc.copy(name = "Qris") else acc
+                "bank" -> if (acc.name == "Bank BCA Warung" || acc.name == "Rekening Bank") acc.copy(name = "Transfer") else acc
+                else -> acc
+            }
+        }
+        val resolved = rawResolved.copy(
+            businessSettings = normalizedSettings,
+            cashAccounts = normalizedAccounts,
+        )
         cachedSnapshot = resolved
         return resolved
     }
@@ -440,8 +460,6 @@ class LocalInteractiveWarungStore(
     override suspend fun voidSale(saleId: String, actorId: String, reason: String): Result<Unit> = mutex.withLock {
         runCatching {
             val snap = getSnapshotLocked()
-            val actor = snap.staffProfiles.firstOrNull { it.id == actorId }
-            require(actor?.role == UserRole.OWNER.apiValue) { "Hanya Owner yang dapat melakukan void transaksi." }
             val target = snap.sales.firstOrNull { it.id == saleId }
                 ?: throw IllegalArgumentException("Transaksi tidak ditemukan.")
             require(target.status != "voided") { "Transaksi sudah di-void sebelumnya." }
@@ -1007,13 +1025,13 @@ class LocalInteractiveWarungStore(
     ): Result<Unit> = mutex.withLock {
         runCatching {
             require(grossAmount > BigDecimal.ZERO && feeAmount >= BigDecimal.ZERO && grossAmount > feeAmount) {
-                "Nominal settlement QRIS atau potongan MDR tidak valid."
+                "Nominal pencairan Qris atau potongan biaya tidak valid."
             }
             val snap = getSnapshotLocked()
             val balances = computeAccountBalances(snap)
             val qrisBalance = balances.firstOrNull { it.accountId == sourceQrisAccountId }?.currentBalance ?: BigDecimal.ZERO
             require(grossAmount <= qrisBalance) {
-                "Nominal settlement (${Formatters.formatRupiah(grossAmount)}) melebihi saldo QRIS Clearing (${Formatters.formatRupiah(qrisBalance)})."
+                "Nominal pencairan (${Formatters.formatRupiah(grossAmount)}) melebihi saldo Qris (${Formatters.formatRupiah(qrisBalance)})."
             }
 
             val today = Formatters.todayJakartaDate()
@@ -1040,7 +1058,7 @@ class LocalInteractiveWarungStore(
                 referenceType = "qris_settlement",
                 referenceId = settleId,
                 transactionDate = today,
-                note = "Pencairan QRIS ${referenceNumber.ifBlank { settleId }}",
+                note = "Pencairan Qris ${referenceNumber.ifBlank { settleId }}",
                 createdAt = nowTs,
             )
             val inTx = StoredCashTransaction(
@@ -1051,7 +1069,7 @@ class LocalInteractiveWarungStore(
                 referenceType = "qris_settlement",
                 referenceId = settleId,
                 transactionDate = today,
-                note = "Settlement QRIS bersih masuk rekening",
+                note = "Pencairan Qris bersih masuk Transfer",
                 createdAt = nowTs,
             )
             val mdrCat = snap.expenseCategories.firstOrNull { it.name.contains("MDR", ignoreCase = true) }
@@ -1066,7 +1084,7 @@ class LocalInteractiveWarungStore(
                         paymentStatus = "paid",
                         cashAccountId = null,
                         expenseDate = today,
-                        note = "Potongan MDR QRIS (${referenceNumber.ifBlank { today }})",
+                        note = "Potongan admin Qris (${referenceNumber.ifBlank { today }})",
                         receiptUrl = null,
                         createdAt = nowTs,
                     )
@@ -1108,15 +1126,13 @@ class LocalInteractiveWarungStore(
     ): Result<Unit> = mutex.withLock {
         runCatching {
             val snap = getSnapshotLocked()
-            val actor = snap.staffProfiles.firstOrNull { it.id == userId }
-            require(actor?.role == UserRole.OWNER.apiValue) { "Hanya Owner yang dapat menutup kas harian." }
             require(snap.cashClosings.none { it.businessDate == businessDate }) {
                 "Tutup kas tanggal $businessDate sudah tercatat."
             }
 
             val balances = computeAccountBalances(snap)
             val cashAccount = balances.firstOrNull { it.accountType == AccountType.CASH }
-                ?: throw IllegalStateException("Akun kas tunai tidak ditemukan.")
+                ?: throw IllegalStateException("Akun Uang Cash tidak ditemukan.")
             val expectedCash = cashAccount.currentBalance
             val actualCash = actualBalances[cashAccount.accountId] ?: expectedCash
 

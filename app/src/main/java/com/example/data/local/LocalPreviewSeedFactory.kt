@@ -16,7 +16,7 @@ object LocalPreviewSeedFactory {
 
         val businessSettings = StoredBusinessSettings(
             id = "biz-1",
-            businessName = "Warung Makan Sederhana WarungKu",
+            businessName = "Warung Tiga Siti",
             businessAddress = "Jl. Merdeka No. 18, Jakarta Selatan",
             timezone = "Asia/Jakarta",
             currency = "IDR",
@@ -24,16 +24,13 @@ object LocalPreviewSeedFactory {
         )
 
         val staffProfiles = listOf(
-            StoredStaffProfile("u-owner", "Pak Hendra (Owner)", "owner@warungku.id", "081234567890", UserRole.OWNER.apiValue, true),
-            StoredStaffProfile("u-kasir-1", "Siti (Kasir 1)", "siti@warungku.id", "081234567891", UserRole.CASHIER.apiValue, true),
-            StoredStaffProfile("u-kasir-2", "Budi (Kasir 2)", "budi@warungku.id", "081234567892", UserRole.CASHIER.apiValue, true),
-            StoredStaffProfile("u-stok", "Rina (Stok & Dapur)", "rina@warungku.id", "081234567893", UserRole.INVENTORY.apiValue, true),
+            StoredStaffProfile("u-warung", "Warung Tiga Siti", "", "", UserRole.OWNER.apiValue, true),
         )
 
         val cashAccounts = listOf(
-            StoredCashAccount("acc-cash", "Kas Tunai Laci", "cash", "500000.00"),
-            StoredCashAccount("acc-qris", "QRIS Clearing", "qris_clearing", "0.00"),
-            StoredCashAccount("acc-bank", "Bank BCA Warung", "bank", "2500000.00"),
+            StoredCashAccount("acc-cash", "Uang Cash", "cash", "500000.00"),
+            StoredCashAccount("acc-qris", "Qris", "qris_clearing", "0.00"),
+            StoredCashAccount("acc-bank", "Transfer", "bank", "2500000.00"),
         )
 
         val expenseCategories = listOf(
@@ -42,9 +39,9 @@ object LocalPreviewSeedFactory {
             StoredExpenseCategory("expcat-kemasan", "Kemasan, Kertas Nasi & Plastik", AccountingType.OPERATING_EXPENSE.apiValue, true),
             StoredExpenseCategory("expcat-gaji", "Gaji & Uang Makan Karyawan", AccountingType.OPERATING_EXPENSE.apiValue, true),
             StoredExpenseCategory("expcat-bersih", "Kebersihan & Perlengkapan", AccountingType.OPERATING_EXPENSE.apiValue, true),
-            StoredExpenseCategory("expcat-mdr", "Biaya Admin MDR QRIS", AccountingType.OPERATING_EXPENSE.apiValue, true),
-            StoredExpenseCategory("expcat-equity", "Tambah Modal Owner", AccountingType.OWNER_EQUITY.apiValue, true),
-            StoredExpenseCategory("expcat-draw", "Prive / Tarik Dana Owner", AccountingType.OWNER_DRAW.apiValue, true),
+            StoredExpenseCategory("expcat-mdr", "Biaya Admin Qris", AccountingType.OPERATING_EXPENSE.apiValue, true),
+            StoredExpenseCategory("expcat-equity", "Tambah Modal Usaha", AccountingType.OWNER_EQUITY.apiValue, true),
+            StoredExpenseCategory("expcat-draw", "Tarik Dana Usaha", AccountingType.OWNER_DRAW.apiValue, true),
             StoredExpenseCategory("expcat-payable", "Pelunasan Utang Usaha", AccountingType.PAYABLE_SETTLEMENT.apiValue, true),
         )
 
@@ -278,7 +275,7 @@ object LocalPreviewSeedFactory {
                 paymentStatus = "paid",
                 cashAccountId = null,
                 expenseDate = yesterday,
-                note = "Potongan MDR QRIS 0.7% settlement kemarin",
+                note = "Potongan admin Qris 0.7% kemarin",
                 createdAt = "${yesterday}T20:10:00",
             ),
         )
@@ -292,25 +289,25 @@ object LocalPreviewSeedFactory {
                 feeAmount = "525.00",
                 netAmount = "74475.00",
                 settlementDate = yesterday,
-                referenceNumber = "SETTLE-BCA-001",
-                note = "Pencairan QRIS harian kemarin",
+                referenceNumber = "SETTLE-001",
+                note = "Pencairan Qris harian kemarin",
             )
         )
 
         // Ledger cash transactions matching every paid sale/void/purchase/expense/settlement
         val cashTransactions = listOf(
             StoredCashTransaction("ctx-s4-rev", "acc-cash", "sale_void_reversal", "-13000.00", "sale_void", "sale-seed-4", today, "Void INV-$todayTag-0004: Salah input pesanan meja 3", "${today}T12:22:00"),
-            StoredCashTransaction("ctx-s4", "acc-cash", "sale", "13000.00", "sale", "sale-seed-4", today, "Penjualan INV-$todayTag-0004 (Tunai)", "${today}T12:20:00"),
-            StoredCashTransaction("ctx-s3b", "acc-qris", "sale", "30000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (QRIS)", "${today}T12:05:00"),
-            StoredCashTransaction("ctx-s3a", "acc-cash", "sale", "20000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (Tunai)", "${today}T12:05:00"),
-            StoredCashTransaction("ctx-s2", "acc-qris", "sale", "30000.00", "sale", "sale-seed-2", today, "Penjualan INV-$todayTag-0002 (QRIS)", "${today}T10:30:00"),
-            StoredCashTransaction("ctx-s1", "acc-cash", "sale", "52000.00", "sale", "sale-seed-1", today, "Penjualan INV-$todayTag-0001 (Tunai)", "${today}T09:15:00"),
+            StoredCashTransaction("ctx-s4", "acc-cash", "sale", "13000.00", "sale", "sale-seed-4", today, "Penjualan INV-$todayTag-0004 (Uang Cash)", "${today}T12:20:00"),
+            StoredCashTransaction("ctx-s3b", "acc-qris", "sale", "30000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (Qris)", "${today}T12:05:00"),
+            StoredCashTransaction("ctx-s3a", "acc-cash", "sale", "20000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (Uang Cash)", "${today}T12:05:00"),
+            StoredCashTransaction("ctx-s2", "acc-qris", "sale", "30000.00", "sale", "sale-seed-2", today, "Penjualan INV-$todayTag-0002 (Qris)", "${today}T10:30:00"),
+            StoredCashTransaction("ctx-s1", "acc-cash", "sale", "52000.00", "sale", "sale-seed-1", today, "Penjualan INV-$todayTag-0001 (Uang Cash)", "${today}T09:15:00"),
             StoredCashTransaction("ctx-e2", "acc-cash", "expense", "-18000.00", "expense", "exp-seed-2", today, "Kertas nasi & plastik bungkus", "${today}T08:15:00"),
             StoredCashTransaction("ctx-e1", "acc-cash", "expense", "-22000.00", "expense", "exp-seed-1", today, "Isi ulang gas LPG 3kg", "${today}T07:30:00"),
-            StoredCashTransaction("ctx-qset-in", "acc-bank", "qris_settlement_in", "74475.00", "qris_settlement", "qset-seed-1", yesterday, "Settlement QRIS bersih masuk Bank BCA", "${yesterday}T20:10:00"),
-            StoredCashTransaction("ctx-qset-out", "acc-qris", "qris_settlement_out", "-75000.00", "qris_settlement", "qset-seed-1", yesterday, "Pencairan QRIS SETTLE-BCA-001", "${yesterday}T20:10:00"),
-            StoredCashTransaction("ctx-s0", "acc-qris", "sale", "75000.00", "sale", "sale-seed-0", yesterday, "Penjualan INV-$yesterdayTag-0012 (QRIS)", "${yesterday}T17:40:00"),
-            StoredCashTransaction("ctx-po1", "acc-cash", "purchase", "-375000.00", "purchase", "po-seed-1", yesterday, "Belanja beras 25 kg lunas kas laci", "${yesterday}T06:20:00"),
+            StoredCashTransaction("ctx-qset-in", "acc-bank", "qris_settlement_in", "74475.00", "qris_settlement", "qset-seed-1", yesterday, "Pencairan Qris bersih masuk Transfer", "${yesterday}T20:10:00"),
+            StoredCashTransaction("ctx-qset-out", "acc-qris", "qris_settlement_out", "-75000.00", "qris_settlement", "qset-seed-1", yesterday, "Pencairan Qris SETTLE-001", "${yesterday}T20:10:00"),
+            StoredCashTransaction("ctx-s0", "acc-qris", "sale", "75000.00", "sale", "sale-seed-0", yesterday, "Penjualan INV-$yesterdayTag-0012 (Qris)", "${yesterday}T17:40:00"),
+            StoredCashTransaction("ctx-po1", "acc-cash", "purchase", "-375000.00", "purchase", "po-seed-1", yesterday, "Belanja beras 25 kg lunas Uang Cash", "${yesterday}T06:20:00"),
         )
 
         val stockMovements = listOf(

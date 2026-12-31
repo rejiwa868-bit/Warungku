@@ -565,7 +565,7 @@ class _MenuRecipeTab extends ConsumerWidget {
                       final price = Money.from(menu['price']);
                       final cost = Money.from(menu['cost_estimate']);
                       final margin = price - cost;
-                      final marginPct = price > Money.zero ? ((margin.wholeRupiah / price.wholeRupiah) * 100).round() : 0;
+                      final marginPct = price.wholeRupiah > 0 ? ((margin.wholeRupiah / price.wholeRupiah) * 100).round() : 0;
                       final photo = menuPhotoAsset(
                         categoryId: '${menu['category_id'] ?? ''}',
                         categoryName: categories['${menu['category_id']}'],

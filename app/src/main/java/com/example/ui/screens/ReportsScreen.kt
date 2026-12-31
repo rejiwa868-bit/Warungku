@@ -86,15 +86,6 @@ fun ReportsScreen(
     onResetPreviewData: () -> Unit = {},
     onEnableCloudMode: () -> Unit = {},
 ) {
-    if (state.activeStaff?.role != UserRole.OWNER) {
-        PermissionDeniedView(
-            title = "Laporan Usaha Khusus Pemilik",
-            description = "Laporan laba rugi, arus kas, dan ekspor data hanya bisa dibuka oleh Pemilik.",
-            onSwitchRole = onRequestSwitchRole,
-        )
-        return
-    }
-
     if (state.isDataLoading && state.periodReport == null) {
         LoadingStateView("Menyiapkan laporan usaha...")
         return
@@ -240,9 +231,9 @@ fun ReportsScreen(
                             valueColor = toneForProfit(report.netCashFlow),
                         )
                         PosHairlineDivider()
-                        ReportLedgerRow("Setoran Modal Pemilik", report.ownerEquityIn)
+                        ReportLedgerRow("Setoran Modal Usaha", report.ownerEquityIn)
                         PosHairlineDivider()
-                        ReportLedgerRow("Penarikan Dana Pemilik", report.ownerDrawOut)
+                        ReportLedgerRow("Tarik Dana Usaha", report.ownerDrawOut)
                     }
                 }
 
@@ -330,7 +321,7 @@ fun ReportsScreen(
                 }
             }
 
-            // App Mode Controls
+            // Data Management Controls
             item {
                 PosSection(showTopDivider = true) {
                     Row(
@@ -338,56 +329,35 @@ fun ReportsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Mode Data Aplikasi", style = MaterialTheme.typography.titleLarge, color = PosInk)
+                        Text("Data Usaha", style = MaterialTheme.typography.titleLarge, color = PosInk)
                         Text(
-                            text = if (state.isPreviewMode) "Mode Simulasi" else "Cloud Supabase",
+                            text = "Tersimpan Lokal",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (state.isPreviewMode) PosAccent else PosPositive,
+                            color = PosPositive,
                         )
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        if (state.isPreviewMode) {
-                            "Data tersimpan di perangkat ini untuk mencoba seluruh fitur tanpa masuk akun."
-                        } else {
-                            "Terhubung ke akun cloud (${state.cloudEmail})."
-                        },
+                        "Seluruh catatan Warung Tiga Siti tersimpan di perangkat ini dan langsung siap dipakai bersama tanpa login atau peran.",
                         style = MaterialTheme.typography.bodySmall,
                         color = PosMuted,
                     )
-                    if (state.isPreviewMode) {
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedButton(
-                            onClick = { showResetConfirmDialog = true },
-                            enabled = !state.actionInFlight,
-                            border = BorderStroke(1.dp, PosBorderStrong),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("reset_preview_data_button"),
-                        ) {
-                            Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Atur Ulang Data Simulasi")
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        Button(
-                            onClick = onEnableCloudMode,
-                            enabled = !state.actionInFlight,
-                            colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .testTag("enable_cloud_mode_button"),
-                        ) {
-                            Icon(Icons.Outlined.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Hubungkan ke Cloud")
-                        }
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = { showResetConfirmDialog = true },
+                        enabled = !state.actionInFlight,
+                        border = BorderStroke(1.dp, PosBorderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("reset_preview_data_button"),
+                    ) {
+                        Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Atur Ulang Data Awal")
                     }
                 }
             }

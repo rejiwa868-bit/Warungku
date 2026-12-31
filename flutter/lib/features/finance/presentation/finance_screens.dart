@@ -23,7 +23,7 @@ class FinanceScreen extends StatelessWidget {
                 tabs: [
                   Tab(text: 'Saldo'),
                   Tab(text: 'Biaya & Modal'),
-                  Tab(text: 'QRIS'),
+                  Tab(text: 'Qris'),
                   Tab(text: 'Tutup Kas'),
                 ],
               ),
@@ -69,7 +69,7 @@ class _AccountsTab extends ConsumerWidget {
                 Text(formatRupiah(total), style: WarungTokens.heroMoneyStyle()),
                 const SizedBox(height: 4),
                 const Text(
-                  'Gabungan kas tunai laci, rekening bank & QRIS belum cair',
+                  'Gabungan Uang Cash, Qris & Transfer',
                   style: TextStyle(fontSize: 12, color: WarungTokens.muted),
                 ),
                 const SizedBox(height: 14),
@@ -122,7 +122,7 @@ class _AccountsTab extends ConsumerWidget {
               children: [
                 const SectionHeading('Mutasi Kas Terbaru', subtitle: 'Uang masuk & keluar tiap akun'),
                 if (transactions.isEmpty)
-                  const EmptyNotice('Penjualan, biaya harian, belanja bahan, dan pencairan QRIS akan tercatat di sini.')
+                  const EmptyNotice('Penjualan, biaya harian, belanja bahan, dan pencairan Qris akan tercatat di sini.')
                 else
                   for (var i = 0; i < transactions.length; i++) ...[
                     Builder(
@@ -230,7 +230,7 @@ class _ExpensesTab extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: SectionHeading(
               'Biaya & Modal',
-              subtitle: 'Pengeluaran harian, setoran modal, dan tarik dana pemilik.',
+              subtitle: 'Pengeluaran harian, setoran modal, dan tarik dana usaha.',
               trailing: FilledButton.icon(
                 onPressed: () => _newExpense(context, ref, state),
                 icon: const Icon(Icons.add, size: 18),
@@ -292,7 +292,7 @@ class _ExpensesTab extends ConsumerWidget {
           children: [
             const ListTile(title: Text('Pilih Kategori', style: TextStyle(fontWeight: FontWeight.w700))),
             ...categories.map((row) => ListTile(
-                  title: Text('${row['name']}'.replaceAll('Owner', 'Pemilik').replaceAll('Prive / ', '')),
+                  title: Text('${row['name']}'),
                   subtitle: Text(accountingTypeLabel('${row['accounting_type']}')),
                   onTap: () => Navigator.pop(context, row),
                 )),
@@ -335,7 +335,7 @@ class _QrisTab extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  'Dana QRIS Belum Cair',
+                  'Dana Qris Belum Cair',
                   style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: WarungTokens.inkSecondary),
                 ),
                 const SizedBox(height: 4),
@@ -345,14 +345,14 @@ class _QrisTab extends ConsumerWidget {
                 ),
                 const SizedBox(height: 4),
                 const Text(
-                  'Terpisah dari kas tunai hingga dicairkan ke rekening bank.',
+                  'Terpisah dari Uang Cash hingga dicairkan ke Transfer.',
                   style: TextStyle(fontSize: 12, color: WarungTokens.muted),
                 ),
                 const SizedBox(height: 14),
                 FilledButton.icon(
                   onPressed: qris == null ? null : () => _settle(context, ref, accounts, qris),
                   icon: const Icon(Icons.account_balance, size: 18),
-                  label: const Text('Cairkan ke Rekening'),
+                  label: const Text('Cairkan ke Transfer'),
                 ),
               ],
             ),
@@ -364,9 +364,9 @@ class _QrisTab extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeading('Riwayat Pencairan QRIS'),
+                const SectionHeading('Riwayat Pencairan Qris'),
                 if (settlements.isEmpty)
-                  const EmptyNotice('Belum ada riwayat pencairan QRIS.', icon: Icons.qr_code_2)
+                  const EmptyNotice('Belum ada riwayat pencairan Qris.', icon: Icons.qr_code_2)
                 else
                   for (var i = 0; i < settlements.length; i++) ...[
                     ListTile(
@@ -394,11 +394,11 @@ class _QrisTab extends ConsumerWidget {
   Future<void> _settle(BuildContext context, WidgetRef ref, List<Map<String, dynamic>> accounts, Map<String, dynamic> qris) async {
     final destinations = accounts.where((row) => row['account_type'] != 'qris_clearing').toList();
     if (destinations.isEmpty) return;
-    final gross = await askMoney(context, 'Total QRIS (Rp)', initial: '${Money.from(qris['current_balance']).wholeRupiah}');
+    final gross = await askMoney(context, 'Total Qris (Rp)', initial: '${Money.from(qris['current_balance']).wholeRupiah}');
     if (gross == null || !context.mounted) return;
-    final fee = await askMoney(context, 'Biaya Admin / MDR (Rp)', initial: '0');
+    final fee = await askMoney(context, 'Biaya Admin Qris (Rp)', initial: '0');
     if (fee == null || !context.mounted) return;
-    final reference = await askText(context, title: 'Nomor Referensi Bank', label: 'Referensi (opsional)');
+    final reference = await askText(context, title: 'Nomor Referensi', label: 'Referensi (opsional)');
     if (reference == null) return;
     await ref.read(warungControllerProvider.notifier).settleQris(
           sourceId: '${qris['account_id']}',

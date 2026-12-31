@@ -1,6 +1,6 @@
 {
-  "name": "WarungKu",
-  "description": "Aplikasi kasir POS, stok bahan baku, pembelian, keuangan, settlement QRIS, resep HPP, dan tutup kas untuk warung makan UMKM berbasis Supabase.",
+  "name": "Warung Tiga Siti",
+  "description": "Aplikasi kasir POS, stok bahan baku, pembelian, keuangan, Qris, resep HPP, dan tutup kas untuk Warung Tiga Siti.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -1,16 +1,9 @@
 <resources>
-    <string name="app_name">WarungKu</string>
+    <string name="app_name">Warung Tiga Siti</string>
     <string name="app_tagline">Kasir, stok bahan, dan keuangan dalam satu aplikasi.</string>
-    <string name="login_title">Masuk ke WarungKu</string>
-    <string name="login_subtitle">Hubungkan perangkat kasir ke akun cloud usaha Anda.</string>
-    <string name="pin_title">Pilih Staf &amp; Masukkan PIN</string>
-    <string name="pin_subtitle">Pilih profil pemilik atau karyawan untuk memulai shift.</string>
     <string name="nav_dashboard">Beranda</string>
     <string name="nav_pos">Kasir</string>
     <string name="nav_inventory">Stok</string>
     <string name="nav_finance">Kas</string>
     <string name="nav_reports">Laporan</string>
-    <string name="permission_denied_title">Akses Terbatas</string>
-    <string name="permission_denied_desc">Fitur ini khusus untuk Pemilik. Silakan ganti shift menggunakan PIN Pemilik.</string>
-    <string name="supabase_setup_needed">Konfigurasi Cloud Belum Lengkap</string>
 </resources>

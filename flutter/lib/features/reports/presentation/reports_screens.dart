@@ -42,9 +42,9 @@ class ReportsScreen extends ConsumerWidget {
         _ => _summaryCsv(report),
       };
       final filename = switch (kind) {
-        'sales' => 'warungku_penjualan_$today.csv',
-        'inventory' => 'warungku_stok_$today.csv',
-        _ => 'warungku_keuangan_$today.csv',
+        'sales' => 'warung_tiga_siti_penjualan_$today.csv',
+        'inventory' => 'warung_tiga_siti_stok_$today.csv',
+        _ => 'warung_tiga_siti_keuangan_$today.csv',
       };
       final downloaded = await exportCsvFile(filename: filename, content: csv);
       if (context.mounted) {
@@ -218,9 +218,9 @@ class ReportsScreen extends ConsumerWidget {
                   color: netCashFlow >= Money.zero ? WarungTokens.positive : WarungTokens.negative,
                 ),
                 const Divider(),
-                _LedgerRow('Setoran Modal Pemilik', moneyFromRow(report, 'owner_equity_in')),
+                _LedgerRow('Setoran Modal Usaha', moneyFromRow(report, 'owner_equity_in')),
                 const Divider(),
-                _LedgerRow('Penarikan Dana Pemilik', moneyFromRow(report, 'owner_draw_out')),
+                _LedgerRow('Tarik Dana Usaha', moneyFromRow(report, 'owner_draw_out')),
               ],
             ),
           ),
@@ -297,7 +297,7 @@ class ReportsScreen extends ConsumerWidget {
 
           const SizedBox(height: 12),
 
-          // App Mode Controls
+          // Data Usaha Controls
           PosSection(
             showTopBorder: true,
             padding: const EdgeInsets.all(20),
@@ -307,54 +307,38 @@ class ReportsScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Mode Data Aplikasi', style: Theme.of(context).textTheme.titleLarge),
-                    StatusTag(
-                      label: state.isPreviewMode ? 'Mode Simulasi' : 'Cloud Supabase',
-                      color: state.isPreviewMode ? WarungTokens.accent : WarungTokens.positive,
-                      background: state.isPreviewMode ? WarungTokens.accentSoft : WarungTokens.positiveSoft,
+                    Text('Data Usaha', style: Theme.of(context).textTheme.titleLarge),
+                    const StatusTag(
+                      label: 'Tersimpan Lokal',
+                      color: WarungTokens.positive,
+                      background: WarungTokens.positiveSoft,
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
-                  state.isPreviewMode
-                      ? 'Data tersimpan di penyimpanan browser ini untuk mencoba seluruh fitur tanpa masuk akun.'
-                      : 'Terhubung ke akun cloud (${state.cloudEmail}).',
-                  style: const TextStyle(fontSize: 13, color: WarungTokens.muted),
+                const Text(
+                  'Data Warung Tiga Siti tersimpan di browser ini dan dapat langsung digunakan tanpa login.',
+                  style: TextStyle(fontSize: 13, color: WarungTokens.muted),
                 ),
-                if (state.isPreviewMode) ...[
-                  const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 10,
-                    runSpacing: 10,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          final confirm = await showDialog<bool>(
-                            context: context,
-                            builder: (context) => AlertDialog(
-                              title: const Text('Atur Ulang Data Simulasi?'),
-                              content: const Text('Semua transaksi percobaan akan dihapus dan data dikembalikan ke contoh awal.'),
-                              actions: [
-                                TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-                                FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Atur Ulang')),
-                              ],
-                            ),
-                          );
-                          if (confirm == true) await controller.resetPreviewData();
-                        },
-                        icon: const Icon(Icons.restart_alt, size: 18),
-                        label: const Text('Atur Ulang Data Simulasi'),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Atur Ulang Data Awal?'),
+                        content: const Text('Semua transaksi akan dihapus dan data dikembalikan ke contoh awal Warung Tiga Siti.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
+                          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Atur Ulang')),
+                        ],
                       ),
-                      if (state.isCloudConfigured && onEnableCloud != null)
-                        FilledButton.icon(
-                          onPressed: onEnableCloud,
-                          icon: const Icon(Icons.cloud_outlined, size: 18),
-                          label: const Text('Hubungkan ke Cloud'),
-                        ),
-                    ],
-                  ),
-                ],
+                    );
+                    if (confirm == true) await controller.resetPreviewData();
+                  },
+                  icon: const Icon(Icons.restart_alt, size: 18),
+                  label: const Text('Atur Ulang Data Awal'),
+                ),
               ],
             ),
           ),

@@ -100,15 +100,6 @@ fun FinanceScreen(
     onRetry: () -> Unit,
     onRequestSwitchRole: () -> Unit,
 ) {
-    if (state.activeStaff?.role != UserRole.OWNER) {
-        PermissionDeniedView(
-            title = "Keuangan & Tutup Kas Khusus Pemilik",
-            description = "Staf kasir tidak dapat melihat seluruh saldo atau menutup kas. Silakan ganti ke akun Pemilik.",
-            onSwitchRole = onRequestSwitchRole,
-        )
-        return
-    }
-
     if (state.isDataLoading && state.accountBalances.isEmpty()) {
         LoadingStateView("Menyiapkan saldo kas & mutasi...")
         return
@@ -119,7 +110,7 @@ fun FinanceScreen(
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Saldo", "Biaya", "QRIS", "Tutup Kas")
+    val tabs = listOf("Saldo", "Biaya", "Qris", "Tutup Kas")
 
     Column(
         modifier = Modifier
@@ -172,7 +163,7 @@ private fun AccountsAndLedgerTab(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Gabungan kas tunai laci, rekening bank & QRIS belum cair",
+                    text = "Gabungan Uang Cash, Qris & Transfer",
                     style = MaterialTheme.typography.bodySmall,
                     color = PosMuted,
                 )
@@ -210,7 +201,7 @@ private fun AccountsAndLedgerTab(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(acc.name, style = MaterialTheme.typography.titleSmall, color = PosInk)
                             Text(
-                                if (acc.accountType == AccountType.QRIS_CLEARING) "Belum cair ke rekening" else acc.accountType.label,
+                                if (acc.accountType == AccountType.QRIS_CLEARING) "Belum cair ke Transfer" else acc.accountType.label,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (acc.accountType == AccountType.QRIS_CLEARING && acc.currentBalance > BigDecimal.ZERO) PosWarning else PosMuted,
                             )
@@ -238,7 +229,7 @@ private fun AccountsAndLedgerTab(
                 if (state.cashTransactions.isEmpty()) {
                     EmptyStateView(
                         title = "Belum Ada Mutasi",
-                        description = "Semua penjualan, biaya harian, belanja bahan, dan pencairan QRIS akan tercatat di sini.",
+                        description = "Semua penjualan, biaya harian, belanja bahan, dan pencairan Qris akan tercatat di sini.",
                     )
                 } else {
                     state.cashTransactions.forEachIndexed { idx, tx ->
@@ -517,7 +508,7 @@ private fun NewExpenseDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, shape = RoundedCornerShape(8.dp), label = { Text("Tunai") })
+                    FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, shape = RoundedCornerShape(8.dp), label = { Text("Uang Cash") })
                     FilterChip(selected = paymentMethod == "transfer", onClick = { paymentMethod = "transfer" }, shape = RoundedCornerShape(8.dp), label = { Text("Transfer") })
                     FilterChip(selected = paymentMethod == "payable", onClick = { paymentMethod = "payable" }, shape = RoundedCornerShape(8.dp), label = { Text("Tempo") })
                 }
@@ -605,7 +596,7 @@ private fun QrisSettlementTab(
         item {
             PosSection(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)) {
                 Text(
-                    "Dana QRIS Belum Cair",
+                    "Dana Qris Belum Cair",
                     style = MaterialTheme.typography.labelMedium,
                     color = PosInkSecondary,
                 )
@@ -617,7 +608,7 @@ private fun QrisSettlementTab(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Terpisah dari kas tunai hingga dicairkan ke rekening bank.",
+                    "Terpisah dari Uang Cash hingga dicairkan ke Transfer.",
                     style = MaterialTheme.typography.bodySmall,
                     color = PosMuted,
                 )
@@ -626,9 +617,9 @@ private fun QrisSettlementTab(
 
         item {
             PosSection(showTopDivider = true) {
-                Text("Formulir Pencairan QRIS", style = MaterialTheme.typography.titleLarge, color = PosInk)
+                Text("Formulir Pencairan Qris", style = MaterialTheme.typography.titleLarge, color = PosInk)
                 Spacer(Modifier.height(10.dp))
-                Text("Rekening Tujuan Cair:", style = MaterialTheme.typography.labelMedium, color = PosInkSecondary)
+                Text("Tujuan Pencairan (Transfer):", style = MaterialTheme.typography.labelMedium, color = PosInkSecondary)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -647,7 +638,7 @@ private fun QrisSettlementTab(
                     OutlinedTextField(
                         value = grossInput,
                         onValueChange = { grossInput = it.filter { c -> c.isDigit() } },
-                        label = { Text("Total QRIS (Rp)") },
+                        label = { Text("Total Qris (Rp)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
@@ -681,7 +672,7 @@ private fun QrisSettlementTab(
                     PosHairlineDivider()
                 }
                 Spacer(Modifier.height(10.dp))
-                OutlinedTextField(value = refInput, onValueChange = { refInput = it }, label = { Text("Nomor Referensi Bank (Opsional)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = refInput, onValueChange = { refInput = it }, label = { Text("Nomor Referensi (Opsional)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(value = noteInput, onValueChange = { noteInput = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(14.dp))
@@ -703,7 +694,7 @@ private fun QrisSettlementTab(
                         .height(50.dp)
                         .testTag("confirm_qris_settle_button"),
                 ) {
-                    Text("Cairkan ke Rekening", fontWeight = FontWeight.SemiBold)
+                    Text("Cairkan ke Transfer", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -715,7 +706,7 @@ private fun QrisSettlementTab(
                     contentPadding = PaddingValues(top = 16.dp, bottom = 4.dp),
                 ) {
                     PosSectionHeader(
-                        title = "Riwayat Pencairan QRIS",
+                        title = "Riwayat Pencairan Qris",
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Spacer(Modifier.height(6.dp))
@@ -829,7 +820,7 @@ private fun CashClosingTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("Selisih Kas Tunai", style = MaterialTheme.typography.titleMedium, color = PosInk)
+                        Text("Selisih Uang Cash", style = MaterialTheme.typography.titleMedium, color = PosInk)
                         RupiahAmountText(
                             amount = diff,
                             color = if (diff.compareTo(BigDecimal.ZERO) == 0) PosPositive else PosNegative,

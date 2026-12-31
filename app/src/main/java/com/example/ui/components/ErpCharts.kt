@@ -133,8 +133,8 @@ fun computePaymentMix(
     }
 
     return listOf(
-        PaymentMixItem(PaymentMethod.CASH, "Tunai", cash, PosInk),
-        PaymentMixItem(PaymentMethod.QRIS, "QRIS", qris, PosAccent),
+        PaymentMixItem(PaymentMethod.CASH, "Uang Cash", cash, PosInk),
+        PaymentMixItem(PaymentMethod.QRIS, "Qris", qris, PosAccent),
         PaymentMixItem(PaymentMethod.TRANSFER, "Transfer", transfer, PosPositive),
     )
 }

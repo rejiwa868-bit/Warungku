@@ -129,16 +129,6 @@ fun PosScreen(
     onRetry: () -> Unit,
     onRequestSwitchRole: () -> Unit,
 ) {
-    val activeRole = state.activeStaff?.role
-    if (activeRole == UserRole.INVENTORY) {
-        PermissionDeniedView(
-            title = "Khusus Kasir & Pemilik",
-            description = "Akun Staf Stok tidak memiliki akses kasir. Ganti ke akun Kasir atau Pemilik untuk membuka Kasir.",
-            onSwitchRole = onRequestSwitchRole,
-        )
-        return
-    }
-
     if (state.isDataLoading && state.menus.isEmpty()) {
         LoadingStateView("Menyiapkan daftar menu kasir...")
         return
@@ -285,7 +275,7 @@ fun PosScreen(
         } else {
             PosSalesHistoryList(
                 sales = state.sales,
-                isOwner = activeRole == UserRole.OWNER,
+                isOwner = true,
                 actionInFlight = state.actionInFlight,
                 onVoidSale = onVoidSale,
             )
@@ -295,7 +285,7 @@ fun PosScreen(
     val receipt = state.lastCompletedSale
     if (receipt != null) {
         ReceiptSuccessDialog(
-            businessName = state.businessSettings?.businessName ?: "WarungKu",
+            businessName = state.businessSettings?.businessName ?: "Warung Tiga Siti",
             invoiceNumber = receipt.invoiceNumber,
             total = BigDecimal.valueOf(receipt.total),
             items = state.lastCompletedReceiptItems,
@@ -829,7 +819,7 @@ private fun PosCheckoutPanel(
             OutlinedTextField(
                 value = splitCashInput,
                 onValueChange = { splitCashInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Nominal Tunai (Rp)") },
+                label = { Text("Nominal Uang Cash (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -841,7 +831,7 @@ private fun PosCheckoutPanel(
             OutlinedTextField(
                 value = splitQrisInput,
                 onValueChange = { splitQrisInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Nominal QRIS (Rp)") },
+                label = { Text("Nominal Qris (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -1039,7 +1029,7 @@ private fun PosSalesHistoryList(
             text = {
                 Column {
                     Text(
-                        "Saldo kas/QRIS dan stok bahan akan dikembalikan seperti semula. Catatan pembatalan tetap tersimpan rapi di laporan.",
+                        "Saldo Uang Cash/Qris/Transfer dan stok bahan akan dikembalikan seperti semula. Catatan pembatalan tetap tersimpan rapi di laporan.",
                         style = MaterialTheme.typography.bodySmall,
                         color = PosMuted,
                     )

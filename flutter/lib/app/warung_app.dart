@@ -9,7 +9,7 @@ class WarungApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'WarungKu',
+        title: 'Warung Tiga Siti',
         debugShowCheckedModeBanner: false,
         locale: const Locale('id', 'ID'),
         supportedLocales: const [Locale('id', 'ID')],

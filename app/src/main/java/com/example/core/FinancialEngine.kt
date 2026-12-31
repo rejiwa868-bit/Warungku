@@ -187,8 +187,8 @@ object FinancialEngine {
         sb.appendLine("Arus Kas,Kas Masuk,${report.cashIn.toPlainString()},")
         sb.appendLine("Arus Kas,Kas Keluar,${report.cashOut.toPlainString()},")
         sb.appendLine("Arus Kas,Arus Kas Bersih,${report.netCashFlow.toPlainString()},")
-        sb.appendLine("Arus Kas,Tambah Modal Owner,${report.ownerEquityIn.toPlainString()},Non-omzet")
-        sb.appendLine("Arus Kas,Prive Owner,${report.ownerDrawOut.toPlainString()},Non-biaya")
+        sb.appendLine("Arus Kas,Tambah Modal Usaha,${report.ownerEquityIn.toPlainString()},Non-omzet")
+        sb.appendLine("Arus Kas,Tarik Dana Usaha,${report.ownerDrawOut.toPlainString()},Non-biaya")
         for (exp in expenses) {
             sb.appendLine("Pengeluaran,${exp.expenseDate},${exp.amount.toPlainString()},${Formatters.escapeCsv("${exp.paymentMethod} (${exp.paymentStatus}) - ${exp.note}")}")
         }

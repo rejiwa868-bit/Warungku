@@ -286,32 +286,28 @@ String rowTitle(Map<String, dynamic> row, String key) => '${row[key] ?? '-'}';
 
 String moneyFromRow(Map<String, dynamic> row, String key) => formatRupiah(Money.from(row[key]));
 
-String roleLabel(String role) => switch (role.toLowerCase()) {
-      'owner' => 'Pemilik',
-      'cashier' => 'Kasir',
-      _ => 'Stok & Dapur',
-    };
+String roleLabel(String role) => 'Warung Tiga Siti';
 
 String accountTypeLabel(String type) => switch (type.toLowerCase()) {
-      'cash' => 'Kas Tunai',
-      'bank' => 'Rekening Bank',
-      'qris_clearing' => 'QRIS Belum Cair',
+      'cash' => 'Uang Cash',
+      'bank' => 'Transfer',
+      'qris_clearing' => 'Qris',
       _ => type,
     };
 
 String accountingTypeLabel(String type) => switch (type.toLowerCase()) {
       'operating_expense' => 'Biaya Operasional',
-      'owner_equity' => 'Modal Pemilik',
-      'owner_draw' => 'Tarik Dana Pemilik',
+      'owner_equity' => 'Modal Usaha',
+      'owner_draw' => 'Tarik Dana Usaha',
       'inventory_purchase' => 'Belanja Bahan',
       'payable_settlement' => 'Pelunasan Tempo',
       _ => 'Lainnya',
     };
 
 String paymentMethodLabel(String method) => switch (method.toLowerCase()) {
-      'cash' => 'Tunai',
-      'qris' => 'QRIS',
-      'transfer' => 'Transfer Bank',
+      'cash' => 'Uang Cash',
+      'qris' => 'Qris',
+      'transfer' => 'Transfer',
       'payable' => 'Tempo',
       _ => method,
     };
@@ -334,12 +330,12 @@ String transactionTypeLabel(String rawType) => switch (rawType.toLowerCase()) {
       'purchase' => 'Belanja Bahan',
       'purchase_payable_settlement' => 'Pelunasan Tempo',
       'expense' || 'operating_expense' => 'Biaya Operasional',
-      'owner_equity' => 'Setoran Modal',
-      'owner_draw' => 'Tarik Dana Pemilik',
+      'owner_equity' => 'Setoran Modal Usaha',
+      'owner_draw' => 'Tarik Dana Usaha',
       'transfer_out' => 'Transfer Keluar',
       'transfer_in' => 'Transfer Masuk',
-      'qris_settlement_out' => 'Pencairan QRIS (Keluar)',
-      'qris_settlement_in' => 'Pencairan QRIS (Masuk)',
+      'qris_settlement_out' => 'Pencairan Qris (Keluar)',
+      'qris_settlement_in' => 'Pencairan Qris (Masuk)',
       _ => rawType.replaceAll('_', ' '),
     };
 
@@ -361,8 +357,8 @@ String auditActionLabel(String rawAction) => switch (rawAction.toUpperCase()) {
       'UPDATE_SETTINGS' => 'Perbarui Profil Usaha',
       'ADJUST_STOCK' => 'Penyesuaian Stok',
       'POST_EXPENSE' => 'Pencatatan Biaya',
-      'SETTLE_QRIS' => 'Pencairan QRIS',
-      'TRANSFER_CASH' => 'Pindah Saldo Kas',
+      'SETTLE_QRIS' => 'Pencairan Qris',
+      'TRANSFER_CASH' => 'Pindah Saldo',
       _ => rawAction.replaceAll('_', ' '),
     };
 

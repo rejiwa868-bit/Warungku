@@ -109,16 +109,6 @@ fun InventoryScreen(
     onRetry: () -> Unit,
     onRequestSwitchRole: () -> Unit,
 ) {
-    val activeRole = state.activeStaff?.role
-    if (activeRole == UserRole.CASHIER) {
-        PermissionDeniedView(
-            title = "Khusus Pemilik & Staf Stok",
-            description = "Kasir tidak mengatur stok bahan atau belanja. Ganti peran ke Pemilik atau Staf Stok.",
-            onSwitchRole = onRequestSwitchRole,
-        )
-        return
-    }
-
     if (state.isDataLoading && state.ingredients.isEmpty()) {
         LoadingStateView("Menyiapkan daftar bahan...")
         return
@@ -157,7 +147,7 @@ fun InventoryScreen(
             2 -> StockMovementsTab(state = state)
             3 -> MenuRecipeSection(
                 state = state,
-                isOwner = activeRole == UserRole.OWNER,
+                isOwner = true,
                 onSaveMenu = onSaveMenu,
                 onCreateMenuCategory = onCreateMenuCategory,
                 onAddRecipeIngredient = onAddRecipeIngredient,
