@@ -111,6 +111,9 @@ fun MenuRecipeSection() {
     val categoryNameMap = remember(catalog.menuCategories) {
         catalog.menuCategories.associate { it.id to it.name }
     }
+    val recipesByMenuId = remember(catalog.menuRecipes) {
+        catalog.menuRecipes.groupBy { it.menuId }
+    }
 
     val layout = MaterialTheme.warungLayout
     LazyColumn(
@@ -205,9 +208,9 @@ fun MenuRecipeSection() {
             }
         }
 
-        items(catalog.menus, key = { it.id }) { menu ->
-            val recipes = catalog.menuRecipes.filter { it.menuId == menu.id }
-            val recipeHpp = FinancialEngine.calculateRecipeCostPerPortion(recipes)
+        items(catalog.menus, key = { it.id }, contentType = { "menu_manage_card" }) { menu ->
+            val recipes = recipesByMenuId[menu.id].orEmpty()
+            val recipeHpp = remember(recipes) { FinancialEngine.calculateRecipeCostPerPortion(recipes) }
             val effectiveCost = if (recipes.isNotEmpty()) recipeHpp else menu.costEstimate
             val margin = menu.price - effectiveCost
             val marginPct = if (menu.price > BigDecimal.ZERO) {

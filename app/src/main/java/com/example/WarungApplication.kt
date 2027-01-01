@@ -17,8 +17,8 @@ class WarungApplication : Application(), ImageLoaderFactory {
         .allowRgb565(false)
         .bitmapConfig(Bitmap.Config.ARGB_8888)
         .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-        .precision(Precision.EXACT)
-        .crossfade(160)
+        .precision(Precision.INEXACT)
+        .crossfade(120)
         .memoryCache {
             MemoryCache.Builder(this)
                 .maxSizePercent(0.25)

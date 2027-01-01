@@ -154,8 +154,12 @@ fun SalesByPeriodChart(
     var selectedIndex by remember(buckets) { mutableIntStateOf(defaultIndex) }
     val safeIndex = selectedIndex.coerceIn(0, (buckets.lastIndex).coerceAtLeast(0))
     val active = buckets.getOrNull(safeIndex)
-    val maxVal = buckets.maxOfOrNull { it.total.toFloat() }?.coerceAtLeast(1f) ?: 1f
-    val hasAnySales = buckets.any { it.total > BigDecimal.ZERO }
+    val maxVal = remember(buckets) {
+        buckets.maxOfOrNull { it.total.toFloat() }?.coerceAtLeast(1f) ?: 1f
+    }
+    val hasAnySales = remember(buckets) {
+        buckets.any { it.total > BigDecimal.ZERO }
+    }
 
     val animProgress by animateFloatAsState(
         targetValue = 1f,
@@ -310,8 +314,11 @@ fun PaymentMixBar(
     title: String = "Pembagian Cara Bayar",
 ) {
     val colors = MaterialTheme.warungColors
-    val total = items.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount }
-    val totalFloat = total.toFloat().coerceAtLeast(1f)
+    val total = remember(items) {
+        items.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount }
+    }
+    val totalFloat = remember(total) { total.toFloat().coerceAtLeast(1f) }
+    val activeItems = remember(items) { items.filter { it.amount > BigDecimal.ZERO } }
 
     fun colorForMethod(method: PaymentMethod): Color = when (method) {
         PaymentMethod.CASH -> colors.ink
@@ -348,7 +355,6 @@ fun PaymentMixBar(
             val h = snapPx(size.height)
             drawRect(color = colors.subtleBg, size = size)
             if (total > BigDecimal.ZERO) {
-                val activeItems = items.filter { it.amount > BigDecimal.ZERO }
                 val gapPx = snapStrokePx(2.dp.toPx())
                 var cursorX = 0f
                 activeItems.forEachIndexed { idx, item ->
@@ -416,18 +422,20 @@ fun MarginBreakdownBar(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.warungColors
-    val salesFloat = netSales.toFloat().coerceAtLeast(1f)
-    val cogsRatio = (cogsTotal.toFloat() / salesFloat).coerceIn(0f, 1f)
-    val opexRatio = (operatingExpenses.toFloat() / salesFloat).coerceIn(0f, 1f - cogsRatio)
-    val marginRatio = (1f - cogsRatio - opexRatio).coerceAtLeast(0f)
+    val salesFloat = remember(netSales) { netSales.toFloat().coerceAtLeast(1f) }
+    val cogsRatio = remember(cogsTotal, salesFloat) { (cogsTotal.toFloat() / salesFloat).coerceIn(0f, 1f) }
+    val opexRatio = remember(operatingExpenses, salesFloat, cogsRatio) {
+        (operatingExpenses.toFloat() / salesFloat).coerceIn(0f, 1f - cogsRatio)
+    }
+    val marginRatio = remember(cogsRatio, opexRatio) { (1f - cogsRatio - opexRatio).coerceAtLeast(0f) }
 
-    val animCogs by animateFloatAsState(cogsRatio, tween(420, easing = FastOutSlowInEasing), label = "cogs_bar")
-    val animOpex by animateFloatAsState(opexRatio, tween(420, easing = FastOutSlowInEasing), label = "opex_bar")
-    val animMargin by animateFloatAsState(marginRatio, tween(420, easing = FastOutSlowInEasing), label = "margin_bar")
+    val animCogs by animateFloatAsState(cogsRatio, tween(320, easing = FastOutSlowInEasing), label = "cogs_bar")
+    val animOpex by animateFloatAsState(opexRatio, tween(320, easing = FastOutSlowInEasing), label = "opex_bar")
+    val animMargin by animateFloatAsState(marginRatio, tween(320, easing = FastOutSlowInEasing), label = "margin_bar")
 
-    val netMarginPct = if (netSales > BigDecimal.ZERO) {
-        ((operatingProfit.toFloat() / salesFloat) * 100f).toInt()
-    } else 0
+    val netMarginPct = remember(netSales, operatingProfit, salesFloat) {
+        if (netSales > BigDecimal.ZERO) ((operatingProfit.toFloat() / salesFloat) * 100f).toInt() else 0
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(

@@ -60,6 +60,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -358,8 +359,9 @@ fun SwiftSegmentedPicker(
             label = "swift_segmented_indicator",
         )
 
+        val segBgShape = remember { RoundedCornerShape(8.dp) }
         Surface(
-            shape = RoundedCornerShape(8.dp),
+            shape = segBgShape,
             color = colors.surface,
             border = BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.65f)),
             shadowElevation = 1.dp,
@@ -369,6 +371,12 @@ fun SwiftSegmentedPicker(
                 .offset(x = indicatorOffset),
         ) {}
 
+        val useCompactSegments = options.size >= 4
+        val segTextStyle = if (useCompactSegments) {
+            MaterialTheme.typography.labelMedium
+        } else {
+            MaterialTheme.typography.labelLarge
+        }
         Row(modifier = Modifier.fillMaxWidth()) {
             options.forEachIndexed { idx, label ->
                 val isSelected = idx == safeIndex
@@ -378,14 +386,14 @@ fun SwiftSegmentedPicker(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 42.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(segBgShape)
                         .clickable { onSelect(idx) }
                         .let { base -> if (tag != null) base.testTag(tag) else base }
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = if (useCompactSegments) 3.dp else 6.dp),
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = segTextStyle,
                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                         color = if (isSelected) colors.ink else colors.muted,
                         maxLines = 1,
@@ -780,9 +788,10 @@ fun SwiftNavigationHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                if (!subtitle.isNullOrBlank()) {
+                val uppercaseSubtitle = remember(subtitle) { subtitle?.uppercase() }
+                if (!uppercaseSubtitle.isNullOrBlank()) {
                     Text(
-                        text = subtitle.uppercase(),
+                        text = uppercaseSubtitle,
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontSize = layout.headerSubtitleSize,
                             letterSpacing = 0.4.sp,
@@ -844,6 +853,7 @@ fun SwiftTabView(
         val isWide = maxWidth >= 600.dp
 
         if (isWide) {
+            val railItemShape = remember { RoundedCornerShape(12.dp) }
             // iPadOS / Foldable Sidebar Rail
             Row(modifier = Modifier.fillMaxSize()) {
                 Column(
@@ -866,7 +876,7 @@ fun SwiftTabView(
                                 .fillMaxWidth()
                                 .padding(horizontal = 6.dp)
                                 .heightIn(min = 56.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(railItemShape)
                                 .background(if (selected) colors.accentSoft else Color.Transparent)
                                 .clickable { onSelect(tab) }
                                 .testTag(tab.testTag)
@@ -896,7 +906,7 @@ fun SwiftTabView(
                 }
             }
         } else {
-            // iOS Compact Bottom Tab Bar (hairline top divider, no M3 pill indicator)
+            // iOS Compact Bottom Tab Bar (solid opaque surface avoids blend overdraw)
             val layout = MaterialTheme.warungLayout
             Column(modifier = Modifier.fillMaxSize()) {
                 Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -906,7 +916,7 @@ fun SwiftTabView(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.surface.copy(alpha = 0.96f))
+                        .background(colors.surface)
                         .windowInsetsPadding(WindowInsets.navigationBars)
                         .heightIn(min = layout.tabBarMinHeight),
                     verticalAlignment = Alignment.CenterVertically,

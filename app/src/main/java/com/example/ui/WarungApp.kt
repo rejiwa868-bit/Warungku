@@ -1,10 +1,10 @@
 package com.example.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
@@ -36,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
@@ -67,6 +66,8 @@ import com.example.ui.swiftui.SwiftToastOverlay
 import com.example.ui.swiftui.ZStack
 import com.example.ui.theme.warungColors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -121,6 +122,7 @@ val LocalWarungNavigator = staticCompositionLocalOf<(WarungDestination) -> Unit>
 }
 
 private fun NavHostController.navigateToTab(destination: WarungDestination) {
+    if (currentDestination?.hasRoute(destination.route::class) == true) return
     navigate(destination.route) {
         popUpTo<WarungRoute.Dashboard> {
             saveState = true
@@ -132,10 +134,12 @@ private fun NavHostController.navigateToTab(destination: WarungDestination) {
 
 @Composable
 fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
-    val state by store.state.collectAsStateWithLifecycle()
+    val isBootstrapping by remember(store) {
+        store.state.map { it.session.isBootstrapping }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = store.state.value.session.isBootstrapping)
     val colors = MaterialTheme.warungColors
 
-    if (state.session.isBootstrapping) {
+    if (isBootstrapping) {
         Surface(
             color = colors.canvas,
             modifier = Modifier.fillMaxSize(),
@@ -145,27 +149,51 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
         return
     }
 
-    val businessName = state.session.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" } ?: "Warung Tiga Siti"
+    val businessName by remember(store) {
+        store.state.map {
+            it.session.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" } ?: "Warung Tiga Siti"
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = store.state.value.session.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" }
+            ?: "Warung Tiga Siti",
+    )
+    val snackbarPair by remember(store) {
+        store.state.map { it.feedback.snackbarMessage to it.feedback.snackbarIsError }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(
+        initialValue = store.state.value.feedback.snackbarMessage to store.state.value.feedback.snackbarIsError,
+    )
+    val (snackbarMessage, snackbarIsError) = snackbarPair
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentDest = WarungDestination.fromDestination(navBackStackEntry?.destination)
+    val currentDestinationNode = navBackStackEntry?.destination
+    val currentDest = remember(currentDestinationNode) {
+        WarungDestination.fromDestination(currentDestinationNode)
+    }
     val navigateToTab = remember(navController) {
         { dest: WarungDestination -> navController.navigateToTab(dest) }
     }
     val tabItems = remember { WarungDestination.entries.map { it.toSwiftTabItem() } }
+    val onSelectTab: (SwiftTabItem) -> Unit = remember(navigateToTab) {
+        { tab ->
+            WarungDestination.entries.firstOrNull { it.name == tab.id }?.let(navigateToTab)
+            Unit
+        }
+    }
+    val onRefreshClick: () -> Unit = remember(store) {
+        { store.send(WarungAction.System.RefreshAll) }
+    }
 
-    LaunchedEffect(state.feedback.snackbarMessage) {
-        val msg = state.feedback.snackbarMessage
-        if (!msg.isNullOrBlank()) {
-            delay(2600)
+    LaunchedEffect(snackbarMessage) {
+        if (!snackbarMessage.isNullOrBlank()) {
+            delay(2200)
             store.send(WarungAction.System.ClearSnackbar)
         }
     }
 
-    val slideSpring = spring<IntOffset>(
-        dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = Spring.StiffnessMediumLow,
-    )
+    val enterFadeSpec = remember { tween<Float>(durationMillis = 135, easing = FastOutSlowInEasing) }
+    val exitFadeSpec = remember { tween<Float>(durationMillis = 90, easing = LinearEasing) }
+    val slideSpec = remember { tween<IntOffset>(durationMillis = 155, easing = FastOutSlowInEasing) }
 
     CompositionLocalProvider(
         LocalWarungStore provides store,
@@ -174,22 +202,19 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
         SwiftTabView(
             tabs = tabItems,
             selectedId = currentDest.name,
-            onSelect = { tab ->
-                WarungDestination.entries.firstOrNull { it.name == tab.id }?.let(navigateToTab)
-            },
+            onSelect = onSelectTab,
         ) {
             ZStack(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.TopCenter,
             ) {
-                // NavigationStack shell: large iOS header + sliding stack content
                 Column(modifier = Modifier.fillMaxSize()) {
                     SwiftNavigationHeader(
                         title = currentDest.label,
                         subtitle = businessName,
                         trailing = {
                             IconButton(
-                                onClick = { store.send(WarungAction.System.RefreshAll) },
+                                onClick = onRefreshClick,
                                 modifier = Modifier.testTag("topbar_refresh"),
                             ) {
                                 Icon(
@@ -207,22 +232,24 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                             navController = navController,
                             startDestination = WarungRoute.Dashboard,
                             enterTransition = {
-                                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                                    slideInHorizontally(animationSpec = slideSpring) { it / 12 }
+                                val fromIdx = WarungDestination.fromDestination(initialState.destination).ordinal
+                                val toIdx = WarungDestination.fromDestination(targetState.destination).ordinal
+                                val dir = if (toIdx >= fromIdx) 1 else -1
+                                fadeIn(animationSpec = enterFadeSpec) +
+                                    slideInHorizontally(animationSpec = slideSpec) { width -> dir * (width / 28) }
                             },
                             exitTransition = {
-                                fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                                    slideOutHorizontally(animationSpec = slideSpring) { -it / 16 }
+                                val fromIdx = WarungDestination.fromDestination(initialState.destination).ordinal
+                                val toIdx = WarungDestination.fromDestination(targetState.destination).ordinal
+                                val dir = if (toIdx >= fromIdx) -1 else 1
+                                fadeOut(animationSpec = exitFadeSpec) +
+                                    slideOutHorizontally(animationSpec = slideSpec) { width -> dir * (width / 36) }
                             },
                             popEnterTransition = {
-                                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
-                                    slideInHorizontally(animationSpec = slideSpring) { -it / 12 }
+                                fadeIn(animationSpec = enterFadeSpec)
                             },
                             popExitTransition = {
-                                scaleOut(
-                                    targetScale = 0.94f,
-                                    transformOrigin = TransformOrigin(0.5f, 0.5f),
-                                ) + fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium))
+                                fadeOut(animationSpec = exitFadeSpec)
                             },
                             modifier = Modifier.fillMaxSize(),
                         ) {
@@ -237,8 +264,8 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
 
                 // Floating iOS capsule toast overlay
                 SwiftToastOverlay(
-                    message = state.feedback.snackbarMessage,
-                    isError = state.feedback.snackbarIsError,
+                    message = snackbarMessage,
+                    isError = snackbarIsError,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .padding(top = 64.dp),

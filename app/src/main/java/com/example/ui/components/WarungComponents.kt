@@ -38,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +78,7 @@ fun WarungCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val baseModifier = if (onClick != null) {
         modifier
             .fillMaxWidth()
@@ -155,7 +156,7 @@ fun HeroBannerCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.warungColors
-    val shape = RoundedCornerShape(14.dp)
+    val shape = remember { RoundedCornerShape(14.dp) }
     Surface(
         shape = shape,
         color = colors.surface,
@@ -711,9 +712,10 @@ fun PeriodFilterRow(
     onSelect: (ReportPeriod) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val entries = ReportPeriod.entries
+    val entries = remember { ReportPeriod.entries }
+    val labels = remember { entries.map { it.label } }
     PosUnderlineTabs(
-        tabs = entries.map { it.label },
+        tabs = labels,
         selectedIndex = entries.indexOf(selected).coerceAtLeast(0),
         onSelect = { idx -> onSelect(entries[idx]) },
         tabTag = { idx -> "period_chip_${entries[idx].name.lowercase()}" },

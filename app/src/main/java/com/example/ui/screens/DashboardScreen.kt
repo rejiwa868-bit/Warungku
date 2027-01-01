@@ -70,8 +70,9 @@ import com.example.ui.components.WarungCard
 import com.example.ui.components.computePaymentMix
 import com.example.ui.components.computeSalesByPeriod
 import com.example.ui.components.toneForProfit
+import com.example.ui.state.ReportPeriod
 import com.example.ui.state.WarungAction
-import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.HStack
 import com.example.ui.swiftui.SwiftButton
@@ -85,22 +86,22 @@ import java.math.BigDecimal
 @Composable
 fun DashboardScreen() {
     val store = rememberWarungStore()
-    val state = rememberWarungState()
     val navigateTo = LocalWarungNavigator.current
     val colors = MaterialTheme.warungColors
 
-    val session = state.session
-    val catalog = state.catalog
-    val ops = state.operations
-    val reports = state.reports
-    val feedback = state.feedback
+    val session = rememberWarungSlice { it.session }
+    val catalog = rememberWarungSlice { it.catalog }
+    val ops = rememberWarungSlice { it.operations }
+    val reports = rememberWarungSlice { it.reports }
+    val isDataLoading = rememberWarungSlice { it.feedback.isDataLoading }
+    val dataError = rememberWarungSlice { it.feedback.dataError }
 
-    if (feedback.isDataLoading && reports.todayReport == null && ops.accountBalances.isEmpty()) {
+    if (isDataLoading && reports.todayReport == null && ops.accountBalances.isEmpty()) {
         LoadingStateView("Membuka catatan warung...")
         return
     }
-    if (feedback.dataError != null && reports.todayReport == null) {
-        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
+    if (dataError != null && reports.todayReport == null) {
+        ErrorStateView(dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
@@ -121,10 +122,14 @@ fun DashboardScreen() {
             .filter { it.accountType == AccountType.QRIS_CLEARING }
             .fold(BigDecimal.ZERO) { acc, item -> acc + item.currentBalance }
     }
-    val totalLiquidity = cashBalance + bankBalance + qrisBalance
+    val totalLiquidity = remember(cashBalance, bankBalance, qrisBalance) {
+        cashBalance + bankBalance + qrisBalance
+    }
     val lowStockItems = remember(catalog.ingredients) {
         catalog.ingredients.filter { it.isLowStock }
     }
+    val displayedLowStock = remember(lowStockItems) { lowStockItems.take(5) }
+    val todayLabel = remember(today) { Formatters.formatDisplayDate(today) }
 
     val netSales = report?.netSales ?: BigDecimal.ZERO
     val cogsTotal = report?.cogsTotal ?: BigDecimal.ZERO
@@ -147,7 +152,7 @@ fun DashboardScreen() {
             .fillMaxSize()
             .background(colors.canvas),
     ) {
-        item {
+        item(key = "dash_hero", contentType = "hero") {
             HeroBannerCard(
                 modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                 contentPadding = PaddingValues(layout.cardPadding),
@@ -169,7 +174,7 @@ fun DashboardScreen() {
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "${session.businessSettings?.businessName ?: "Warung Tiga Siti"} • ${Formatters.formatDisplayDate(today)}",
+                            text = "${session.businessSettings?.businessName ?: "Warung Tiga Siti"} • $todayLabel",
                             style = MaterialTheme.typography.labelMedium,
                             color = colors.inkSecondary,
                             maxLines = 1,
@@ -278,7 +283,78 @@ fun DashboardScreen() {
             }
         }
 
-        item {
+        if (reports.periodReports.isNotEmpty()) {
+            item(key = "dash_period_summary", contentType = "period_summary") {
+                WarungCard(
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                    contentPadding = PaddingValues(layout.cardPadding),
+                ) {
+                    PosSectionHeader(
+                        title = "Ringkasan Periode",
+                        subtitle = "Ketuk untuk buka catatan lengkap",
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    val periods = remember { ReportPeriod.entries }
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (rowIndex in 0..1) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                for (colIndex in 0..1) {
+                                    val p = periods[rowIndex * 2 + colIndex]
+                                    val pRep = reports.periodReports[p]
+                                    Surface(
+                                        onClick = {
+                                            store.send(WarungAction.Reports.SelectPeriod(p))
+                                            navigateTo(WarungDestination.REPORTS)
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (p == ReportPeriod.TODAY) colors.accentSoft.copy(alpha = 0.55f) else colors.subtleBg,
+                                        border = BorderStroke(
+                                            MaterialTheme.warungStrokes.hairline,
+                                            if (p == ReportPeriod.TODAY) colors.accent.copy(alpha = 0.35f) else colors.border,
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 58.dp)
+                                            .testTag("dash_period_${p.name.lowercase()}"),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                                        ) {
+                                            Text(
+                                                text = p.label,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = if (p == ReportPeriod.TODAY) colors.accentDark else colors.inkSecondary,
+                                                maxLines = 1,
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = Formatters.formatRupiah(pRep?.netSales ?: BigDecimal.ZERO),
+                                                style = MoneySmallStyle,
+                                                fontWeight = FontWeight.Bold,
+                                                color = colors.ink,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                text = "${pRep?.txCount ?: 0} transaksi",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = colors.muted,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item(key = "dash_cash", contentType = "cash") {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -400,7 +476,7 @@ fun DashboardScreen() {
             }
         }
 
-        item {
+        item(key = "dash_charts", contentType = "charts") {
             WarungCard(
                 modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                 contentPadding = PaddingValues(layout.cardPadding),
@@ -414,7 +490,7 @@ fun DashboardScreen() {
         }
 
         if (lowStockItems.isNotEmpty()) {
-            item {
+            item(key = "dash_low_stock", contentType = "low_stock") {
                 WarungCard(
                     modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                     borderColor = colors.warning.copy(alpha = 0.4f),
@@ -461,8 +537,7 @@ fun DashboardScreen() {
                     }
 
                     Spacer(Modifier.height(6.dp))
-                    val displayed = lowStockItems.take(5)
-                    displayed.forEachIndexed { idx, ing ->
+                    displayedLowStock.forEachIndexed { idx, ing ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -498,13 +573,13 @@ fun DashboardScreen() {
                                 isLow = ing.isLowStock,
                             )
                         }
-                        if (idx < displayed.lastIndex) PosHairlineDivider()
+                        if (idx < displayedLowStock.lastIndex) PosHairlineDivider()
                     }
                 }
             }
         }
 
-        item {
+        item(key = "dash_top_menus", contentType = "top_menus") {
             val topMenus = report?.topMenus.orEmpty()
             WarungCard(
                 modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),

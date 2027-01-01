@@ -18,13 +18,17 @@ import com.example.domain.PurchaseItemDraft
 import com.example.domain.StaffProfile
 import com.example.domain.StockMovementType
 import com.example.domain.UserRole
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 
 class WarungViewModel(application: Application) : AndroidViewModel(application), WarungStore {
     private val sessionStore = SessionStore(application.applicationContext)
@@ -33,6 +37,10 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
 
     private val _state = MutableStateFlow(WarungAppState())
     override val state: StateFlow<WarungAppState> = _state.asStateFlow()
+
+    private var refreshJob: Job? = null
+    private var reportJob: Job? = null
+    private val mutationGuard = AtomicBoolean(false)
 
     private fun activeDataSource(): WarungDataSource =
         if (_state.value.session.isPreviewMode) localStore else cloudRepository
@@ -169,28 +177,132 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
     private fun showSuccess(msg: String) = updateSnackbar(msg, isError = false)
     private fun showError(msg: String) = updateSnackbar(msg, isError = true)
 
+    private fun buildPeriodRanges(): List<Triple<String, String, String>> =
+        ReportPeriod.entries.map { period ->
+            val (start, end) = period.dateRange()
+            Triple(period.name, start, end)
+        }
+
+    private fun LocalInteractiveWarungStore.LocalStoreBundle.toRefreshBundle(): RefreshBundle {
+        val mappedReports = HashMap<ReportPeriod, com.example.domain.FinancialReport>(periodReports.size)
+        for (period in ReportPeriod.entries) {
+            periodReports[period.name]?.let { mappedReports[period] = it }
+        }
+        return RefreshBundle(
+            settings = settings,
+            balances = balances,
+            menuCats = menuCategories,
+            menus = menus,
+            ingCats = ingredientCategories,
+            ingredients = ingredients,
+            recipes = recipes,
+            expCats = expenseCategories,
+            sales = sales,
+            movements = movements,
+            purchases = purchases,
+            expenses = expenses,
+            cashTx = cashTransactions,
+            settlements = settlements,
+            closings = closings,
+            auditLogs = auditLogs,
+            periodReports = mappedReports,
+        )
+    }
+
+    private fun applyRefreshBundle(st: WarungAppState, bundle: RefreshBundle): WarungAppState {
+        val selPeriod = st.reports.selectedPeriod
+        val (selStart, selEnd) = selPeriod.dateRange()
+        val todayRep = bundle.periodReports[ReportPeriod.TODAY]
+        val periodRep = bundle.periodReports[selPeriod] ?: todayRep
+        return st.copy(
+            session = st.session.copy(businessSettings = bundle.settings),
+            catalog = st.catalog.copy(
+                menuCategories = bundle.menuCats,
+                menus = bundle.menus,
+                menuRecipes = bundle.recipes,
+                ingredientCategories = bundle.ingCats,
+                ingredients = bundle.ingredients,
+                expenseCategories = bundle.expCats,
+            ),
+            operations = st.operations.copy(
+                accountBalances = bundle.balances,
+                sales = bundle.sales,
+                stockMovements = bundle.movements,
+                purchases = bundle.purchases,
+                expenses = bundle.expenses,
+                cashTransactions = bundle.cashTx,
+                qrisSettlements = bundle.settlements,
+                cashClosings = bundle.closings,
+                auditLogs = bundle.auditLogs,
+            ),
+            reports = st.reports.copy(
+                todayReport = todayRep,
+                periodReport = periodRep,
+                periodReports = bundle.periodReports,
+                customStartDate = selStart,
+                customEndDate = selEnd,
+            ),
+            feedback = st.feedback.copy(
+                isDataLoading = false,
+                dataError = null,
+            ),
+        )
+    }
+
     private inline fun <T> launchMutation(
         errorFallback: String,
         crossinline block: suspend () -> Result<T>,
         crossinline onSuccess: (WarungAppState, T) -> Pair<WarungAppState, String>,
     ) {
+        if (!mutationGuard.compareAndSet(false, true)) return
+        val isLocal = _state.value.session.isPreviewMode
         viewModelScope.launch {
             _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = true)) }
-            block()
-                .onSuccess { value ->
-                    var message = ""
-                    _state.update { current ->
-                        val (updated, msg) = onSuccess(current, value)
-                        message = msg
-                        updated.copy(feedback = updated.feedback.copy(actionInFlight = false))
+            try {
+                val (result, refreshedLocal) = withContext(Dispatchers.IO) {
+                    val res = block()
+                    val bundle = if (res.isSuccess && isLocal) {
+                        localStore.loadAllBundle(buildPeriodRanges()).getOrNull()?.toRefreshBundle()
+                    } else {
+                        null
                     }
-                    if (message.isNotBlank()) showSuccess(message)
-                    refreshAllData()
+                    res to bundle
                 }
-                .onFailure { err ->
-                    _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = false)) }
-                    showError(err.message ?: errorFallback)
-                }
+                result
+                    .onSuccess { value ->
+                        _state.update { current ->
+                            val (updated, msg) = onSuccess(current, value)
+                            val withData = if (refreshedLocal != null) {
+                                applyRefreshBundle(updated, refreshedLocal)
+                            } else {
+                                updated
+                            }
+                            withData.copy(
+                                feedback = withData.feedback.copy(
+                                    actionInFlight = false,
+                                    snackbarMessage = if (msg.isNotBlank()) msg else withData.feedback.snackbarMessage,
+                                    snackbarIsError = if (msg.isNotBlank()) false else withData.feedback.snackbarIsError,
+                                ),
+                            )
+                        }
+                        if (!isLocal || refreshedLocal == null) {
+                            refreshAllData()
+                        }
+                    }
+                    .onFailure { err ->
+                        _state.update {
+                            it.copy(
+                                feedback = it.feedback.copy(
+                                    actionInFlight = false,
+                                    snackbarMessage = err.message ?: errorFallback,
+                                    snackbarIsError = true,
+                                ),
+                            )
+                        }
+                    }
+            } finally {
+                mutationGuard.set(false)
+            }
         }
     }
 
@@ -198,67 +310,65 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
         val current = _state.value
         if (!current.session.isPreviewMode && !current.session.hasCloudSession) return
         val ds = activeDataSource()
-        viewModelScope.launch {
+        val isLocal = current.session.isPreviewMode
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _state.update { it.copy(feedback = it.feedback.copy(isDataLoading = true, dataError = null)) }
             try {
-                val settings = ds.getBusinessSettings().getOrNull()
-                val balances = ds.getAccountBalances().getOrThrow()
-                val menuCats = ds.getMenuCategories().getOrThrow()
-                val menus = ds.getMenus().getOrThrow()
-                val ingCats = ds.getIngredientCategories().getOrThrow()
-                val ingredients = ds.getIngredients().getOrThrow()
-                val recipes = ds.getMenuRecipes(ingredients).getOrDefault(emptyList())
-                val expCats = ds.getExpenseCategories().getOrThrow()
-                val sales = ds.getSales().getOrThrow()
-                val movements = ds.getStockMovements().getOrThrow()
-                val purchases = ds.getPurchases().getOrThrow()
-                val expenses = ds.getExpenses().getOrThrow()
-                val cashTx = ds.getCashTransactions().getOrThrow()
-                val settlements = ds.getQrisSettlements().getOrDefault(emptyList())
-                val closings = ds.getCashClosings().getOrThrow()
-                val today = Formatters.todayJakartaDate()
-                val todayRep = ds.getFinancialReport(today, today).getOrNull()
+                val bundle = withContext(Dispatchers.IO) {
+                    if (isLocal) {
+                        localStore.loadAllBundle(buildPeriodRanges()).getOrThrow().toRefreshBundle()
+                    } else {
+                        val settings = ds.getBusinessSettings().getOrNull()
+                        val balances = ds.getAccountBalances().getOrThrow()
+                        val menuCats = ds.getMenuCategories().getOrThrow()
+                        val menus = ds.getMenus().getOrThrow()
+                        val ingCats = ds.getIngredientCategories().getOrThrow()
+                        val ingredients = ds.getIngredients().getOrThrow()
+                        val recipes = ds.getMenuRecipes(ingredients).getOrDefault(emptyList())
+                        val expCats = ds.getExpenseCategories().getOrThrow()
+                        val sales = ds.getSales().getOrThrow()
+                        val movements = ds.getStockMovements().getOrThrow()
+                        val purchases = ds.getPurchases().getOrThrow()
+                        val expenses = ds.getExpenses().getOrThrow()
+                        val cashTx = ds.getCashTransactions().getOrThrow()
+                        val settlements = ds.getQrisSettlements().getOrDefault(emptyList())
+                        val closings = ds.getCashClosings().getOrThrow()
+                        val auditLogs = ds.getAuditLogs().getOrDefault(emptyList())
 
-                val reportSlice = _state.value.reports
-                val periodRep = if (reportSlice.customStartDate == today && reportSlice.customEndDate == today) {
-                    todayRep
-                } else {
-                    ds.getFinancialReport(reportSlice.customStartDate, reportSlice.customEndDate).getOrNull()
-                }
-                val auditLogs = ds.getAuditLogs().getOrDefault(emptyList())
-
-                _state.update { st ->
-                    st.copy(
-                        session = st.session.copy(businessSettings = settings),
-                        catalog = st.catalog.copy(
-                            menuCategories = menuCats,
+                        val periodMap = mutableMapOf<ReportPeriod, com.example.domain.FinancialReport>()
+                        val (tStart, tEnd) = ReportPeriod.TODAY.dateRange()
+                        ds.getFinancialReport(tStart, tEnd).getOrNull()?.let { periodMap[ReportPeriod.TODAY] = it }
+                        val sel = _state.value.reports.selectedPeriod
+                        if (sel != ReportPeriod.TODAY) {
+                            val (sStart, sEnd) = sel.dateRange()
+                            ds.getFinancialReport(sStart, sEnd).getOrNull()?.let { periodMap[sel] = it }
+                        }
+                        RefreshBundle(
+                            settings = settings,
+                            balances = balances,
+                            menuCats = menuCats,
                             menus = menus,
-                            menuRecipes = recipes,
-                            ingredientCategories = ingCats,
+                            ingCats = ingCats,
                             ingredients = ingredients,
-                            expenseCategories = expCats,
-                        ),
-                        operations = st.operations.copy(
-                            accountBalances = balances,
+                            recipes = recipes,
+                            expCats = expCats,
                             sales = sales,
-                            stockMovements = movements,
+                            movements = movements,
                             purchases = purchases,
                             expenses = expenses,
-                            cashTransactions = cashTx,
-                            qrisSettlements = settlements,
-                            cashClosings = closings,
+                            cashTx = cashTx,
+                            settlements = settlements,
+                            closings = closings,
                             auditLogs = auditLogs,
-                        ),
-                        reports = st.reports.copy(
-                            todayReport = todayRep,
-                            periodReport = periodRep,
-                        ),
-                        feedback = st.feedback.copy(
-                            isDataLoading = false,
-                            dataError = null,
-                        ),
-                    )
+                            periodReports = periodMap,
+                        )
+                    }
                 }
+
+                _state.update { st -> applyRefreshBundle(st, bundle) }
+            } catch (ex: kotlinx.coroutines.CancellationException) {
+                throw ex
             } catch (ex: Exception) {
                 _state.update {
                     it.copy(
@@ -618,19 +728,33 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
     }
 
     private fun selectReportPeriod(period: ReportPeriod) {
-        val today = Formatters.todayJakartaDate()
-        val start = when (period) {
-            ReportPeriod.TODAY -> today
-            ReportPeriod.WEEK -> Formatters.daysAgoJakartaDate(6)
-            ReportPeriod.MONTH -> Formatters.startOfMonthJakartaDate()
-        }
+        val (start, end) = period.dateRange()
+        val cached = _state.value.reports.periodReports[period]
         _state.update {
-            it.copy(reports = it.reports.copy(selectedPeriod = period, customStartDate = start, customEndDate = today))
+            it.copy(
+                reports = it.reports.copy(
+                    selectedPeriod = period,
+                    customStartDate = start,
+                    customEndDate = end,
+                    periodReport = cached ?: it.reports.periodReport,
+                ),
+            )
         }
-        viewModelScope.launch {
-            activeDataSource().getFinancialReport(start, today)
+        if (cached != null && _state.value.session.isPreviewMode) return
+        reportJob?.cancel()
+        reportJob = viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                activeDataSource().getFinancialReport(start, end)
+            }
                 .onSuccess { rep ->
-                    _state.update { it.copy(reports = it.reports.copy(periodReport = rep)) }
+                    _state.update {
+                        it.copy(
+                            reports = it.reports.copy(
+                                periodReport = rep,
+                                periodReports = it.reports.periodReports + (period to rep),
+                            ),
+                        )
+                    }
                 }
                 .onFailure { err -> showError(err.message ?: "Gagal memuat catatan.") }
         }
@@ -638,30 +762,79 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
 
     private fun resetPreviewData() {
         if (!_state.value.session.isPreviewMode) return
+        if (!mutationGuard.compareAndSet(false, true)) return
         viewModelScope.launch {
             _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = true)) }
-            localStore.resetToSeed()
-                .onSuccess {
-                    val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
-                    val owner = staffList.firstOrNull { it.role == UserRole.OWNER } ?: staffList.firstOrNull()
-                    if (owner != null) sessionStore.saveActiveStaff(owner)
-                    _state.update { latest ->
-                        latest.copy(
-                            session = latest.session.copy(
-                                staffProfiles = staffList,
-                                activeStaff = owner ?: latest.session.activeStaff,
-                            ),
-                            pos = PosCartSlice(),
-                            feedback = latest.feedback.copy(actionInFlight = false),
-                        )
+            try {
+                val (resetRes, bundle, staffList) = withContext(Dispatchers.IO) {
+                    val res = localStore.resetToSeed()
+                    if (res.isSuccess) {
+                        val staff = localStore.listStaffProfiles().getOrDefault(emptyList())
+                        val loaded = localStore.loadAllBundle(buildPeriodRanges()).getOrNull()?.toRefreshBundle()
+                        Triple(res, loaded, staff)
+                    } else {
+                        Triple(res, null, emptyList())
                     }
-                    showSuccess("Catatan berhasil dikembalikan ke awal.")
-                    refreshAllData()
                 }
-                .onFailure { err ->
-                    _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = false)) }
-                    showError(err.message ?: "Gagal mengembalikan catatan.")
-                }
+                resetRes
+                    .onSuccess {
+                        val owner = staffList.firstOrNull { it.role == UserRole.OWNER } ?: staffList.firstOrNull()
+                        if (owner != null) {
+                            withContext(Dispatchers.IO) { sessionStore.saveActiveStaff(owner) }
+                        }
+                        _state.update { latest ->
+                            val updated = latest.copy(
+                                session = latest.session.copy(
+                                    staffProfiles = staffList,
+                                    activeStaff = owner ?: latest.session.activeStaff,
+                                ),
+                                pos = PosCartSlice(),
+                            )
+                            val withData = if (bundle != null) applyRefreshBundle(updated, bundle) else updated
+                            withData.copy(
+                                feedback = withData.feedback.copy(
+                                    actionInFlight = false,
+                                    snackbarMessage = "Catatan berhasil dikembalikan ke awal.",
+                                    snackbarIsError = false,
+                                ),
+                            )
+                        }
+                        if (bundle == null) refreshAllData()
+                    }
+                    .onFailure { err ->
+                        _state.update {
+                            it.copy(
+                                feedback = it.feedback.copy(
+                                    actionInFlight = false,
+                                    snackbarMessage = err.message ?: "Gagal mengembalikan catatan.",
+                                    snackbarIsError = true,
+                                ),
+                            )
+                        }
+                    }
+            } finally {
+                mutationGuard.set(false)
+            }
         }
     }
+
+    private data class RefreshBundle(
+        val settings: com.example.domain.BusinessSettings?,
+        val balances: List<com.example.domain.CashAccountBalance>,
+        val menuCats: List<com.example.domain.MenuCategory>,
+        val menus: List<MenuItem>,
+        val ingCats: List<com.example.domain.IngredientCategory>,
+        val ingredients: List<Ingredient>,
+        val recipes: List<com.example.domain.MenuRecipeItem>,
+        val expCats: List<com.example.domain.ExpenseCategory>,
+        val sales: List<com.example.domain.SaleRecord>,
+        val movements: List<com.example.domain.StockMovement>,
+        val purchases: List<com.example.domain.PurchaseRecord>,
+        val expenses: List<com.example.domain.ExpenseRecord>,
+        val cashTx: List<com.example.domain.CashTransaction>,
+        val settlements: List<com.example.domain.QrisSettlement>,
+        val closings: List<com.example.domain.CashClosing>,
+        val auditLogs: List<com.example.domain.AuditLogEntry>,
+        val periodReports: Map<ReportPeriod, com.example.domain.FinancialReport>,
+    )
 }

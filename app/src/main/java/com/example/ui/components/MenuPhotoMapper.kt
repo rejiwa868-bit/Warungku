@@ -82,8 +82,11 @@ fun MenuThumbnail(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     imageUrl: String? = null,
+    thumbnailPx: Int = 384,
 ) {
-    val fallbackRes = resolveMenuPhotoRes(categoryId, categoryName, menuName)
+    val fallbackRes = remember(categoryId, categoryName, menuName) {
+        resolveMenuPhotoRes(categoryId, categoryName, menuName)
+    }
     val bgColor = MaterialTheme.warungColors.subtleBg
     if (LocalInspectionMode.current) {
         Image(
@@ -94,18 +97,26 @@ fun MenuThumbnail(
         )
     } else {
         val context = LocalContext.current
-        val model: Any = when {
-            imageUrl.isNullOrBlank() -> fallbackRes
-            imageUrl.startsWith("/") -> File(imageUrl)
-            else -> imageUrl
+        val model: Any = remember(imageUrl, fallbackRes) {
+            when {
+                imageUrl.isNullOrBlank() -> fallbackRes
+                imageUrl.startsWith("/") -> File(imageUrl)
+                else -> imageUrl
+            }
         }
-        val request = remember(context, model) {
+        val cacheKey = remember(imageUrl, fallbackRes, thumbnailPx) {
+            "menu_thumb_${imageUrl ?: fallbackRes}_$thumbnailPx"
+        }
+        val request = remember(context, model, cacheKey, thumbnailPx) {
             ImageRequest.Builder(context)
                 .data(model)
+                .size(thumbnailPx)
+                .memoryCacheKey(cacheKey)
+                .diskCacheKey(cacheKey)
                 .allowRgb565(false)
                 .bitmapConfig(Bitmap.Config.ARGB_8888)
-                .precision(Precision.EXACT)
-                .crossfade(160)
+                .precision(Precision.INEXACT)
+                .crossfade(120)
                 .build()
         }
         AsyncImage(

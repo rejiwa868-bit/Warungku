@@ -35,10 +35,25 @@ import kotlinx.coroutines.flow.StateFlow
 import java.math.BigDecimal
 import java.util.UUID
 
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
 enum class ReportPeriod(val label: String) {
     TODAY("Hari Ini"),
     WEEK("7 Hari"),
     MONTH("Bulan Ini"),
+    LAST_MONTH("Bulan Lalu");
+
+    fun dateRange(): Pair<String, String> = when (this) {
+        TODAY -> {
+            val today = Formatters.todayJakartaDate()
+            today to today
+        }
+        WEEK -> Formatters.daysAgoJakartaDate(6) to Formatters.todayJakartaDate()
+        MONTH -> Formatters.startOfMonthJakartaDate() to Formatters.todayJakartaDate()
+        LAST_MONTH -> Formatters.startOfLastMonthJakartaDate() to Formatters.endOfLastMonthJakartaDate()
+    }
 }
 
 /**
@@ -102,6 +117,7 @@ data class OperationsSlice(
 data class ReportSlice(
     val todayReport: FinancialReport? = null,
     val periodReport: FinancialReport? = null,
+    val periodReports: Map<ReportPeriod, FinancialReport> = emptyMap(),
     val selectedPeriod: ReportPeriod = ReportPeriod.TODAY,
     val customStartDate: String = Formatters.todayJakartaDate(),
     val customEndDate: String = Formatters.todayJakartaDate(),
@@ -273,3 +289,13 @@ fun rememberWarungStore(): WarungStore = LocalWarungStore.current
 @Composable
 fun rememberWarungState(): WarungAppState =
     LocalWarungStore.current.state.collectAsStateWithLifecycle().value
+
+@Composable
+fun <T> rememberWarungSlice(selector: (WarungAppState) -> T): T {
+    val store = LocalWarungStore.current
+    val initial = remember(store) { selector(store.state.value) }
+    val sliceFlow = remember(store) {
+        store.state.map(selector).distinctUntilChanged()
+    }
+    return sliceFlow.collectAsStateWithLifecycle(initialValue = initial).value
+}

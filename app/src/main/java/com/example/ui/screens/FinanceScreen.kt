@@ -86,7 +86,7 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.WarungCard
 import com.example.ui.components.WarungSubtleCard
 import com.example.ui.state.WarungAction
-import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
@@ -100,12 +100,11 @@ import java.math.BigDecimal
 @Composable
 fun FinanceScreen() {
     val store = rememberWarungStore()
-    val state = rememberWarungState()
     val colors = MaterialTheme.warungColors
 
-    val ops = state.operations
-    val catalog = state.catalog
-    val feedback = state.feedback
+    val ops = rememberWarungSlice { it.operations }
+    val catalog = rememberWarungSlice { it.catalog }
+    val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && ops.accountBalances.isEmpty()) {
         LoadingStateView("Membuka catatan uang warung...")
@@ -340,7 +339,7 @@ private fun ExpensesAndEquityTab(
                     .fillMaxSize()
                     .background(colors.canvas),
             ) {
-                items(expenses, key = { it.id }) { exp ->
+                items(expenses, key = { it.id }, contentType = { "expense_card" }) { exp ->
                     val cat = catMap[exp.categoryId]
                     val isEquityIn = cat?.accountingType == AccountingType.OWNER_EQUITY
                     WarungCard(contentPadding = PaddingValues(layout.cardPaddingCompact)) {

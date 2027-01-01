@@ -39,7 +39,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -66,7 +70,7 @@ import com.example.ui.components.WarungSubtleCard
 import com.example.ui.components.computePaymentMix
 import com.example.ui.components.toneForProfit
 import com.example.ui.state.WarungAction
-import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.HStack
 import com.example.ui.swiftui.SwiftAlert
@@ -84,14 +88,13 @@ import java.math.BigDecimal
 @Composable
 fun ReportsScreen() {
     val store = rememberWarungStore()
-    val state = rememberWarungState()
     val colors = MaterialTheme.warungColors
 
-    val session = state.session
-    val catalog = state.catalog
-    val ops = state.operations
-    val reports = state.reports
-    val feedback = state.feedback
+    val session = rememberWarungSlice { it.session }
+    val catalog = rememberWarungSlice { it.catalog }
+    val ops = rememberWarungSlice { it.operations }
+    val reports = rememberWarungSlice { it.reports }
+    val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && reports.periodReport == null) {
         LoadingStateView("Membuka catatan warung...")
@@ -103,20 +106,28 @@ fun ReportsScreen() {
     }
 
     val context = LocalContext.current
-    var pendingCsvContent by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    var pendingCsvBuilder by remember { mutableStateOf<(() -> String)?>(null) }
     var showResetConfirmDialog by remember { mutableStateOf(false) }
 
     val csvLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/csv"),
         onResult = { uri ->
-            if (uri != null && pendingCsvContent.isNotEmpty()) {
-                try {
-                    context.contentResolver.openOutputStream(uri)?.use { stream ->
-                        stream.write(pendingCsvContent.toByteArray(Charsets.UTF_8))
+            val builder = pendingCsvBuilder
+            if (uri != null && builder != null) {
+                scope.launch {
+                    runCatching {
+                        val content = withContext(Dispatchers.Default) { builder() }
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                                stream.write(content.toByteArray(Charsets.UTF_8))
+                            }
+                        }
+                    }.onSuccess {
+                        store.send(WarungAction.System.NotifyUser("File CSV berhasil disimpan."))
+                    }.onFailure { e ->
+                        store.send(WarungAction.System.NotifyUser("Gagal menyimpan CSV: ${e.message}", isError = true))
                     }
-                    store.send(WarungAction.System.NotifyUser("File CSV berhasil disimpan."))
-                } catch (e: Exception) {
-                    store.send(WarungAction.System.NotifyUser("Gagal menyimpan CSV: ${e.message}", isError = true))
                 }
             }
         },
@@ -126,6 +137,7 @@ fun ReportsScreen() {
     val periodPaymentMix = remember(ops.sales, report?.startDate, report?.endDate) {
         computePaymentMix(ops.sales, startDate = report?.startDate, endDate = report?.endDate)
     }
+    val recentAuditLogs = remember(ops.auditLogs) { ops.auditLogs.take(20) }
 
     Column(
         modifier = Modifier
@@ -262,7 +274,8 @@ fun ReportsScreen() {
                             title = "Catatan Jualan (CSV)",
                             icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildSalesCsv(ops.sales)
+                                val salesSnapshot = ops.sales
+                                pendingCsvBuilder = { FinancialEngine.buildSalesCsv(salesSnapshot) }
                                 csvLauncher.launch("warung_tiga_siti_jualan_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_sales_csv"),
@@ -272,7 +285,8 @@ fun ReportsScreen() {
                             title = "Catatan Bahan (CSV)",
                             icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildInventoryCsv(catalog.ingredients)
+                                val ingredientsSnapshot = catalog.ingredients
+                                pendingCsvBuilder = { FinancialEngine.buildInventoryCsv(ingredientsSnapshot) }
                                 csvLauncher.launch("warung_tiga_siti_bahan_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_inventory_csv"),
@@ -282,7 +296,11 @@ fun ReportsScreen() {
                             title = "Untung Rugi & Hitung Laci (CSV)",
                             icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildFinanceSummaryCsv(report, ops.expenses, ops.cashClosings)
+                                val expensesSnapshot = ops.expenses
+                                val closingsSnapshot = ops.cashClosings
+                                pendingCsvBuilder = {
+                                    FinancialEngine.buildFinanceSummaryCsv(report, expensesSnapshot, closingsSnapshot)
+                                }
                                 csvLauncher.launch("warung_tiga_siti_uang_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_finance_csv"),
@@ -345,7 +363,7 @@ fun ReportsScreen() {
                 SwiftSection(
                     header = "Catatan Warung",
                     headerTrailing = { StatusBadge(text = "Tersimpan di HP", tone = BadgeTone.SUCCESS) },
-                    footer = "Semua catatan Warung Tiga Siti tersimpan di HP ini dan bisa langsung dipakai bersama tanpa login.",
+                    footer = "Semua catatan Warung Tiga Siti tersimpan di HP ini dan bisa langsung dipakai bersama tanpa login. Reset akan mengosongkan transaksi dan saldo ke Rp0.",
                     contentPadding = PaddingValues(layout.cardPadding),
                     modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                 ) {
@@ -371,7 +389,7 @@ fun ReportsScreen() {
                 }
             }
 
-            items(ops.auditLogs.take(20), key = { it.id }) { log ->
+            items(recentAuditLogs, key = { it.id }, contentType = { "audit_log" }) { log ->
                 WarungCard(
                     modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                     contentPadding = PaddingValues(layout.cardPaddingCompact),
@@ -405,9 +423,9 @@ fun ReportsScreen() {
 
     if (showResetConfirmDialog) {
         SwiftAlert(
-            title = "Kembalikan Catatan Awal?",
-            message = "Semua catatan baru akan dihapus dan dikembalikan ke contoh awal Warung Tiga Siti.",
-            confirmLabel = "Ya, Kembalikan",
+            title = "Reset Data Simulasi?",
+            message = "Semua transaksi jualan, belanja, pengeluaran, dan saldo kas akan dikosongkan ke Rp0. Daftar menu dan bahan tetap siap dipakai.",
+            confirmLabel = "Ya, Reset ke 0",
             isDestructive = true,
             confirmTag = "confirm_reset_preview_button",
             onDismiss = { showResetConfirmDialog = false },

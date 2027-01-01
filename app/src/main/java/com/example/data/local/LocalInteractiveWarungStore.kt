@@ -39,13 +39,13 @@ import com.example.domain.StockMovementType
 import com.example.domain.TopMenuStat
 import com.example.domain.UserRole
 import com.squareup.moshi.Moshi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
@@ -58,16 +58,240 @@ class LocalInteractiveWarungStore(
     private val mutex = Mutex()
     private val moshi = Moshi.Builder().build()
     private val snapshotAdapter = moshi.adapter(LocalStoreSnapshot::class.java)
-    private val snapshotKey = stringPreferencesKey("snapshot_json_v1")
+    private val snapshotKey = stringPreferencesKey("snapshot_json_v2")
 
+    @Volatile
     private var cachedSnapshot: LocalStoreSnapshot? = null
+
+    data class LocalStoreBundle(
+        val settings: BusinessSettings,
+        val balances: List<CashAccountBalance>,
+        val menuCategories: List<MenuCategory>,
+        val menus: List<MenuItem>,
+        val ingredientCategories: List<IngredientCategory>,
+        val ingredients: List<Ingredient>,
+        val recipes: List<MenuRecipeItem>,
+        val expenseCategories: List<ExpenseCategory>,
+        val sales: List<SaleRecord>,
+        val movements: List<StockMovement>,
+        val purchases: List<PurchaseRecord>,
+        val expenses: List<ExpenseRecord>,
+        val cashTransactions: List<CashTransaction>,
+        val settlements: List<QrisSettlement>,
+        val closings: List<CashClosing>,
+        val auditLogs: List<AuditLogEntry>,
+        val periodReports: Map<String, FinancialReport>,
+    )
+
+    suspend fun loadAllBundle(
+        periodRanges: List<Triple<String, String, String>>,
+    ): Result<LocalStoreBundle> = mutex.withLock {
+        runCatching {
+            val snap = getSnapshotLocked()
+            withContext(Dispatchers.Default) {
+                val settings = snap.businessSettings.let { s ->
+                    BusinessSettings(
+                        id = s.id,
+                        businessName = s.businessName,
+                        businessAddress = s.businessAddress,
+                        timezone = s.timezone,
+                        currency = s.currency,
+                        autoDeductRecipeStock = s.autoDeductRecipeStock,
+                    )
+                }
+                val balances = computeAccountBalances(snap)
+                val menuCats = snap.menuCategories.sortedBy { it.sortOrder }.map {
+                    MenuCategory(it.id, it.name, it.sortOrder, it.isActive)
+                }
+                val menus = snap.menus.map {
+                    MenuItem(
+                        id = it.id,
+                        categoryId = it.categoryId,
+                        name = it.name,
+                        price = it.price.bd(),
+                        costEstimate = it.costEstimate.bd(),
+                        imageUrl = it.imageUrl,
+                        isActive = it.isActive,
+                    )
+                }
+                val ingCats = snap.ingredientCategories.map { IngredientCategory(it.id, it.name, it.isActive) }
+                val ingredients = snap.ingredients.map {
+                    Ingredient(
+                        id = it.id,
+                        categoryId = it.categoryId,
+                        name = it.name,
+                        baseUnit = it.baseUnit,
+                        currentStock = it.currentStock.bd(),
+                        minimumStock = it.minimumStock.bd(),
+                        averageCost = it.averageCost.bd(),
+                        isActive = it.isActive,
+                    )
+                }
+                val ingMap = HashMap<String, Ingredient>(ingredients.size)
+                for (ing in ingredients) ingMap[ing.id] = ing
+                val recipes = snap.menuRecipes.mapNotNull { rec ->
+                    val ing = ingMap[rec.ingredientId] ?: return@mapNotNull null
+                    MenuRecipeItem(
+                        id = rec.id,
+                        menuId = rec.menuId,
+                        ingredientId = rec.ingredientId,
+                        ingredientName = ing.name,
+                        baseUnit = ing.baseUnit,
+                        ingredientAverageCost = ing.averageCost,
+                        qtyRequired = rec.qtyRequired.bd(),
+                    )
+                }
+                val expCats = snap.expenseCategories.map {
+                    ExpenseCategory(it.id, it.name, AccountingType.fromApi(it.accountingType), it.isActive)
+                }
+                val sales = snap.sales.map { s ->
+                    SaleRecord(
+                        id = s.id,
+                        invoiceNumber = s.invoiceNumber,
+                        userId = s.userId,
+                        businessDate = s.businessDate,
+                        subtotal = s.subtotal.bd(),
+                        discount = s.discount.bd(),
+                        total = s.total.bd(),
+                        cogsTotal = s.cogsTotal.bd(),
+                        cogsSource = s.cogsSource,
+                        status = s.status,
+                        note = s.note,
+                        createdAt = s.createdAt,
+                        voidReason = s.voidReason,
+                        items = s.items.map {
+                            SaleItemRecord(
+                                id = it.id,
+                                menuNameSnapshot = it.menuNameSnapshot,
+                                qty = it.qty,
+                                priceSnapshot = it.priceSnapshot.bd(),
+                                discount = it.discount.bd(),
+                                lineTotal = it.lineTotal.bd(),
+                                menuId = it.menuId,
+                            )
+                        },
+                        payments = s.payments.map {
+                            PaymentRecord(
+                                id = it.id,
+                                paymentMethod = PaymentMethod.fromApi(it.paymentMethod),
+                                amount = it.amount.bd(),
+                                status = it.status,
+                                referenceNumber = it.referenceNumber,
+                            )
+                        },
+                    )
+                }
+                val movements = snap.stockMovements.map {
+                    StockMovement(
+                        id = it.id,
+                        ingredientId = it.ingredientId,
+                        userId = it.userId,
+                        movementType = StockMovementType.fromApi(it.movementType),
+                        quantity = it.quantity.bd(),
+                        unitCost = it.unitCost.bd(),
+                        referenceType = it.referenceType,
+                        note = it.note,
+                        createdAt = it.createdAt,
+                    )
+                }
+                val purchases = snap.purchases.map {
+                    PurchaseRecord(
+                        id = it.id,
+                        purchaseNumber = it.purchaseNumber,
+                        purchaseDate = it.purchaseDate,
+                        supplierName = it.supplierName,
+                        totalAmount = it.totalAmount.bd(),
+                        paymentStatus = it.paymentStatus,
+                        note = it.note,
+                        createdAt = it.createdAt,
+                    )
+                }
+                val expenses = snap.expenses.map {
+                    ExpenseRecord(
+                        id = it.id,
+                        categoryId = it.categoryId,
+                        amount = it.amount.bd(),
+                        paymentMethod = it.paymentMethod,
+                        paymentStatus = it.paymentStatus,
+                        cashAccountId = it.cashAccountId,
+                        expenseDate = it.expenseDate,
+                        note = it.note,
+                        receiptUrl = it.receiptUrl,
+                        createdAt = it.createdAt,
+                    )
+                }
+                val cashTx = snap.cashTransactions.map {
+                    CashTransaction(
+                        id = it.id,
+                        cashAccountId = it.cashAccountId,
+                        transactionType = it.transactionType,
+                        amount = it.amount.bd(),
+                        referenceType = it.referenceType,
+                        transactionDate = it.transactionDate,
+                        note = it.note,
+                        createdAt = it.createdAt,
+                    )
+                }
+                val settlements = snap.qrisSettlements.map {
+                    QrisSettlement(
+                        id = it.id,
+                        sourceAccountId = it.sourceAccountId,
+                        destinationAccountId = it.destinationAccountId,
+                        grossAmount = it.grossAmount.bd(),
+                        feeAmount = it.feeAmount.bd(),
+                        netAmount = it.netAmount.bd(),
+                        settlementDate = it.settlementDate,
+                        referenceNumber = it.referenceNumber,
+                        note = it.note,
+                    )
+                }
+                val closings = snap.cashClosings.map {
+                    CashClosing(
+                        id = it.id,
+                        businessDate = it.businessDate,
+                        openingCash = it.openingCash.bd(),
+                        expectedCash = it.expectedCash.bd(),
+                        actualCash = it.actualCash.bd(),
+                        difference = it.difference.bd(),
+                        note = it.note,
+                        closedAt = it.closedAt,
+                    )
+                }
+                val auditLogs = snap.auditLogs.map {
+                    AuditLogEntry(it.id, it.action, it.entityType, it.createdAt, it.newValueSummary)
+                }
+                val periodReports = computeMultiPeriodReports(snap, periodRanges)
+                LocalStoreBundle(
+                    settings = settings,
+                    balances = balances,
+                    menuCategories = menuCats,
+                    menus = menus,
+                    ingredientCategories = ingCats,
+                    ingredients = ingredients,
+                    recipes = recipes,
+                    expenseCategories = expCats,
+                    sales = sales,
+                    movements = movements,
+                    purchases = purchases,
+                    expenses = expenses,
+                    cashTransactions = cashTx,
+                    settlements = settlements,
+                    closings = closings,
+                    auditLogs = auditLogs,
+                    periodReports = periodReports,
+                )
+            }
+        }
+    }
 
     private suspend fun getSnapshotLocked(): LocalStoreSnapshot {
         cachedSnapshot?.let { return it }
         val prefs = context.localPreviewDataStore.data.first()
         val raw = prefs[snapshotKey]
         val loaded = if (!raw.isNullOrBlank()) {
-            runCatching { snapshotAdapter.fromJson(raw) }.getOrNull()
+            withContext(Dispatchers.Default) {
+                runCatching { snapshotAdapter.fromJson(raw) }.getOrNull()
+            }
         } else null
         val rawResolved = loaded ?: LocalPreviewSeedFactory.createInitialSeed().also { seed ->
             persistLocked(seed)
@@ -108,9 +332,13 @@ class LocalInteractiveWarungStore(
 
     private suspend fun persistLocked(snapshot: LocalStoreSnapshot) {
         cachedSnapshot = snapshot
-        val json = snapshotAdapter.toJson(snapshot)
-        context.localPreviewDataStore.edit { prefs ->
-            prefs[snapshotKey] = json
+        val json = withContext(Dispatchers.Default) {
+            snapshotAdapter.toJson(snapshot)
+        }
+        withContext(Dispatchers.IO) {
+            context.localPreviewDataStore.edit { prefs ->
+                prefs[snapshotKey] = json
+            }
         }
     }
 
@@ -375,28 +603,34 @@ class LocalInteractiveWarungStore(
             val saleId = "sale-${UUID.randomUUID().toString().take(8)}"
             val invoiceNumber = nextInvoiceNumber(snap, today)
 
-            val ingMap = snap.ingredients.associateBy { it.id }.toMutableMap()
+            val ingMap = HashMap<String, StoredIngredient>(snap.ingredients.size)
+            for (ing in snap.ingredients) ingMap[ing.id] = ing
+            val recipesByMenu = snap.menuRecipes.groupBy { it.menuId }
             val newMovements = mutableListOf<StoredStockMovement>()
             var cogsTotal = BigDecimal.ZERO
             var recipeItemCount = 0
+            var stockMutated = false
 
             val saleItems = items.map { cartItem ->
-                val itemRecipes = snap.menuRecipes.filter { it.menuId == cartItem.menu.id }
+                val itemRecipes = recipesByMenu[cartItem.menu.id].orEmpty()
+                val qtyBd = BigDecimal(cartItem.qty)
                 val unitCost = if (itemRecipes.isNotEmpty()) {
                     recipeItemCount++
-                    itemRecipes.fold(BigDecimal.ZERO) { acc, rec ->
+                    var acc = BigDecimal.ZERO
+                    for (rec in itemRecipes) {
                         val ing = ingMap[rec.ingredientId]
                         val avg = ing?.averageCost?.bd() ?: BigDecimal.ZERO
-                        acc + rec.qtyRequired.bd().multiply(avg)
+                        acc += rec.qtyRequired.bd().multiply(avg)
                     }
+                    acc
                 } else {
                     cartItem.menu.costEstimate
                 }
-                cogsTotal += unitCost.multiply(BigDecimal(cartItem.qty))
+                cogsTotal += unitCost.multiply(qtyBd)
 
                 if (snap.businessSettings.autoDeductRecipeStock && itemRecipes.isNotEmpty()) {
-                    itemRecipes.forEach { rec ->
-                        val needed = rec.qtyRequired.bd().multiply(BigDecimal(cartItem.qty))
+                    for (rec in itemRecipes) {
+                        val needed = rec.qtyRequired.bd().multiply(qtyBd)
                         val ing = ingMap[rec.ingredientId]
                             ?: throw IllegalStateException("Bahan masakan tidak ditemukan.")
                         val current = ing.currentStock.bd()
@@ -404,6 +638,7 @@ class LocalInteractiveWarungStore(
                             throw IllegalStateException("Bahan ${ing.name} tidak cukup (sisa ${Formatters.formatStock(current, ing.baseUnit)}, butuh ${Formatters.formatStock(needed, ing.baseUnit)}).")
                         }
                         ingMap[ing.id] = ing.copy(currentStock = (current - needed).scale4())
+                        stockMutated = true
                         newMovements += StoredStockMovement(
                             id = "sm-${UUID.randomUUID().toString().take(8)}",
                             ingredientId = ing.id,
@@ -480,13 +715,13 @@ class LocalInteractiveWarungStore(
                 payments = storedPayments,
             )
 
-            val updatedIngredients = snap.ingredients.map { ingMap[it.id] ?: it }
+            val updatedIngredients = if (stockMutated) snap.ingredients.map { ingMap[it.id] ?: it } else snap.ingredients
             persistLocked(
                 snap.copy(
-                    sales = listOf(newSale) + snap.sales,
+                    sales = prependOne(newSale, snap.sales),
                     ingredients = updatedIngredients,
-                    stockMovements = newMovements + snap.stockMovements,
-                    cashTransactions = newCashTx + snap.cashTransactions,
+                    stockMovements = if (newMovements.isEmpty()) snap.stockMovements else prependAll(newMovements, snap.stockMovements),
+                    cashTransactions = prependAll(newCashTx, snap.cashTransactions),
                 )
             )
 
@@ -579,25 +814,30 @@ class LocalInteractiveWarungStore(
                 }
             }
 
+            val recipesByMenu = snap.menuRecipes.groupBy { it.menuId }
             var cogsTotal = BigDecimal.ZERO
             var recipeItemCount = 0
+            var stockMutated = newMovements.isNotEmpty()
             val updatedSaleItems = items.map { cartItem ->
-                val itemRecipes = snap.menuRecipes.filter { it.menuId == cartItem.menu.id }
+                val itemRecipes = recipesByMenu[cartItem.menu.id].orEmpty()
+                val qtyBd = BigDecimal(cartItem.qty)
                 val unitCost = if (itemRecipes.isNotEmpty()) {
                     recipeItemCount++
-                    itemRecipes.fold(BigDecimal.ZERO) { acc, rec ->
+                    var acc = BigDecimal.ZERO
+                    for (rec in itemRecipes) {
                         val ing = ingMap[rec.ingredientId]
                         val avg = ing?.averageCost?.bd() ?: BigDecimal.ZERO
-                        acc + rec.qtyRequired.bd().multiply(avg)
+                        acc += rec.qtyRequired.bd().multiply(avg)
                     }
+                    acc
                 } else {
                     cartItem.menu.costEstimate
                 }
-                cogsTotal += unitCost.multiply(BigDecimal(cartItem.qty))
+                cogsTotal += unitCost.multiply(qtyBd)
 
                 if (snap.businessSettings.autoDeductRecipeStock && itemRecipes.isNotEmpty()) {
-                    itemRecipes.forEach { rec ->
-                        val needed = rec.qtyRequired.bd().multiply(BigDecimal(cartItem.qty))
+                    for (rec in itemRecipes) {
+                        val needed = rec.qtyRequired.bd().multiply(qtyBd)
                         val ing = ingMap[rec.ingredientId]
                             ?: throw IllegalStateException("Bahan masakan tidak ditemukan.")
                         val current = ing.currentStock.bd()
@@ -605,6 +845,7 @@ class LocalInteractiveWarungStore(
                             throw IllegalStateException("Bahan ${ing.name} tidak cukup (sisa ${Formatters.formatStock(current, ing.baseUnit)}, butuh ${Formatters.formatStock(needed, ing.baseUnit)}).")
                         }
                         ingMap[ing.id] = ing.copy(currentStock = (current - needed).scale4())
+                        stockMutated = true
                         newMovements += StoredStockMovement(
                             id = "sm-${UUID.randomUUID().toString().take(8)}",
                             ingredientId = ing.id,
@@ -688,10 +929,10 @@ class LocalInteractiveWarungStore(
             persistLocked(
                 snap.copy(
                     sales = updatedSales,
-                    ingredients = snap.ingredients.map { ingMap[it.id] ?: it },
-                    stockMovements = newMovements + snap.stockMovements,
-                    cashTransactions = newCashTx + reversalCashTx + snap.cashTransactions,
-                    auditLogs = listOf(audit) + snap.auditLogs,
+                    ingredients = if (stockMutated) snap.ingredients.map { ingMap[it.id] ?: it } else snap.ingredients,
+                    stockMovements = if (newMovements.isEmpty()) snap.stockMovements else prependAll(newMovements, snap.stockMovements),
+                    cashTransactions = prependAll(newCashTx + reversalCashTx, snap.cashTransactions),
+                    auditLogs = prependOne(audit, snap.auditLogs),
                 )
             )
         }
@@ -778,10 +1019,10 @@ class LocalInteractiveWarungStore(
             persistLocked(
                 snap.copy(
                     sales = updatedSales,
-                    ingredients = snap.ingredients.map { ingMap[it.id] ?: it },
-                    stockMovements = reversalMovements + snap.stockMovements,
-                    cashTransactions = reversalCashTx + snap.cashTransactions,
-                    auditLogs = listOf(audit) + snap.auditLogs,
+                    ingredients = if (reversalMovements.isEmpty()) snap.ingredients else snap.ingredients.map { ingMap[it.id] ?: it },
+                    stockMovements = if (reversalMovements.isEmpty()) snap.stockMovements else prependAll(reversalMovements, snap.stockMovements),
+                    cashTransactions = prependAll(reversalCashTx, snap.cashTransactions),
+                    auditLogs = prependOne(audit, snap.auditLogs),
                 )
             )
         }
@@ -1425,74 +1666,56 @@ class LocalInteractiveWarungStore(
     override suspend fun getFinancialReport(startDate: String, endDate: String): Result<FinancialReport> = mutex.withLock {
         runCatching {
             val snap = getSnapshotLocked()
-            val salesInRange = snap.sales.filter { it.businessDate >= startDate && it.businessDate <= endDate }
-            val completedSales = salesInRange.filter { it.status == "completed" }
-            val voidCount = salesInRange.count { it.status == "voided" }
+            withContext(Dispatchers.Default) {
+                computeMultiPeriodReports(snap, listOf(Triple("single", startDate, endDate)))["single"]!!
+            }
+        }
+    }
 
-            val grossSales = completedSales.fold(BigDecimal.ZERO) { acc, s -> acc + s.subtotal.bd() }
-            val discounts = completedSales.fold(BigDecimal.ZERO) { acc, s -> acc + s.discount.bd() }
-            val netSales = completedSales.fold(BigDecimal.ZERO) { acc, s -> acc + s.total.bd() }
-            val cogsTotal = completedSales.fold(BigDecimal.ZERO) { acc, s -> acc + s.cogsTotal.bd() }
+    private class ReportAccumulator(
+        val key: String,
+        val startDate: String,
+        val endDate: String,
+    ) {
+        var grossSales: BigDecimal = BigDecimal.ZERO
+        var discounts: BigDecimal = BigDecimal.ZERO
+        var netSales: BigDecimal = BigDecimal.ZERO
+        var cogsTotal: BigDecimal = BigDecimal.ZERO
+        var completedCount: Int = 0
+        var voidCount: Int = 0
+        var anyNonRecipe: Boolean = false
+        var anyRecipe: Boolean = false
+        var operatingExpenses: BigDecimal = BigDecimal.ZERO
+        var ownerEquityIn: BigDecimal = BigDecimal.ZERO
+        var ownerDrawOut: BigDecimal = BigDecimal.ZERO
+        var cashIn: BigDecimal = BigDecimal.ZERO
+        var cashOut: BigDecimal = BigDecimal.ZERO
+        val menuQty = HashMap<String, Int>()
+        val menuRev = HashMap<String, BigDecimal>()
 
-            val cogsIsEstimated = completedSales.isEmpty() || completedSales.any { it.cogsSource != "recipe" }
+        fun toReport(): FinancialReport {
+            val cogsIsEstimated = completedCount == 0 || anyNonRecipe
             val cogsSourceLabel = when {
-                completedSales.isEmpty() -> "Belum ada jualan"
-                completedSales.all { it.cogsSource == "recipe" } -> "Hitungan Resep"
-                completedSales.none { it.cogsSource == "recipe" } -> "Perkiraan Menu"
+                completedCount == 0 -> "Belum ada jualan"
+                !anyNonRecipe -> "Hitungan Resep"
+                !anyRecipe -> "Perkiraan Menu"
                 else -> "Resep & Perkiraan"
             }
-
             val grossProfit = netSales - cogsTotal
-            val catTypes = snap.expenseCategories.associate { it.id to AccountingType.fromApi(it.accountingType) }
-            val expensesInRange = snap.expenses.filter { it.expenseDate >= startDate && it.expenseDate <= endDate }
-
-            val operatingExpenses = expensesInRange
-                .filter { catTypes[it.categoryId] == AccountingType.OPERATING_EXPENSE }
-                .fold(BigDecimal.ZERO) { acc, e -> acc + e.amount.bd() }
-
-            val ownerEquityIn = expensesInRange
-                .filter { catTypes[it.categoryId] == AccountingType.OWNER_EQUITY }
-                .fold(BigDecimal.ZERO) { acc, e -> acc + e.amount.bd() }
-
-            val ownerDrawOut = expensesInRange
-                .filter { catTypes[it.categoryId] == AccountingType.OWNER_DRAW }
-                .fold(BigDecimal.ZERO) { acc, e -> acc + e.amount.bd() }
-
             val operatingProfit = grossProfit - operatingExpenses
-
-            val excludedRefs = setOf("cash_transfer", "qris_settlement")
-            val cashInRange = snap.cashTransactions.filter {
-                it.transactionDate >= startDate && it.transactionDate <= endDate && it.referenceType !in excludedRefs
-            }
-            val cashIn = cashInRange
-                .map { it.amount.bd() }
-                .filter { it > BigDecimal.ZERO }
-                .fold(BigDecimal.ZERO) { acc, amt -> acc + amt }
-            val cashOut = cashInRange
-                .map { it.amount.bd() }
-                .filter { it < BigDecimal.ZERO }
-                .fold(BigDecimal.ZERO) { acc, amt -> acc + amt.abs() }
-
-            val topMenus = completedSales
-                .flatMap { it.items }
-                .groupBy { it.menuNameSnapshot }
-                .map { (name, items) ->
-                    TopMenuStat(
-                        name = name,
-                        qtySold = items.sumOf { it.qty },
-                        revenue = items.fold(BigDecimal.ZERO) { acc, item -> acc + item.lineTotal.bd() },
-                    )
+            val topMenus = menuQty.entries
+                .map { (name, qty) ->
+                    TopMenuStat(name = name, qtySold = qty, revenue = menuRev[name] ?: BigDecimal.ZERO)
                 }
                 .sortedWith(compareByDescending<TopMenuStat> { it.qtySold }.thenByDescending { it.revenue })
                 .take(5)
-
-            FinancialReport(
+            return FinancialReport(
                 startDate = startDate,
                 endDate = endDate,
                 grossSales = grossSales,
                 discounts = discounts,
                 netSales = netSales,
-                txCount = completedSales.size,
+                txCount = completedCount,
                 voidCount = voidCount,
                 cogsTotal = cogsTotal,
                 cogsIsEstimated = cogsIsEstimated,
@@ -1510,6 +1733,89 @@ class LocalInteractiveWarungStore(
         }
     }
 
+    private fun computeMultiPeriodReports(
+        snap: LocalStoreSnapshot,
+        periodRanges: List<Triple<String, String, String>>,
+    ): Map<String, FinancialReport> {
+        if (periodRanges.isEmpty()) return emptyMap()
+        val accs = Array(periodRanges.size) { idx ->
+            val (key, start, end) = periodRanges[idx]
+            ReportAccumulator(key, start, end)
+        }
+
+        for (sale in snap.sales) {
+            val bDate = sale.businessDate
+            val status = sale.status
+            var sub: BigDecimal? = null
+            var disc: BigDecimal? = null
+            var tot: BigDecimal? = null
+            var cogs: BigDecimal? = null
+            val isRecipe = sale.cogsSource == "recipe"
+            for (acc in accs) {
+                if (bDate < acc.startDate || bDate > acc.endDate) continue
+                when (status) {
+                    "voided" -> acc.voidCount++
+                    "completed" -> {
+                        if (sub == null) {
+                            sub = sale.subtotal.bd()
+                            disc = sale.discount.bd()
+                            tot = sale.total.bd()
+                            cogs = sale.cogsTotal.bd()
+                        }
+                        acc.completedCount++
+                        acc.grossSales += sub
+                        acc.discounts += disc!!
+                        acc.netSales += tot!!
+                        acc.cogsTotal += cogs!!
+                        if (isRecipe) acc.anyRecipe = true else acc.anyNonRecipe = true
+                        for (item in sale.items) {
+                            val key = item.menuNameSnapshot
+                            acc.menuQty[key] = (acc.menuQty[key] ?: 0) + item.qty
+                            acc.menuRev[key] = (acc.menuRev[key] ?: BigDecimal.ZERO) + item.lineTotal.bd()
+                        }
+                    }
+                }
+            }
+        }
+
+        val catTypes = HashMap<String, AccountingType>(snap.expenseCategories.size)
+        for (cat in snap.expenseCategories) {
+            catTypes[cat.id] = AccountingType.fromApi(cat.accountingType)
+        }
+
+        for (exp in snap.expenses) {
+            val eDate = exp.expenseDate
+            val type = catTypes[exp.categoryId] ?: continue
+            var amt: BigDecimal? = null
+            for (acc in accs) {
+                if (eDate < acc.startDate || eDate > acc.endDate) continue
+                if (amt == null) amt = exp.amount.bd()
+                when (type) {
+                    AccountingType.OPERATING_EXPENSE -> acc.operatingExpenses += amt
+                    AccountingType.OWNER_EQUITY -> acc.ownerEquityIn += amt
+                    AccountingType.OWNER_DRAW -> acc.ownerDrawOut += amt
+                    else -> Unit
+                }
+            }
+        }
+
+        for (tx in snap.cashTransactions) {
+            if (tx.referenceType == "cash_transfer" || tx.referenceType == "qris_settlement") continue
+            val tDate = tx.transactionDate
+            var amt: BigDecimal? = null
+            for (acc in accs) {
+                if (tDate < acc.startDate || tDate > acc.endDate) continue
+                if (amt == null) amt = tx.amount.bd()
+                if (amt > BigDecimal.ZERO) acc.cashIn += amt
+                else if (amt < BigDecimal.ZERO) acc.cashOut += amt.abs()
+            }
+        }
+
+        val result = HashMap<String, FinancialReport>(accs.size)
+        for (acc in accs) result[acc.key] = acc.toReport()
+        return result
+    }
+
     override suspend fun getAuditLogs(): Result<List<AuditLogEntry>> = mutex.withLock {
         runCatching {
             getSnapshotLocked().auditLogs.map {
@@ -1518,12 +1824,14 @@ class LocalInteractiveWarungStore(
         }
     }
 
-    private fun computeAccountBalances(snap: LocalStoreSnapshot): List<CashAccountBalance> =
-        snap.cashAccounts.map { acc ->
+    private fun computeAccountBalances(snap: LocalStoreSnapshot): List<CashAccountBalance> {
+        val deltaMap = HashMap<String, BigDecimal>(snap.cashAccounts.size)
+        for (tx in snap.cashTransactions) {
+            deltaMap[tx.cashAccountId] = (deltaMap[tx.cashAccountId] ?: BigDecimal.ZERO) + tx.amount.bd()
+        }
+        return snap.cashAccounts.map { acc ->
             val opening = acc.openingBalance.bd()
-            val delta = snap.cashTransactions
-                .filter { it.cashAccountId == acc.id }
-                .fold(BigDecimal.ZERO) { sum, tx -> sum + tx.amount.bd() }
+            val delta = deltaMap[acc.id] ?: BigDecimal.ZERO
             CashAccountBalance(
                 accountId = acc.id,
                 name = acc.name,
@@ -1533,6 +1841,7 @@ class LocalInteractiveWarungStore(
                 currentBalance = opening + delta,
             )
         }
+    }
 
     private fun resolveAccountIdForPayment(snap: LocalStoreSnapshot, method: PaymentMethod): String {
         val targetType = when (method) {
@@ -1546,18 +1855,31 @@ class LocalInteractiveWarungStore(
 
     private fun nextInvoiceNumber(snap: LocalStoreSnapshot, businessDate: String): String {
         val prefix = "INV-${businessDate.replace("-", "")}-"
-        var seq = snap.sales.count { it.businessDate == businessDate } + 1
-        while (snap.sales.any { it.invoiceNumber == "$prefix${seq.toString().padStart(4, '0')}" }) {
-            seq++
+        var maxSeq = 0
+        for (sale in snap.sales) {
+            if (sale.invoiceNumber.startsWith(prefix)) {
+                val parsed = sale.invoiceNumber.removePrefix(prefix).toIntOrNull()
+                if (parsed != null && parsed > maxSeq) maxSeq = parsed
+            }
         }
-        return "$prefix${seq.toString().padStart(4, '0')}"
+        return "$prefix${(maxSeq + 1).toString().padStart(4, '0')}"
     }
 
-    private fun nowJakartaIso(): String {
-        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-        sdf.timeZone = Formatters.jakartaTimeZone
-        return sdf.format(Date())
+    private fun <T> prependOne(item: T, existing: List<T>): List<T> {
+        val result = ArrayList<T>(existing.size + 1)
+        result.add(item)
+        result.addAll(existing)
+        return result
     }
+
+    private fun <T> prependAll(items: List<T>, existing: List<T>): List<T> {
+        val result = ArrayList<T>(items.size + existing.size)
+        result.addAll(items)
+        result.addAll(existing)
+        return result
+    }
+
+    private fun nowJakartaIso(): String = Formatters.nowJakartaIso()
 
     private fun String.bd(): BigDecimal = toBigDecimalOrNull() ?: BigDecimal.ZERO
     private fun BigDecimal.scale2(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()

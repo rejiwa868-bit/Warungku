@@ -83,7 +83,7 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.StockLevelBar
 import com.example.ui.components.WarungCard
 import com.example.ui.state.WarungAction
-import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
@@ -99,12 +99,11 @@ import java.math.BigDecimal
 @Composable
 fun InventoryScreen() {
     val store = rememberWarungStore()
-    val state = rememberWarungState()
     val colors = MaterialTheme.warungColors
 
-    val catalog = state.catalog
-    val ops = state.operations
-    val feedback = state.feedback
+    val catalog = rememberWarungSlice { it.catalog }
+    val ops = rememberWarungSlice { it.operations }
+    val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && catalog.ingredients.isEmpty()) {
         LoadingStateView("Menyiapkan daftar bahan...")
@@ -278,7 +277,7 @@ private fun IngredientsStockTab(
                     .fillMaxSize()
                     .background(colors.canvas),
             ) {
-                items(filtered, key = { it.id }) { ing ->
+                items(filtered, key = { it.id }, contentType = { "ingredient_card" }) { ing ->
                     WarungCard(
                         borderColor = if (ing.isLowStock) colors.warning.copy(alpha = 0.4f) else colors.border,
                         contentPadding = PaddingValues(layout.cardPaddingCompact),
@@ -619,7 +618,7 @@ private fun PurchasesTab(
                     .fillMaxSize()
                     .background(colors.canvas),
             ) {
-                items(purchases, key = { it.id }) { po ->
+                items(purchases, key = { it.id }, contentType = { "purchase_card" }) { po ->
                     val isPaid = po.paymentStatus == "paid"
                     WarungCard(contentPadding = PaddingValues(layout.cardPadding)) {
                         Row(
@@ -874,7 +873,7 @@ private fun StockMovementsTab(
             .fillMaxSize()
             .background(colors.canvas),
     ) {
-        items(stockMovements, key = { it.id }) { mv ->
+        items(stockMovements, key = { it.id }, contentType = { "movement_card" }) { mv ->
             val ing = ingMap[mv.ingredientId]
             val unit = ing?.baseUnit ?: ""
             val isPositive = mv.quantity > BigDecimal.ZERO

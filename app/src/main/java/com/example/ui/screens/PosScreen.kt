@@ -102,9 +102,10 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.WarungCard
 import com.example.ui.components.WarungSubtleCard
 import com.example.ui.state.PosCartSlice
+import com.example.ui.state.ReportPeriod
 import com.example.ui.state.WarungAction
 import com.example.ui.state.bindingOf
-import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.SwiftAlert
 import com.example.ui.swiftui.SwiftButton
@@ -124,34 +125,57 @@ import java.math.BigDecimal
 @Composable
 fun PosScreen() {
     val store = rememberWarungStore()
-    val state = rememberWarungState()
     val colors = MaterialTheme.warungColors
 
-    val session = state.session
-    val catalog = state.catalog
-    val ops = state.operations
-    val pos = state.pos
-    val feedback = state.feedback
+    val businessName = rememberWarungSlice { it.session.businessSettings?.businessName ?: "Warung Tiga Siti" }
+    val menus = rememberWarungSlice { it.catalog.menus }
+    val menuCategories = rememberWarungSlice { it.catalog.menuCategories }
+    val sales = rememberWarungSlice { it.operations.sales }
+    val pos = rememberWarungSlice { it.pos }
+    val isDataLoading = rememberWarungSlice { it.feedback.isDataLoading }
+    val dataError = rememberWarungSlice { it.feedback.dataError }
+    val actionInFlight = rememberWarungSlice { it.feedback.actionInFlight }
 
-    if (feedback.isDataLoading && catalog.menus.isEmpty()) {
+    if (isDataLoading && menus.isEmpty()) {
         LoadingStateView("Menyiapkan daftar menu kasir...")
         return
     }
-    if (feedback.dataError != null && catalog.menus.isEmpty()) {
-        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
+    if (dataError != null && menus.isEmpty()) {
+        ErrorStateView(dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var showCheckoutSheet by remember { mutableStateOf(false) }
 
+    val cartQtyMap = remember(pos.cartItems) {
+        if (pos.cartItems.isEmpty()) emptyMap()
+        else HashMap<String, Int>(pos.cartItems.size).apply {
+            for (item in pos.cartItems) put(item.menu.id, item.qty)
+        }
+    }
+    val onPosAction: (WarungAction.Pos) -> Unit = remember(store) {
+        { action -> store.send(action) }
+    }
+    val onVoidSale: (String, String) -> Unit = remember(store) {
+        { id, reason -> store.send(WarungAction.Pos.VoidSale(id, reason)) }
+    }
+    val onUpdateSale: (String, List<CartItem>, BigDecimal, List<PaymentSplit>, String) -> Unit = remember(store) {
+        { saleId, items, orderDiscount, payments, note ->
+            store.send(WarungAction.Pos.UpdateSale(saleId, items, orderDiscount, payments, note))
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.canvas),
     ) {
+        val posTabs = remember(sales.size) {
+            listOf("Kasir", "Catatan Jualan (${sales.size})")
+        }
         PosUnderlineTabs(
-            tabs = listOf("Kasir", "Catatan Jualan (${ops.sales.size})"),
+            tabs = posTabs,
             selectedIndex = selectedTab,
             onSelect = { selectedTab = it },
             tabTag = { idx -> if (idx == 0) "pos_tab_new" else "pos_tab_history" },
@@ -168,10 +192,11 @@ fun PosScreen() {
                                 .fillMaxHeight(),
                         ) {
                             PosMenuCatalog(
-                                menus = catalog.menus,
-                                menuCategories = catalog.menuCategories,
-                                pos = pos,
-                                onAction = store::send,
+                                menus = menus,
+                                menuCategories = menuCategories,
+                                selectedMenuCategoryId = pos.selectedMenuCategoryId,
+                                cartQtyMap = cartQtyMap,
+                                onAction = onPosAction,
                             )
                         }
                         VerticalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
@@ -183,21 +208,26 @@ fun PosScreen() {
                         ) {
                             PosCheckoutPanel(
                                 pos = pos,
-                                actionInFlight = feedback.actionInFlight,
-                                onAction = store::send,
+                                actionInFlight = actionInFlight,
+                                onAction = onPosAction,
                                 modifier = Modifier.imePadding(),
                             )
                         }
                     }
                 } else {
-                    val cartTotals = FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
-                    val totalQty = pos.cartItems.sumOf { it.qty }
+                    val cartTotals = remember(pos.cartItems, pos.orderDiscount) {
+                        FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
+                    }
+                    val totalQty = remember(pos.cartItems) {
+                        pos.cartItems.sumOf { it.qty }
+                    }
                     Box(modifier = Modifier.fillMaxSize()) {
                         PosMenuCatalog(
-                            menus = catalog.menus,
-                            menuCategories = catalog.menuCategories,
-                            pos = pos,
-                            onAction = store::send,
+                            menus = menus,
+                            menuCategories = menuCategories,
+                            selectedMenuCategoryId = pos.selectedMenuCategoryId,
+                            cartQtyMap = cartQtyMap,
+                            onAction = onPosAction,
                             bottomPadding = if (totalQty > 0) 88.dp else 16.dp,
                         )
                         if (totalQty > 0) {
@@ -260,7 +290,7 @@ fun PosScreen() {
                         ) {
                             PosCheckoutPanel(
                                 pos = pos,
-                                actionInFlight = feedback.actionInFlight,
+                                actionInFlight = actionInFlight,
                                 onAction = { action ->
                                     store.send(action)
                                     if (action is WarungAction.Pos.ClearCart || action is WarungAction.Pos.CompleteSale) {
@@ -275,13 +305,11 @@ fun PosScreen() {
             }
         } else {
             PosSalesHistoryList(
-                sales = ops.sales,
-                menus = catalog.menus,
-                actionInFlight = feedback.actionInFlight,
-                onVoidSale = { id, reason -> store.send(WarungAction.Pos.VoidSale(id, reason)) },
-                onUpdateSale = { saleId, items, orderDiscount, payments, note ->
-                    store.send(WarungAction.Pos.UpdateSale(saleId, items, orderDiscount, payments, note))
-                },
+                sales = sales,
+                menus = menus,
+                actionInFlight = actionInFlight,
+                onVoidSale = onVoidSale,
+                onUpdateSale = onUpdateSale,
             )
         }
     }
@@ -289,7 +317,7 @@ fun PosScreen() {
     val receipt = pos.lastCompletedSale
     if (receipt != null) {
         ReceiptSuccessDialog(
-            businessName = session.businessSettings?.businessName ?: "Warung Tiga Siti",
+            businessName = businessName,
             invoiceNumber = receipt.invoiceNumber,
             total = BigDecimal.valueOf(receipt.total),
             items = pos.lastCompletedReceiptItems,
@@ -304,25 +332,27 @@ fun PosScreen() {
 private fun PosMenuCatalog(
     menus: List<MenuItem>,
     menuCategories: List<MenuCategory>,
-    pos: PosCartSlice,
+    selectedMenuCategoryId: String?,
+    cartQtyMap: Map<String, Int>,
     onAction: (WarungAction.Pos) -> Unit,
     bottomPadding: Dp = 16.dp,
 ) {
     val colors = MaterialTheme.warungColors
+    val strokes = MaterialTheme.warungStrokes
     var searchQuery by remember { mutableStateOf("") }
     val activeMenus = remember(menus) { menus.filter { it.isActive } }
-    val catFiltered = remember(activeMenus, pos.selectedMenuCategoryId) {
-        if (pos.selectedMenuCategoryId == null) {
+    val catFiltered = remember(activeMenus, selectedMenuCategoryId) {
+        if (selectedMenuCategoryId == null) {
             activeMenus
         } else {
-            activeMenus.filter { it.categoryId == pos.selectedMenuCategoryId }
+            activeMenus.filter { it.categoryId == selectedMenuCategoryId }
         }
     }
     val filteredMenus = remember(catFiltered, searchQuery) {
         if (searchQuery.isBlank()) catFiltered
         else catFiltered.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
-    val cartQtyMap = remember(pos.cartItems) { pos.cartItems.associate { it.menu.id to it.qty } }
+    val activeCategories = remember(menuCategories) { menuCategories.filter { it.isActive } }
     val categoryNameMap = remember(menuCategories) { menuCategories.associate { it.id to it.name } }
 
     val chipColors = FilterChipDefaults.filterChipColors(
@@ -331,6 +361,17 @@ private fun PosMenuCatalog(
         containerColor = colors.subtleBg,
         labelColor = colors.inkSecondary,
     )
+    val chipShape = remember { RoundedCornerShape(8.dp) }
+    val cardShape = remember { RoundedCornerShape(12.dp) }
+    val badgeShape = remember { RoundedCornerShape(6.dp) }
+    val qtyBtnShape = remember { RoundedCornerShape(8.dp) }
+    val selectedCardBg = remember(colors.accentSoft) { colors.accentSoft.copy(alpha = 0.6f) }
+    val selectedCardBorder = remember(strokes.focusedBorder, colors.accent) {
+        BorderStroke(strokes.focusedBorder, colors.accent)
+    }
+    val defaultCardBorder = remember(strokes.border, colors.border) {
+        BorderStroke(strokes.border, colors.border)
+    }
 
     val layout = MaterialTheme.warungLayout
     Column(modifier = Modifier.fillMaxSize()) {
@@ -350,43 +391,43 @@ private fun PosMenuCatalog(
                 contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                item {
+                item(key = "cat_all", contentType = "cat_chip") {
                     FilterChip(
-                        selected = pos.selectedMenuCategoryId == null,
+                        selected = selectedMenuCategoryId == null,
                         onClick = { onAction(WarungAction.Pos.SelectCategory(null)) },
                         label = { Text("Semua (${activeMenus.size})") },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = chipShape,
                         colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
-                            selected = pos.selectedMenuCategoryId == null,
+                            selected = selectedMenuCategoryId == null,
                             borderColor = colors.border,
                             selectedBorderColor = colors.accent,
-                            borderWidth = MaterialTheme.warungStrokes.border,
-                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
+                            borderWidth = strokes.border,
+                            selectedBorderWidth = strokes.focusedBorder,
                         ),
                         modifier = Modifier.testTag("pos_cat_all"),
                     )
                 }
-                items(menuCategories.filter { it.isActive }, key = { it.id }) { cat ->
+                items(activeCategories, key = { it.id }, contentType = { "cat_chip" }) { cat ->
                     FilterChip(
-                        selected = pos.selectedMenuCategoryId == cat.id,
+                        selected = selectedMenuCategoryId == cat.id,
                         onClick = { onAction(WarungAction.Pos.SelectCategory(cat.id)) },
                         label = { Text(cat.name) },
-                        shape = RoundedCornerShape(8.dp),
+                        shape = chipShape,
                         colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
-                            selected = pos.selectedMenuCategoryId == cat.id,
+                            selected = selectedMenuCategoryId == cat.id,
                             borderColor = colors.border,
                             selectedBorderColor = colors.accent,
-                            borderWidth = MaterialTheme.warungStrokes.border,
-                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
+                            borderWidth = strokes.border,
+                            selectedBorderWidth = strokes.focusedBorder,
                         ),
                     )
                 }
             }
-            HorizontalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
+            HorizontalDivider(thickness = strokes.hairline, color = colors.border)
         }
 
         if (filteredMenus.isEmpty()) {
@@ -403,20 +444,17 @@ private fun PosMenuCatalog(
                 verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
                 horizontalArrangement = Arrangement.spacedBy(layout.itemSpacing),
             ) {
-                items(filteredMenus, key = { it.id }) { menu ->
+                items(filteredMenus, key = { it.id }, contentType = { "menu_card" }) { menu ->
                     val inCartQty = cartQtyMap[menu.id] ?: 0
                     val isSelected = inCartQty > 0
-                    val cardShape = RoundedCornerShape(12.dp)
                     val categoryName = categoryNameMap[menu.categoryId] ?: "Menu"
+                    val formattedPrice = remember(menu.price) { Formatters.formatRupiah(menu.price) }
 
                     Surface(
                         onClick = { onAction(WarungAction.Pos.AddToCart(menu)) },
                         shape = cardShape,
-                        color = if (isSelected) colors.accentSoft.copy(alpha = 0.6f) else colors.surface,
-                        border = BorderStroke(
-                            width = if (isSelected) MaterialTheme.warungStrokes.focusedBorder else MaterialTheme.warungStrokes.border,
-                            color = if (isSelected) colors.accent else colors.border,
-                        ),
+                        color = if (isSelected) selectedCardBg else colors.surface,
+                        border = if (isSelected) selectedCardBorder else defaultCardBorder,
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -430,6 +468,7 @@ private fun PosMenuCatalog(
                                     menuName = menu.name,
                                     imageUrl = menu.imageUrl,
                                     contentDescription = menu.name,
+                                    thumbnailPx = 320,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .aspectRatio(16f / 10f),
@@ -437,7 +476,7 @@ private fun PosMenuCatalog(
                                 if (isSelected) {
                                     Surface(
                                         color = colors.accent,
-                                        shape = RoundedCornerShape(6.dp),
+                                        shape = badgeShape,
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
                                             .padding(6.dp),
@@ -468,7 +507,7 @@ private fun PosMenuCatalog(
                                 )
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = Formatters.formatRupiah(menu.price),
+                                    text = formattedPrice,
                                     style = MoneySmallStyle,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isSelected) colors.accent else colors.inkSecondary,
@@ -494,12 +533,12 @@ private fun PosMenuCatalog(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .size(28.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(qtyBtnShape)
                                                 .background(colors.surface)
                                                 .border(
-                                                    width = MaterialTheme.warungStrokes.strongBorder,
+                                                    width = strokes.strongBorder,
                                                     color = colors.borderStrong,
-                                                    shape = RoundedCornerShape(8.dp),
+                                                    shape = qtyBtnShape,
                                                 ),
                                         ) {
                                             Icon(
@@ -527,7 +566,7 @@ private fun PosMenuCatalog(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .size(28.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(qtyBtnShape)
                                                 .background(colors.accent),
                                         ) {
                                             Icon(
@@ -556,7 +595,7 @@ private fun PosMenuCatalog(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
                                                 .size(28.dp)
-                                                .clip(RoundedCornerShape(8.dp))
+                                                .clip(qtyBtnShape)
                                                 .background(colors.subtleBg),
                                         ) {
                                             Icon(
@@ -585,7 +624,9 @@ private fun PosCheckoutPanel(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.warungColors
-    val totals = FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
+    val totals = remember(pos.cartItems, pos.orderDiscount) {
+        FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
+    }
     var discountInput by remember(pos.orderDiscount) {
         mutableStateOf(if (pos.orderDiscount > BigDecimal.ZERO) pos.orderDiscount.toPlainString() else "")
     }
@@ -625,9 +666,11 @@ private fun PosCheckoutPanel(
         }
     }
 
-    val splitValidation = FinancialEngine.validateSplitPayments(totals.netTotal, paymentSplits)
-    val tenderedAmount = cashTenderedInput.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val cashChange = (tenderedAmount - totals.netTotal).max(BigDecimal.ZERO)
+    val splitValidation = remember(totals.netTotal, paymentSplits) {
+        FinancialEngine.validateSplitPayments(totals.netTotal, paymentSplits)
+    }
+    val tenderedAmount = remember(cashTenderedInput) { cashTenderedInput.toBigDecimalOrNull() ?: BigDecimal.ZERO }
+    val cashChange = remember(tenderedAmount, totals.netTotal) { (tenderedAmount - totals.netTotal).max(BigDecimal.ZERO) }
 
     Column(
         modifier = modifier
@@ -919,49 +962,149 @@ private fun PosSalesHistoryList(
     var voidTarget by remember { mutableStateOf<SaleRecord?>(null) }
     var voidReason by remember { mutableStateOf("") }
     var editTarget by remember { mutableStateOf<SaleRecord?>(null) }
+    var selectedPeriodFilter by remember { mutableStateOf<ReportPeriod?>(null) }
 
-    if (sales.isEmpty()) {
-        EmptyStateView(
-            title = "Belum Ada Catatan Jualan",
-            description = "Jualan yang selesai di kasir akan langsung tercatat di sini.",
-            icon = Icons.Outlined.ReceiptLong,
-            modifier = Modifier.padding(top = 12.dp),
-        )
-        return
+    val filteredSales = remember(sales, selectedPeriodFilter) {
+        val period = selectedPeriodFilter
+        if (period == null) {
+            sales
+        } else {
+            val (start, end) = period.dateRange()
+            sales.filter { it.businessDate >= start && it.businessDate <= end }
+        }
     }
 
     val layout = MaterialTheme.warungLayout
-    LazyColumn(
-        contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
-        verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
+    val strokes = MaterialTheme.warungStrokes
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = colors.accent,
+        selectedLabelColor = colors.onAccent,
+        containerColor = colors.subtleBg,
+        labelColor = colors.inkSecondary,
+    )
+    val chipShape = remember { RoundedCornerShape(8.dp) }
+    val badgeShape = remember { RoundedCornerShape(6.dp) }
+    val editBorder = remember(strokes.strongBorder, colors.accent) {
+        BorderStroke(strokes.strongBorder, colors.accent.copy(alpha = 0.5f))
+    }
+    val voidBorder = remember(strokes.strongBorder, colors.negative) {
+        BorderStroke(strokes.strongBorder, colors.negative.copy(alpha = 0.4f))
+    }
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.canvas),
     ) {
-        items(sales, key = { it.id }) { sale ->
-            val isVoided = sale.status == "voided"
-            WarungCard(
-                contentPadding = PaddingValues(layout.cardPadding),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = sale.invoiceNumber,
-                        style = CodeMonoSmallStyle,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.ink,
-                    )
-                    StatusBadge(
-                        text = if (isVoided) "Dibatalkan" else "Selesai",
-                        tone = if (isVoided) BadgeTone.ERROR else BadgeTone.SUCCESS,
-                    )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.surface),
+        ) {
+            item(key = "hist_all", contentType = "filter_chip") {
+                FilterChip(
+                    selected = selectedPeriodFilter == null,
+                    onClick = { selectedPeriodFilter = null },
+                    label = { Text("Semua (${sales.size})") },
+                    shape = chipShape,
+                    colors = chipColors,
+                    modifier = Modifier.testTag("sales_filter_all"),
+                )
+            }
+            items(ReportPeriod.entries, key = { it.name }, contentType = { "filter_chip" }) { period ->
+                val isSelected = selectedPeriodFilter == period
+                FilterChip(
+                    selected = isSelected,
+                    onClick = { selectedPeriodFilter = period },
+                    label = { Text(period.label) },
+                    shape = chipShape,
+                    colors = chipColors,
+                    modifier = Modifier.testTag("sales_filter_${period.name.lowercase()}"),
+                )
+            }
+        }
+        HorizontalDivider(thickness = strokes.hairline, color = colors.border)
+
+        if (filteredSales.isEmpty()) {
+            EmptyStateView(
+                title = "Belum Ada Catatan Jualan",
+                description = if (selectedPeriodFilter == null) {
+                    "Jualan yang selesai di kasir akan langsung tercatat di sini."
+                } else {
+                    "Belum ada transaksi pada periode ${selectedPeriodFilter?.label}."
+                },
+                icon = Icons.Outlined.ReceiptLong,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            return@Column
+        }
+
+        LazyColumn(
+            contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+            verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.canvas),
+        ) {
+            items(
+                count = filteredSales.size,
+                key = { idx -> filteredSales[idx].id },
+                contentType = { "sale_card" },
+            ) { idx ->
+                val sale = filteredSales[idx]
+                val txNo = filteredSales.size - idx
+                val isVoided = sale.status == "voided"
+                val displayTimestamp = remember(sale.createdAt) { Formatters.formatDisplayTimestamp(sale.createdAt) }
+                val payText = remember(sale.payments) {
+                    sale.payments.joinToString(" + ") {
+                        "${it.paymentMethod.label} (${Formatters.formatRupiah(it.amount)})"
+                    }.ifBlank { "-" }
                 }
+                WarungCard(
+                    contentPadding = PaddingValues(layout.cardPadding),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Surface(
+                                color = colors.accentSoft,
+                                shape = badgeShape,
+                            ) {
+                                Text(
+                                    text = "No. $txNo",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.accentDark,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                            Text(
+                                text = sale.invoiceNumber,
+                                style = CodeMonoSmallStyle,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        StatusBadge(
+                            text = if (isVoided) "Dibatalkan" else "Selesai",
+                            tone = if (isVoided) BadgeTone.ERROR else BadgeTone.SUCCESS,
+                        )
+                    }
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    Formatters.formatDisplayTimestamp(sale.createdAt),
+                    displayTimestamp,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )
@@ -996,11 +1139,8 @@ private fun PosSalesHistoryList(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val payText = sale.payments.joinToString(" + ") {
-                        "${it.paymentMethod.label} (${Formatters.formatRupiah(it.amount)})"
-                    }
                     Text(
-                        payText.ifBlank { "-" },
+                        payText,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.muted,
                         modifier = Modifier.weight(1f),
@@ -1031,8 +1171,8 @@ private fun PosSalesHistoryList(
                         OutlinedButton(
                             onClick = { editTarget = sale },
                             enabled = !actionInFlight,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.accent.copy(alpha = 0.5f)),
+                            shape = chipShape,
+                            border = editBorder,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
@@ -1049,8 +1189,8 @@ private fun PosSalesHistoryList(
                                 voidReason = ""
                             },
                             enabled = !actionInFlight,
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.negative.copy(alpha = 0.4f)),
+                            shape = chipShape,
+                            border = voidBorder,
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.negative),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                             modifier = Modifier
@@ -1065,6 +1205,7 @@ private fun PosSalesHistoryList(
                 }
             }
         }
+    }
     }
 
     val editing = editTarget
