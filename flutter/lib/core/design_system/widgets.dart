@@ -53,10 +53,255 @@ class ResponsiveContent extends StatelessWidget {
       );
 }
 
+class WarungCard extends StatelessWidget {
+  const WarungCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    this.margin = EdgeInsets.zero,
+    this.color = WarungTokens.surface,
+    this.borderColor = WarungTokens.border,
+    this.borderWidth = 1.0,
+    this.borderRadius = WarungTokens.radiusCard,
+    this.onTap,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+  final Color color;
+  final Color borderColor;
+  final double borderWidth;
+  final double borderRadius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(borderRadius);
+    return Padding(
+      padding: margin,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: radius,
+          border: Border.all(color: borderColor, width: borderWidth),
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: onTap != null
+              ? InkWell(
+                  onTap: onTap,
+                  borderRadius: radius,
+                  child: Padding(padding: padding, child: child),
+                )
+              : Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class WarungSubtleBox extends StatelessWidget {
+  const WarungSubtleBox({
+    required this.child,
+    this.padding = const EdgeInsets.all(10),
+    this.color = WarungTokens.subtleBg,
+    this.borderColor,
+    this.borderRadius = WarungTokens.radiusChip,
+    this.onTap,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final Color color;
+  final Color? borderColor;
+  final double borderRadius;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(borderRadius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: radius,
+        border: borderColor != null ? Border.all(color: borderColor!) : null,
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: onTap != null
+            ? InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: Padding(padding: padding, child: child),
+              )
+            : Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+class HeroBannerCard extends StatelessWidget {
+  const HeroBannerCard({
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.margin = EdgeInsets.zero,
+    super.key,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(WarungTokens.radiusLarge);
+    return Padding(
+      padding: margin,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: WarungTokens.surface,
+          borderRadius: radius,
+          border: Border.all(color: WarungTokens.borderStrong),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(height: 3, color: WarungTokens.accent),
+              Padding(padding: padding, child: child),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class IconBadge extends StatelessWidget {
+  const IconBadge({
+    required this.icon,
+    this.size = 36,
+    this.iconSize = 18,
+    this.background = WarungTokens.accentSoft,
+    this.iconColor = WarungTokens.accent,
+    this.borderRadius = WarungTokens.radiusChip,
+    super.key,
+  });
+
+  final IconData icon;
+  final double size;
+  final double iconSize;
+  final Color background;
+  final Color iconColor;
+  final double borderRadius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(borderRadius),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: iconSize, color: iconColor),
+      );
+}
+
+class KpiCompactCard extends StatelessWidget {
+  const KpiCompactCard({
+    required this.title,
+    required this.value,
+    required this.icon,
+    this.caption,
+    this.iconBackground = WarungTokens.subtleBg,
+    this.iconColor = WarungTokens.inkSecondary,
+    this.valueColor = WarungTokens.ink,
+    this.subtle = false,
+    this.onTap,
+    super.key,
+  });
+
+  final String title;
+  final String value;
+  final IconData icon;
+  final String? caption;
+  final Color iconBackground;
+  final Color iconColor;
+  final Color valueColor;
+  final bool subtle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 16, color: iconColor),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: WarungTokens.inkSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, style: WarungTokens.moneyMediumStyle(color: valueColor)),
+        ),
+        if (caption != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            caption!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 11, color: WarungTokens.muted),
+          ),
+        ],
+      ],
+    );
+
+    if (subtle) {
+      return WarungSubtleBox(
+        padding: const EdgeInsets.all(12),
+        onTap: onTap,
+        child: content,
+      );
+    }
+    return WarungCard(
+      padding: const EdgeInsets.all(12),
+      onTap: onTap,
+      child: content,
+    );
+  }
+}
+
 class PosSection extends StatelessWidget {
   const PosSection({
     required this.child,
     this.padding = const EdgeInsets.all(WarungTokens.space4),
+    this.margin = const EdgeInsets.symmetric(horizontal: 12),
     this.showTopBorder = false,
     this.showBottomBorder = true,
     super.key,
@@ -64,21 +309,23 @@ class PosSection extends StatelessWidget {
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry margin;
   final bool showTopBorder;
   final bool showBottomBorder;
 
   @override
-  Widget build(BuildContext context) => Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: WarungTokens.surface,
-          border: Border(
-            top: showTopBorder ? const BorderSide(color: WarungTokens.border) : BorderSide.none,
-            bottom: showBottomBorder ? const BorderSide(color: WarungTokens.border) : BorderSide.none,
+  Widget build(BuildContext context) => Padding(
+        padding: margin,
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: WarungTokens.surface,
+            borderRadius: BorderRadius.circular(WarungTokens.radiusCard),
+            border: Border.all(color: WarungTokens.border),
           ),
+          padding: padding,
+          child: child,
         ),
-        padding: padding,
-        child: child,
       );
 }
 
@@ -130,7 +377,7 @@ class StatusTag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
           color: background,
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
         ),
         child: Text(
           label,
@@ -163,54 +410,26 @@ class MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final valueColor = accent ? WarungTokens.accent : WarungTokens.ink;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(WarungTokens.space4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: WarungTokens.inkSecondary,
-                    ),
-                  ),
-                ),
-                Icon(icon, size: 18, color: WarungTokens.muted),
-              ],
-            ),
-            const SizedBox(height: WarungTokens.space2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(value, style: WarungTokens.moneyLargeStyle(color: valueColor)),
-            ),
-            if (caption != null) ...[
-              const SizedBox(height: 4),
-              Text(caption!, style: const TextStyle(fontSize: 12, color: WarungTokens.muted)),
-            ],
-          ],
-        ),
-      ),
+    return KpiCompactCard(
+      title: title,
+      value: value,
+      icon: icon,
+      caption: caption,
+      iconBackground: accent ? WarungTokens.accentSoft : WarungTokens.subtleBg,
+      iconColor: accent ? WarungTokens.accent : WarungTokens.inkSecondary,
+      valueColor: valueColor,
     );
   }
 }
 
 class SurfaceCard extends StatelessWidget {
-  const SurfaceCard({required this.child, this.padding = const EdgeInsets.all(16), super.key});
+  const SurfaceCard({required this.child, this.padding = const EdgeInsets.all(14), super.key});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(padding: padding, child: child),
-      );
+  Widget build(BuildContext context) => WarungCard(padding: padding, child: child);
 }
 
 class EmptyNotice extends StatelessWidget {
@@ -221,12 +440,19 @@ class EmptyNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Padding(
-          padding: const EdgeInsets.all(WarungTokens.space6),
+          padding: const EdgeInsets.all(WarungTokens.space5),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 32, color: WarungTokens.muted),
-              const SizedBox(height: 8),
+              IconBadge(
+                icon: icon,
+                size: 48,
+                iconSize: 24,
+                background: WarungTokens.subtleBg,
+                iconColor: WarungTokens.muted,
+                borderRadius: WarungTokens.radiusMedium,
+              ),
+              const SizedBox(height: 10),
               Text(
                 message,
                 textAlign: TextAlign.center,
@@ -272,7 +498,7 @@ Future<Money?> askMoney(BuildContext context, String title, {String initial = ''
   final value = await askText(
     context,
     title: title,
-    label: 'Nominal (Rp)',
+    label: 'Jumlah (Rp)',
     initial: initial,
     keyboardType: TextInputType.number,
   );
@@ -296,11 +522,11 @@ String accountTypeLabel(String type) => switch (type.toLowerCase()) {
     };
 
 String accountingTypeLabel(String type) => switch (type.toLowerCase()) {
-      'operating_expense' => 'Biaya Operasional',
-      'owner_equity' => 'Modal Usaha',
-      'owner_draw' => 'Tarik Dana Usaha',
+      'operating_expense' => 'Pengeluaran Warung',
+      'owner_equity' => 'Tambah Modal',
+      'owner_draw' => 'Ambil Uang',
       'inventory_purchase' => 'Belanja Bahan',
-      'payable_settlement' => 'Pelunasan Tempo',
+      'payable_settlement' => 'Bayar Bon',
       _ => 'Lainnya',
     };
 
@@ -308,13 +534,13 @@ String paymentMethodLabel(String method) => switch (method.toLowerCase()) {
       'cash' => 'Uang Cash',
       'qris' => 'Qris',
       'transfer' => 'Transfer',
-      'payable' => 'Tempo',
+      'payable' => 'Bon',
       _ => method,
     };
 
 String paymentStatusLabel(String status) => switch (status.toLowerCase()) {
-      'paid' => 'Lunas',
-      'unpaid' => 'Tempo',
+      'paid' => 'Sudah Bayar',
+      'unpaid' => 'Bon',
       _ => status,
     };
 
@@ -325,49 +551,49 @@ String saleStatusLabel(String status) => switch (status.toLowerCase()) {
     };
 
 String transactionTypeLabel(String rawType) => switch (rawType.toLowerCase()) {
-      'sale' || 'sale_in' => 'Penjualan Kasir',
-      'sale_void_reversal' => 'Pengembalian Batal',
-      'purchase' => 'Belanja Bahan',
-      'purchase_payable_settlement' => 'Pelunasan Tempo',
-      'expense' || 'operating_expense' => 'Biaya Operasional',
-      'owner_equity' => 'Setoran Modal Usaha',
-      'owner_draw' => 'Tarik Dana Usaha',
-      'transfer_out' => 'Transfer Keluar',
-      'transfer_in' => 'Transfer Masuk',
-      'qris_settlement_out' => 'Pencairan Qris (Keluar)',
-      'qris_settlement_in' => 'Pencairan Qris (Masuk)',
+      'sale' || 'sale_in' => 'Jualan Kasir',
+      'sale_void_reversal' || 'sale_reversal' => 'Uang Kembali (Batal)',
+      'purchase' || 'purchase_out' => 'Belanja Bahan',
+      'purchase_payable_settlement' || 'payable_settlement' => 'Bayar Bon',
+      'expense' || 'operating_expense' || 'expense_out' => 'Pengeluaran Warung',
+      'owner_equity' || 'owner_equity_in' => 'Tambah Modal',
+      'owner_draw' || 'owner_draw_out' => 'Ambil Uang',
+      'transfer_out' => 'Catatan Uang (Keluar)',
+      'transfer_in' => 'Catatan Uang (Masuk)',
+      'qris_settlement_out' => 'Catatan Qris (Keluar)',
+      'qris_settlement_in' => 'Catatan Qris (Masuk)',
       _ => rawType.replaceAll('_', ' '),
     };
 
 String stockMovementLabel(String rawType) => switch (rawType.toLowerCase()) {
       'opening' => 'Stok Awal',
-      'purchase' => 'Belanja Masuk',
-      'adjustment_in' => 'Tambah Koreksi',
-      'usage' => 'Pemakaian Dapur',
-      'waste' => 'Rusak / Terbuang',
-      'adjustment_out' => 'Kurangi Koreksi',
-      'sale_deduction' => 'Terpakai Penjualan',
-      'sale_reversal' => 'Kembali dari Batal',
+      'purchase' => 'Belanja Masuk (+)',
+      'adjustment_in' => 'Tambah Catatan (+)',
+      'usage' => 'Dipakai Masak (-)',
+      'waste' => 'Rusak / Terbuang (-)',
+      'adjustment_out' => 'Kurangi Catatan (-)',
+      'sale_deduction' => 'Terpakai Jualan (-)',
+      'sale_reversal' => 'Kembali Batal (+)',
       _ => rawType.replaceAll('_', ' '),
     };
 
 String auditActionLabel(String rawAction) => switch (rawAction.toUpperCase()) {
-      'VOID_SALE' => 'Pembatalan Transaksi',
-      'CLOSE_CASH_DAY' => 'Tutup Kas Harian',
-      'UPDATE_SETTINGS' => 'Perbarui Profil Usaha',
-      'ADJUST_STOCK' => 'Penyesuaian Stok',
-      'POST_EXPENSE' => 'Pencatatan Biaya',
-      'SETTLE_QRIS' => 'Pencairan Qris',
-      'TRANSFER_CASH' => 'Pindah Saldo',
+      'VOID_SALE' => 'Batalkan Jualan',
+      'CLOSE_CASH_DAY' => 'Hitung Laci',
+      'UPDATE_SETTINGS' => 'Ubah Info Warung',
+      'ADJUST_STOCK' => 'Ubah Jumlah Bahan',
+      'POST_EXPENSE' => 'Catat Pengeluaran',
+      'SETTLE_QRIS' => 'Catatan Qris',
+      'TRANSFER_CASH' => 'Catatan Uang',
       _ => rawAction.replaceAll('_', ' '),
     };
 
 String auditEntityLabel(String rawEntity) => switch (rawEntity.toLowerCase()) {
-      'sale' || 'sales' => 'Transaksi',
-      'cash_closing' || 'cash_closings' => 'Kas Harian',
-      'business_settings' || 'settings' => 'Pengaturan',
-      'ingredient' || 'ingredients' || 'stock_movements' => 'Stok Bahan',
-      'expense' || 'expenses' => 'Keuangan',
+      'sale' || 'sales' => 'Jualan',
+      'cash_closing' || 'cash_closings' => 'Hitung Laci',
+      'business_settings' || 'settings' => 'Info Warung',
+      'ingredient' || 'ingredients' || 'stock_movements' => 'Bahan',
+      'expense' || 'expenses' => 'Uang Warung',
       'purchase' || 'purchases' => 'Belanja',
       _ => rawEntity.replaceAll('_', ' '),
     };

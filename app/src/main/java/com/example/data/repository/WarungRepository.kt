@@ -216,6 +216,7 @@ class WarungRepository(
         price: BigDecimal,
         costEstimate: BigDecimal,
         isActive: Boolean,
+        imageUrl: String?,
     ): Result<Unit> = executeWithRefresh {
         val dto = MenuUpsertDto(
             categoryId = categoryId,
@@ -223,12 +224,17 @@ class WarungRepository(
             price = price.toDouble(),
             costEstimate = costEstimate.toDouble(),
             isActive = isActive,
+            imageUrl = imageUrl?.trim()?.takeIf { it.isNotEmpty() },
         )
         if (existingId == null) {
             unwrapUnit(api.createMenu(dto))
         } else {
             unwrapUnit(api.updateMenu("eq.$existingId", dto))
         }
+    }
+
+    override suspend fun deleteMenu(menuId: String): Result<Unit> = executeWithRefresh {
+        unwrapUnit(api.deleteMenu("eq.$menuId"))
     }
 
     override suspend fun getMenuRecipes(ingredients: List<Ingredient>): Result<List<MenuRecipeItem>> = executeWithRefresh {
@@ -275,6 +281,17 @@ class WarungRepository(
         unwrap(api.completeSale(req))
     }
 
+    override suspend fun updateSale(
+        saleId: String,
+        actorId: String,
+        items: List<CartItem>,
+        orderDiscount: BigDecimal,
+        payments: List<PaymentSplit>,
+        note: String,
+    ): Result<Unit> = Result.failure(
+        UnsupportedOperationException("Ubah pesanan saat ini hanya didukung di mode lokal."),
+    )
+
     override suspend fun voidSale(saleId: String, actorId: String, reason: String): Result<Unit> = executeWithRefresh {
         unwrap(api.voidSale(VoidSaleRequest(saleId, actorId, reason.trim())))
         Unit
@@ -304,6 +321,7 @@ class WarungRepository(
                         priceSnapshot = BigDecimal.valueOf(it.priceSnapshot),
                         discount = BigDecimal.valueOf(it.discount),
                         lineTotal = BigDecimal.valueOf(it.lineTotal),
+                        menuId = it.menuId.orEmpty(),
                     )
                 },
                 payments = s.payments.orEmpty().map {

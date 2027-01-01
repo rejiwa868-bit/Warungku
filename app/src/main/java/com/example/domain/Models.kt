@@ -43,11 +43,11 @@ enum class AccountType(val apiValue: String, val label: String) {
 }
 
 enum class AccountingType(val apiValue: String, val label: String) {
-    OPERATING_EXPENSE("operating_expense", "Biaya Operasional"),
-    OWNER_EQUITY("owner_equity", "Modal Usaha"),
-    OWNER_DRAW("owner_draw", "Tarik Dana Usaha"),
+    OPERATING_EXPENSE("operating_expense", "Pengeluaran Warung"),
+    OWNER_EQUITY("owner_equity", "Tambah Modal"),
+    OWNER_DRAW("owner_draw", "Ambil Uang"),
     INVENTORY_PURCHASE("inventory_purchase", "Belanja Bahan"),
-    PAYABLE_SETTLEMENT("payable_settlement", "Bayar Utang"),
+    PAYABLE_SETTLEMENT("payable_settlement", "Bayar Bon"),
     OTHER("other", "Lainnya");
 
     companion object {
@@ -58,13 +58,13 @@ enum class AccountingType(val apiValue: String, val label: String) {
 
 enum class StockMovementType(val apiValue: String, val label: String, val isIncoming: Boolean) {
     OPENING("opening", "Stok Awal", true),
-    PURCHASE("purchase", "Belanja Masuk", true),
-    ADJUSTMENT_IN("adjustment_in", "Tambah Koreksi (+)", true),
-    USAGE("usage", "Pemakaian Dapur (-)", false),
+    PURCHASE("purchase", "Belanja Masuk (+)", true),
+    ADJUSTMENT_IN("adjustment_in", "Tambah Catatan (+)", true),
+    USAGE("usage", "Dipakai Masak (-)", false),
     WASTE("waste", "Rusak / Terbuang (-)", false),
-    ADJUSTMENT_OUT("adjustment_out", "Kurangi Koreksi (-)", false),
-    SALE_DEDUCTION("sale_deduction", "Terpakai Penjualan (-)", false),
-    SALE_REVERSAL("sale_reversal", "Kembali dari Batal (+)", true);
+    ADJUSTMENT_OUT("adjustment_out", "Kurangi Catatan (-)", false),
+    SALE_DEDUCTION("sale_deduction", "Terpakai Jualan (-)", false),
+    SALE_REVERSAL("sale_reversal", "Kembali Batal (+)", true);
 
     companion object {
         fun fromApi(value: String?): StockMovementType =
@@ -168,6 +168,7 @@ data class SaleItemRecord(
     val priceSnapshot: BigDecimal,
     val discount: BigDecimal,
     val lineTotal: BigDecimal,
+    val menuId: String = "",
 )
 
 data class PaymentRecord(

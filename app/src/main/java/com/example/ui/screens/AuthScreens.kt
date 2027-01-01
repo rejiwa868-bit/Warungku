@@ -12,13 +12,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,22 +70,10 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.domain.StaffProfile
-import com.example.domain.UserRole
 import com.example.ui.components.PosHairlineDivider
 import com.example.ui.theme.JetBrainsMono
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosBorderStrong
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosNegativeBg
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosSurface
-import com.example.ui.theme.PosWarning
-import com.example.ui.theme.PosWarningBg
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungStrokes
 
 @Composable
 fun CloudLoginScreen(
@@ -95,15 +83,17 @@ fun CloudLoginScreen(
     onLogin: (String, String) -> Unit,
     onBackToPreview: (() -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.warungColors
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
 
-    Scaffold(containerColor = PosSurface) { innerPadding ->
+    Scaffold(containerColor = colors.surface) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -117,7 +107,7 @@ fun CloudLoginScreen(
                 if (LocalInspectionMode.current) {
                     Image(
                         painter = painterResource(R.drawable.img_warung_hero_1798634466863),
-                        contentDescription = "Ilustrasi konter WarungKu",
+                        contentDescription = "Ilustrasi konter Warung Tiga Siti",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -125,12 +115,23 @@ fun CloudLoginScreen(
                             .clip(RoundedCornerShape(10.dp)),
                     )
                 } else {
+                    val context = androidx.compose.ui.platform.LocalContext.current
+                    val heroRequest = remember(context) {
+                        coil.request.ImageRequest.Builder(context)
+                            .data(R.drawable.img_warung_hero_1798634466863)
+                            .allowRgb565(false)
+                            .bitmapConfig(android.graphics.Bitmap.Config.ARGB_8888)
+                            .precision(coil.size.Precision.EXACT)
+                            .crossfade(160)
+                            .build()
+                    }
                     AsyncImage(
-                        model = R.drawable.img_warung_hero_1798634466863,
-                        contentDescription = "Ilustrasi konter WarungKu",
+                        model = heroRequest,
+                        contentDescription = "Ilustrasi konter Warung Tiga Siti",
                         placeholder = painterResource(R.drawable.img_warung_hero_1798634466863),
                         error = painterResource(R.drawable.img_warung_hero_1798634466863),
                         contentScale = ContentScale.Crop,
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.High,
                         modifier = Modifier
                             .fillMaxWidth()
                             .aspectRatio(16f / 9f)
@@ -139,29 +140,29 @@ fun CloudLoginScreen(
                 }
 
                 Spacer(Modifier.height(18.dp))
-                Text("WarungKu", style = MaterialTheme.typography.displaySmall, color = PosInk)
+                Text("Warung Tiga Siti", style = MaterialTheme.typography.displaySmall, color = colors.ink)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "Kasir, stok bahan & keuangan usaha dalam satu aplikasi.",
+                    "Kasir, bahan masakan & catatan uang warung dalam satu aplikasi.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = PosMuted,
+                    color = colors.muted,
                 )
 
                 if (!isSupabaseConfigured) {
                     Spacer(Modifier.height(16.dp))
                     Surface(
-                        color = PosWarningBg,
+                        color = colors.warningBg,
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Info, contentDescription = null, tint = PosWarning, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.warning, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "Konfigurasi Supabase Diperlukan",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = PosWarning,
+                                    color = colors.warningDark,
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
@@ -170,21 +171,21 @@ fun CloudLoginScreen(
                                     "2. Jalankan SQL di supabase/migrations/ dan supabase/seed.sql.\n" +
                                     "3. Buat akun Auth di Supabase Authentication > Users.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PosWarning,
+                                color = colors.warningDark,
                             )
                         }
                     }
                 }
 
                 Spacer(Modifier.height(20.dp))
-                Text("Masuk Akun Cloud", style = MaterialTheme.typography.titleLarge, color = PosInk)
+                Text("Masuk Akun Cloud", style = MaterialTheme.typography.titleLarge, color = colors.ink)
                 Spacer(Modifier.height(10.dp))
 
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("Email Akun") },
-                    leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = PosMuted) },
+                    leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = colors.muted) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
@@ -197,13 +198,13 @@ fun CloudLoginScreen(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Kata Sandi") },
-                    leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = PosMuted) },
+                    leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.muted) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
                                 imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                                 contentDescription = if (showPassword) "Sembunyikan sandi" else "Tampilkan sandi",
-                                tint = PosMuted,
+                                tint = colors.muted,
                             )
                         }
                     },
@@ -219,13 +220,13 @@ fun CloudLoginScreen(
                 if (!errorMessage.isNullOrBlank()) {
                     Spacer(Modifier.height(10.dp))
                     Surface(
-                        color = PosNegativeBg,
+                        color = colors.negativeBg,
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
                             text = errorMessage,
-                            color = PosNegative,
+                            color = colors.negative,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(10.dp),
                         )
@@ -236,7 +237,10 @@ fun CloudLoginScreen(
                 Button(
                     onClick = { onLogin(email, password) },
                     enabled = !isBusy,
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,14 +249,14 @@ fun CloudLoginScreen(
                 ) {
                     if (isBusy) {
                         CircularProgressIndicator(
-                            color = PosSurface,
+                            color = MaterialTheme.colorScheme.onPrimary,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text("Menghubungkan...")
                     } else {
-                        Text("Masuk ke WarungKu", fontWeight = FontWeight.SemiBold)
+                        Text("Masuk ke Warung Tiga Siti", fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -261,15 +265,15 @@ fun CloudLoginScreen(
                     OutlinedButton(
                         onClick = onBackToPreview,
                         enabled = !isBusy,
-                        border = BorderStroke(1.dp, PosBorderStrong),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
+                        border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.borderStrong),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.ink),
                         shape = RoundedCornerShape(10.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
                             .testTag("back_to_preview_button"),
                     ) {
-                        Text("Lanjut Mode Simulasi")
+                        Text("Lanjut Mode Offline")
                     }
                 }
             }
@@ -287,14 +291,16 @@ fun StaffPinScreen(
     onVerifyPin: (staffId: String, pin: String) -> Unit,
     onLogoutCloud: () -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var selectedStaff by remember(staffList) { mutableStateOf(staffList.firstOrNull()) }
     var pinDigits by remember { mutableStateOf("") }
 
-    Scaffold(containerColor = PosCanvas) { innerPadding ->
+    Scaffold(containerColor = colors.canvas) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(innerPadding)
+                .imePadding(),
             contentAlignment = Alignment.TopCenter,
         ) {
             Column(
@@ -311,16 +317,16 @@ fun StaffPinScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pilih Staf & PIN", style = MaterialTheme.typography.headlineMedium, color = PosInk)
-                        Text(cloudEmail, style = MaterialTheme.typography.bodySmall, color = PosMuted)
+                        Text("Pilih Staf & PIN", style = MaterialTheme.typography.headlineMedium, color = colors.ink)
+                        Text(cloudEmail, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                     }
                     TextButton(
                         onClick = onLogoutCloud,
                         modifier = Modifier.testTag("logout_cloud_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosInk)
+                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.ink)
                         Spacer(Modifier.width(4.dp))
-                        Text("Keluar", color = PosInk)
+                        Text("Keluar", color = colors.ink)
                     }
                 }
 
@@ -328,21 +334,21 @@ fun StaffPinScreen(
 
                 if (staffList.isEmpty()) {
                     Surface(
-                        color = PosSurface,
+                        color = colors.surface,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, PosBorder),
+                        border = BorderStroke(MaterialTheme.warungStrokes.border, colors.border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
                             modifier = Modifier.padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("Daftar staf belum tersedia", style = MaterialTheme.typography.titleMedium, color = PosInk)
+                            Text("Daftar staf belum tersedia", style = MaterialTheme.typography.titleMedium, color = colors.ink)
                             Spacer(Modifier.height(6.dp))
                             Text(
                                 "Pastikan skrip supabase/seed.sql telah dijalankan pada database Supabase Anda.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = PosMuted,
+                                color = colors.muted,
                                 textAlign = TextAlign.Center,
                             )
                             Spacer(Modifier.height(12.dp))
@@ -355,9 +361,9 @@ fun StaffPinScreen(
                     }
                 } else {
                     Surface(
-                        color = PosSurface,
+                        color = colors.surface,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, PosBorder),
+                        border = BorderStroke(MaterialTheme.warungStrokes.border, colors.border),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column {
@@ -366,7 +372,7 @@ fun StaffPinScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(if (isSelected) PosSubtleBg else PosSurface)
+                                        .background(if (isSelected) colors.subtleBg else colors.surface)
                                         .clickable {
                                             selectedStaff = staff
                                             pinDigits = ""
@@ -381,15 +387,15 @@ fun StaffPinScreen(
                                             staff.name,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                            color = PosInk,
+                                            color = colors.ink,
                                         )
-                                        Text(staff.email, style = MaterialTheme.typography.bodySmall, color = PosMuted)
+                                        Text(staff.email, style = MaterialTheme.typography.bodySmall, color = colors.muted)
                                     }
                                     Text(
                                         text = staff.role.label,
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (isSelected) PosAccent else PosInkSecondary,
+                                        color = if (isSelected) colors.accent else colors.inkSecondary,
                                     )
                                 }
                                 if (idx < staffList.lastIndex) PosHairlineDivider()
@@ -401,7 +407,7 @@ fun StaffPinScreen(
                     Text(
                         "Masukkan PIN 4 digit (${selectedStaff?.name ?: "-"})",
                         style = MaterialTheme.typography.titleSmall,
-                        color = PosInk,
+                        color = colors.ink,
                     )
                     Spacer(Modifier.height(8.dp))
 
@@ -417,7 +423,7 @@ fun StaffPinScreen(
                                 label = "pin_dot_size",
                             )
                             val dotColor by animateColorAsState(
-                                targetValue = if (filled) PosInk else PosBorderStrong,
+                                targetValue = if (filled) colors.ink else colors.borderStrong,
                                 animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium),
                                 label = "pin_dot_color",
                             )
@@ -432,7 +438,7 @@ fun StaffPinScreen(
 
                     if (!pinError.isNullOrBlank()) {
                         Spacer(Modifier.height(6.dp))
-                        Text(pinError, color = PosNegative, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        Text(pinError, color = colors.negative, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
                     }
 
                     Spacer(Modifier.height(10.dp))
@@ -460,8 +466,8 @@ fun StaffPinScreen(
                                             .weight(1f)
                                             .height(48.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(PosSurface)
-                                            .border(BorderStroke(1.dp, PosBorder), RoundedCornerShape(10.dp))
+                                            .background(colors.surface)
+                                            .border(BorderStroke(MaterialTheme.warungStrokes.border, colors.border), RoundedCornerShape(10.dp))
                                             .clickable(enabled = !isBusy) {
                                                 when (key) {
                                                     "C" -> pinDigits = ""
@@ -479,14 +485,14 @@ fun StaffPinScreen(
                                             .testTag("pin_key_$key"),
                                     ) {
                                         if (key == "<") {
-                                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Hapus digit", tint = PosInk)
+                                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Hapus digit", tint = colors.ink)
                                         } else {
                                             Text(
                                                 text = key,
                                                 fontFamily = JetBrainsMono,
                                                 fontWeight = FontWeight.Bold,
                                                 style = MaterialTheme.typography.titleLarge,
-                                                color = if (key == "C") PosMuted else PosInk,
+                                                color = if (key == "C") colors.muted else colors.ink,
                                             )
                                         }
                                     }
@@ -497,12 +503,15 @@ fun StaffPinScreen(
 
                     Spacer(Modifier.height(10.dp))
                     if (isBusy) {
-                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = PosInk)
+                        CircularProgressIndicator(modifier = Modifier.size(28.dp), color = colors.ink)
                     } else {
                         Button(
                             onClick = { selectedStaff?.let { onVerifyPin(it.id, pinDigits) } },
                             enabled = selectedStaff != null && pinDigits.length == 4,
-                            colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                             shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
                                 .fillMaxWidth()

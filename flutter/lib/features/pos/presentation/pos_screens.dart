@@ -63,7 +63,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                     ),
                     ButtonSegment(
                       value: true,
-                      label: Text('Riwayat (${state.rows('sales').length})'),
+                      label: Text('Catatan Jualan (${state.rows('sales').length})'),
                       icon: const Icon(Icons.receipt_long_outlined, size: 18),
                     ),
                   ],
@@ -132,30 +132,35 @@ class _PosScreenState extends ConsumerState<PosScreen> {
                         ),
                         if (totalItems > 0)
                           Positioned(
-                            left: 16,
-                            right: 16,
-                            bottom: 12,
+                            left: 12,
+                            right: 12,
+                            bottom: 10,
                             child: FilledButton(
                               onPressed: () => _openCheckoutSheet(activeMenus),
                               style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                                backgroundColor: WarungTokens.ink,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(WarungTokens.radiusCard),
+                                ),
                               ),
                               child: Row(
                                 children: [
                                   Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: WarungTokens.accent,
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
                                     ),
                                     child: Text(
                                       '$totalItems',
                                       style: WarungTokens.moneySmallStyle(color: Colors.white, weight: FontWeight.w700),
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
+                                  const SizedBox(width: 10),
                                   const Expanded(
-                                    child: Text('Lihat Pesanan', style: TextStyle(fontWeight: FontWeight.w600)),
+                                    child: Text('Lihat Pesanan', style: TextStyle(fontWeight: FontWeight.w700)),
                                   ),
                                   Text(
                                     formatRupiah(total),
@@ -222,7 +227,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(Icons.check_circle_outline, color: WarungTokens.positive, size: 32),
-        title: const Text('Transaksi Berhasil'),
+        title: const Text('Pembayaran Disimpan'),
         content: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),
           child: SelectableText(
@@ -236,7 +241,7 @@ class _PosScreenState extends ConsumerState<PosScreen> {
               await Clipboard.setData(ClipboardData(text: text));
               if (dialogContext.mounted) {
                 ScaffoldMessenger.of(dialogContext).showSnackBar(
-                  const SnackBar(content: Text('Struk disalin ke clipboard.')),
+                  const SnackBar(content: Text('Nota disalin.')),
                 );
               }
             },
@@ -244,13 +249,13 @@ class _PosScreenState extends ConsumerState<PosScreen> {
             label: const Text('Salin'),
           ),
           OutlinedButton.icon(
-            onPressed: () => Share.share(text, subject: 'Struk ${receipt['invoice_number']}'),
+            onPressed: () => Share.share(text, subject: 'Nota ${receipt['invoice_number']}'),
             icon: const Icon(Icons.share_outlined, size: 18),
             label: const Text('Bagikan'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Transaksi Baru'),
+            child: const Text('Pembeli Berikutnya'),
           ),
         ],
       ),
@@ -293,39 +298,34 @@ class _MenuCatalogPane extends ConsumerWidget {
       children: [
         Container(
           color: WarungTokens.surface,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 2),
           child: Column(
             children: [
               TextField(
                 controller: searchController,
                 onChanged: (_) => onSearchChanged(),
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search, size: 20, color: WarungTokens.muted),
+                  prefixIcon: Icon(Icons.search, size: 19, color: WarungTokens.muted),
                   hintText: 'Cari nama menu...',
+                  isDense: true,
                 ),
               ),
               SizedBox(
-                height: 52,
+                height: 46,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.symmetric(vertical: 6),
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text('Semua ($activeMenuCount)'),
-                        selected: selectedCategoryId == null,
-                        onSelected: (_) => onCategorySelected(null),
-                      ),
+                    _CategoryFilterChip(
+                      label: 'Semua ($activeMenuCount)',
+                      selected: selectedCategoryId == null,
+                      onTap: () => onCategorySelected(null),
                     ),
                     for (final category in categories)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text('${category['name']}'),
-                          selected: selectedCategoryId == '${category['id']}',
-                          onSelected: (_) => onCategorySelected('${category['id']}'),
-                        ),
+                      _CategoryFilterChip(
+                        label: '${category['name']}',
+                        selected: selectedCategoryId == '${category['id']}',
+                        onTap: () => onCategorySelected('${category['id']}'),
                       ),
                   ],
                 ),
@@ -336,14 +336,14 @@ class _MenuCatalogPane extends ConsumerWidget {
         const Divider(height: 1),
         Expanded(
           child: filteredMenus.isEmpty
-              ? const EmptyNotice('Menu tidak ditemukan. Coba kata kunci atau kategori lain.', icon: Icons.restaurant_menu)
-              : GridView.builder(
-                  padding: EdgeInsets.fromLTRB(16, 14, 16, bottomPadding),
+              ? const EmptyNotice('Menu tidak ketemu. Coba cari nama atau jenis lain.', icon: Icons.restaurant_menu)
+                : GridView.builder(
+                  padding: EdgeInsets.fromLTRB(10, 10, 10, bottomPadding),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 230,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: 0.86,
+                    maxCrossAxisExtent: 165,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: 0.65,
                   ),
                   itemCount: filteredMenus.length,
                   itemBuilder: (context, index) {
@@ -356,42 +356,46 @@ class _MenuCatalogPane extends ConsumerWidget {
                       categoryName: categoryNames['${menu['category_id']}'],
                       menuName: '${menu['name'] ?? ''}',
                     );
-                    return Material(
-                      color: WarungTokens.surface,
-                      borderRadius: BorderRadius.circular(WarungTokens.radiusMedium),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => controller.addToCart(menuId),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(WarungTokens.radiusMedium),
-                            border: Border.all(
-                              color: selected ? WarungTokens.ink : WarungTokens.border,
-                              width: selected ? 1.5 : 1,
-                            ),
-                          ),
+                    final cardRadius = BorderRadius.circular(WarungTokens.radiusMedium);
+                    return DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: selected ? WarungTokens.accentSoft : WarungTokens.surface,
+                        borderRadius: cardRadius,
+                        border: Border.all(
+                          color: selected ? WarungTokens.accent : WarungTokens.border,
+                          width: selected ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: cardRadius,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => controller.addToCart(menuId),
+                          borderRadius: cardRadius,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Stack(
                                 children: [
                                   AspectRatio(
-                                    aspectRatio: 4 / 3,
+                                    aspectRatio: 16 / 9,
                                     child: Image.asset(photo, fit: BoxFit.cover),
                                   ),
                                   if (selected)
                                     Positioned(
-                                      top: 8,
-                                      right: 8,
+                                      top: 6,
+                                      right: 6,
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                         decoration: BoxDecoration(
                                           color: WarungTokens.accent,
-                                          borderRadius: BorderRadius.circular(6),
+                                          borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
                                         ),
                                         child: Text(
                                           '${qty}x',
-                                          style: WarungTokens.moneySmallStyle(color: Colors.white, weight: FontWeight.w700),
+                                          style: WarungTokens.moneySmallStyle(color: Colors.white, weight: FontWeight.w700)
+                                              .copyWith(fontSize: 11),
                                         ),
                                       ),
                                     ),
@@ -399,7 +403,7 @@ class _MenuCatalogPane extends ConsumerWidget {
                               ),
                               Expanded(
                                 child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(10, 8, 6, 4),
+                                  padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -409,38 +413,104 @@ class _MenuCatalogPane extends ConsumerWidget {
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 13,
-                                          height: 1.25,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12,
+                                          height: 1.2,
                                           color: WarungTokens.ink,
                                         ),
                                       ),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
+                                      if (selected)
+                                        Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
                                               moneyFromRow(menu, 'price'),
                                               style: WarungTokens.moneySmallStyle(
-                                                color: selected ? WarungTokens.accent : WarungTokens.inkSecondary,
-                                                weight: FontWeight.w600,
-                                              ),
+                                                color: WarungTokens.accentDark,
+                                                weight: FontWeight.w700,
+                                              ).copyWith(fontSize: 11.5),
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                             ),
-                                          ),
-                                          if (selected)
-                                            IconButton(
-                                              tooltip: 'Kurangi ${menu['name']}',
-                                              onPressed: () => controller.updateCartQuantity(menuId, -1),
-                                              icon: const Icon(Icons.remove_circle_outline, size: 20, color: WarungTokens.ink),
+                                            Row(
+                                              mainAxisAlignment: MainAxisAlignment.end,
+                                              children: [
+                                                SizedBox(
+                                                  width: 48,
+                                                  height: 48,
+                                                  child: InkWell(
+                                                    onTap: () => controller.updateCartQuantity(menuId, -1),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    child: Center(
+                                                      child: Container(
+                                                        width: 28,
+                                                        height: 28,
+                                                        decoration: BoxDecoration(
+                                                          color: WarungTokens.surface,
+                                                          borderRadius: BorderRadius.circular(6),
+                                                          border: Border.all(color: WarungTokens.borderStrong),
+                                                        ),
+                                                        alignment: Alignment.center,
+                                                        child: const Icon(Icons.remove, size: 15, color: WarungTokens.ink),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SizedBox(
+                                                  width: 48,
+                                                  height: 48,
+                                                  child: InkWell(
+                                                    onTap: () => controller.addToCart(menuId),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                    child: Center(
+                                                      child: Container(
+                                                        width: 28,
+                                                        height: 28,
+                                                        decoration: BoxDecoration(
+                                                          color: WarungTokens.accent,
+                                                          borderRadius: BorderRadius.circular(6),
+                                                        ),
+                                                        alignment: Alignment.center,
+                                                        child: const Icon(Icons.add, size: 15, color: Colors.white),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          IconButton(
-                                            tooltip: 'Tambah ${menu['name']}',
-                                            onPressed: () => controller.addToCart(menuId),
-                                            icon: const Icon(Icons.add_circle, size: 22, color: WarungTokens.ink),
+                                          ],
+                                        )
+                                      else
+                                        Padding(
+                                          padding: const EdgeInsets.only(bottom: 4),
+                                          child: Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  moneyFromRow(menu, 'price'),
+                                                  style: WarungTokens.moneySmallStyle(
+                                                    color: WarungTokens.inkSecondary,
+                                                    weight: FontWeight.w700,
+                                                  ).copyWith(fontSize: 11.5),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              Container(
+                                                width: 26,
+                                                height: 26,
+                                                decoration: BoxDecoration(
+                                                  color: WarungTokens.subtleBg,
+                                                  borderRadius: BorderRadius.circular(6),
+                                                  border: Border.all(color: WarungTokens.border),
+                                                ),
+                                                alignment: Alignment.center,
+                                                child: const Icon(Icons.add, size: 14, color: WarungTokens.inkSecondary),
+                                              ),
+                                            ],
                                           ),
-                                        ],
-                                      ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -456,6 +526,38 @@ class _MenuCatalogPane extends ConsumerWidget {
       ],
     );
   }
+}
+
+class _CategoryFilterChip extends StatelessWidget {
+  const _CategoryFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(right: 6),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          showCheckmark: false,
+          backgroundColor: WarungTokens.subtleBg,
+          selectedColor: WarungTokens.accent,
+          side: BorderSide(color: selected ? WarungTokens.accent : WarungTokens.border),
+          labelStyle: TextStyle(
+            fontFamily: WarungTokens.uiFontFamily,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: selected ? Colors.white : WarungTokens.inkSecondary,
+          ),
+          onSelected: (_) => onTap(),
+        ),
+      );
 }
 
 class _CheckoutPane extends ConsumerStatefulWidget {
@@ -516,19 +618,19 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
             : <PaymentAmount>[];
 
     final validation = state.orderDiscount > totals.gross
-        ? const Validation.invalid('Diskon tidak boleh melebihi subtotal pesanan.')
+        ? const Validation.invalid('Potongan tidak boleh melebihi jumlah harga.')
         : FinancialEngine.validateSplitPayments(totals.net, amounts);
 
     final tendered = Money.from(_cashTendered.text.isEmpty ? '0' : _cashTendered.text);
     final change = (tendered - totals.net).max(Money.zero);
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text('Pesanan Saat Ini', style: Theme.of(context).textTheme.headlineSmall),
+            Text('Pesanan Pembeli', style: Theme.of(context).textTheme.headlineSmall),
             if (lines.isNotEmpty)
               TextButton.icon(
                 onPressed: () {
@@ -540,55 +642,62 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                   _splitQris.clear();
                   _splitTransfer.clear();
                 },
-                icon: const Icon(Icons.delete_outline, size: 18, color: WarungTokens.negative),
+                icon: const Icon(Icons.delete_outline, size: 17, color: WarungTokens.negative),
                 label: const Text('Kosongkan', style: TextStyle(color: WarungTokens.negative)),
               ),
           ],
         ),
         const SizedBox(height: 8),
         if (lines.isEmpty)
-          const EmptyNotice('Pilih menu di katalog untuk mulai membuat pesanan.', icon: Icons.shopping_bag_outlined)
+          const EmptyNotice('Pilih menu di sebelah untuk mencatat pesanan.', icon: Icons.shopping_bag_outlined)
         else ...[
-          const Divider(),
-          for (final line in lines) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          WarungSubtleBox(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            color: WarungTokens.subtleBg,
+            child: Column(
+              children: [
+                for (var i = 0; i < lines.length; i++) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: Row(
                       children: [
-                        Text(
-                          '${line.key['name']}',
-                          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${lines[i].key['name']}',
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                '${moneyFromRow(lines[i].key, 'price')} × ${lines[i].value}',
+                                style: WarungTokens.moneySmallStyle(color: WarungTokens.muted),
+                              ),
+                            ],
+                          ),
                         ),
-                        Text(
-                          '${moneyFromRow(line.key, 'price')} × ${line.value}',
-                          style: WarungTokens.moneySmallStyle(color: WarungTokens.muted),
+                        IconButton(
+                          tooltip: 'Kurangi',
+                          onPressed: () => controller.updateCartQuantity('${lines[i].key['id']}', -1),
+                          icon: const Icon(Icons.remove_circle_outline, size: 20),
+                        ),
+                        Text('${lines[i].value}', style: WarungTokens.moneySmallStyle(weight: FontWeight.w700)),
+                        IconButton(
+                          tooltip: 'Tambah',
+                          onPressed: () => controller.updateCartQuantity('${lines[i].key['id']}', 1),
+                          icon: const Icon(Icons.add_circle_outline, size: 20, color: WarungTokens.accent),
                         ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Kurangi',
-                    onPressed: () => controller.updateCartQuantity('${line.key['id']}', -1),
-                    icon: const Icon(Icons.remove_circle_outline, size: 20),
-                  ),
-                  Text('${line.value}', style: WarungTokens.moneySmallStyle(weight: FontWeight.w700)),
-                  IconButton(
-                    tooltip: 'Tambah',
-                    onPressed: () => controller.updateCartQuantity('${line.key['id']}', 1),
-                    icon: const Icon(Icons.add_circle_outline, size: 20),
-                  ),
+                  if (i < lines.length - 1) const Divider(),
                 ],
-              ),
+              ],
             ),
-            const Divider(),
-          ],
-          const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
@@ -597,7 +706,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (raw) => controller.setOrderDiscount(raw.isEmpty ? Money.zero : Money.rupiah(int.tryParse(raw) ?? 0)),
-                  decoration: const InputDecoration(labelText: 'Diskon (Rp)'),
+                  decoration: const InputDecoration(labelText: 'Potongan (Rp)', isDense: true),
                 ),
               ),
               const SizedBox(width: 8),
@@ -605,44 +714,53 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                 child: TextField(
                   controller: _note,
                   onChanged: controller.setOrderNote,
-                  decoration: const InputDecoration(labelText: 'Catatan'),
+                  decoration: const InputDecoration(labelText: 'Catatan', isDense: true),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Subtotal', style: TextStyle(color: WarungTokens.inkSecondary)),
-              Text(formatRupiah(totals.gross), style: WarungTokens.moneySmallStyle()),
-            ],
-          ),
-          if (totals.totalDiscount > Money.zero) ...[
-            const SizedBox(height: 4),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          const SizedBox(height: 10),
+          WarungSubtleBox(
+            padding: const EdgeInsets.all(12),
+            color: WarungTokens.subtleBg,
+            child: Column(
               children: [
-                const Text('Diskon', style: TextStyle(color: WarungTokens.negative)),
-                Text('-${formatRupiah(totals.totalDiscount)}', style: WarungTokens.moneySmallStyle(color: WarungTokens.negative)),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Jumlah Harga', style: TextStyle(fontSize: 13, color: WarungTokens.inkSecondary)),
+                    Text(formatRupiah(totals.gross), style: WarungTokens.moneySmallStyle()),
+                  ],
+                ),
+                if (totals.totalDiscount > Money.zero) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Potongan', style: TextStyle(fontSize: 13, color: WarungTokens.negative)),
+                      Text('-${formatRupiah(totals.totalDiscount)}', style: WarungTokens.moneySmallStyle(color: WarungTokens.negative)),
+                    ],
+                  ),
+                ],
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Divider(),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Total Bayar', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                    Text(formatRupiah(totals.net), style: WarungTokens.moneyLargeStyle(color: WarungTokens.accent)),
+                  ],
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: 8),
-          const Divider(),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Total Tagihan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              Text(formatRupiah(totals.net), style: WarungTokens.moneyLargeStyle()),
-            ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Bayar Campuran', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+              const Text('Bayar 2 Cara', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
               Switch(
                 value: _splitMode,
                 onChanged: (value) => setState(() => _splitMode = value),
@@ -658,6 +776,16 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                   ChoiceChip(
                     label: Text(paymentMethodLabel(method)),
                     selected: _singleMethod == method,
+                    showCheckmark: false,
+                    backgroundColor: WarungTokens.subtleBg,
+                    selectedColor: WarungTokens.accent,
+                    side: BorderSide(color: _singleMethod == method ? WarungTokens.accent : WarungTokens.border),
+                    labelStyle: TextStyle(
+                      fontFamily: WarungTokens.uiFontFamily,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: _singleMethod == method ? Colors.white : WarungTokens.inkSecondary,
+                    ),
                     onSelected: (_) => setState(() => _singleMethod = method),
                   ),
               ],
@@ -669,13 +797,13 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Uang Diterima (Rp)'),
+                decoration: const InputDecoration(labelText: 'Uang Diterima (Rp)', isDense: true),
               ),
               if (tendered >= totals.net && tendered > Money.zero)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    'Kembalian: ${formatRupiah(change)}',
+                    'Uang Kembali: ${formatRupiah(change)}',
                     style: WarungTokens.moneyMediumStyle(color: WarungTokens.positive),
                   ),
                 ),
@@ -687,7 +815,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal Uang Cash (Rp)'),
+              decoration: const InputDecoration(labelText: 'Jumlah Uang Cash (Rp)', isDense: true),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -695,7 +823,7 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal Qris (Rp)'),
+              decoration: const InputDecoration(labelText: 'Jumlah Qris (Rp)', isDense: true),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -703,17 +831,17 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Nominal Transfer (Rp)'),
+              decoration: const InputDecoration(labelText: 'Jumlah Transfer (Rp)', isDense: true),
             ),
           ],
           if (!validation.isValid) ...[
             const SizedBox(height: 8),
             Text(validation.error!, style: const TextStyle(fontSize: 12, color: WarungTokens.negative)),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
-            child: FilledButton(
+            child: FilledButton.icon(
               onPressed: validation.isValid && !state.isActionInFlight
                   ? () async {
                       await controller.completeSale(amounts);
@@ -729,7 +857,12 @@ class _CheckoutPaneState extends ConsumerState<_CheckoutPane> {
                       }
                     }
                   : null,
-              child: Text(state.isActionInFlight ? 'Memproses Pembayaran...' : 'Proses Pembayaran'),
+              style: FilledButton.styleFrom(
+                backgroundColor: WarungTokens.accent,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.check_circle_outline, size: 18),
+              label: Text(state.isActionInFlight ? 'Menyimpan Pembayaran...' : 'Simpan Pembayaran'),
             ),
           ),
         ],
@@ -747,77 +880,80 @@ class _SalesHistoryView extends ConsumerWidget {
     final controller = ref.read(warungControllerProvider.notifier);
     final sales = state.rows('sales');
     if (sales.isEmpty) {
-      return const EmptyNotice('Belum ada transaksi penjualan.', icon: Icons.receipt_long_outlined);
+      return const EmptyNotice('Belum ada catatan jualan.', icon: Icons.receipt_long_outlined);
     }
     return ResponsiveContent(
-      child: PosSection(
-        showTopBorder: true,
-        padding: EdgeInsets.zero,
-        child: ListView.separated(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-          itemCount: sales.length,
-          separatorBuilder: (_, __) => const Divider(),
-          itemBuilder: (context, index) {
-            final sale = sales[index];
-            final voided = sale['status'] == 'voided';
-            final payments = sale['payments'] is List ? (sale['payments'] as List) : const [];
-            final methods = payments.map((item) => paymentMethodLabel('${item['payment_method']}')).toSet().join(' + ');
-            return ListTile(
-              contentPadding: const EdgeInsets.symmetric(vertical: 4),
-              title: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    rowTitle(sale, 'invoice_number'),
-                    style: WarungTokens.moneySmallStyle(weight: FontWeight.w600),
-                  ),
-                  StatusTag(
-                    label: saleStatusLabel('${sale['status']}'),
-                    color: voided ? WarungTokens.negative : WarungTokens.positive,
-                    background: voided ? WarungTokens.negativeSoft : WarungTokens.positiveSoft,
-                  ),
-                ],
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+        itemCount: sales.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final sale = sales[index];
+          final voided = sale['status'] == 'voided';
+          final payments = sale['payments'] is List ? (sale['payments'] as List) : const [];
+          final methods = payments.map((item) => paymentMethodLabel('${item['payment_method']}')).toSet().join(' + ');
+          return WarungCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            borderColor: voided ? WarungTokens.negativeSoft : WarungTokens.border,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              rowTitle(sale, 'invoice_number'),
+                              style: WarungTokens.codeMonoSmallStyle(color: WarungTokens.ink, weight: FontWeight.w700),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          StatusTag(
+                            label: saleStatusLabel('${sale['status']}'),
+                            color: voided ? WarungTokens.negative : WarungTokens.positiveDark,
+                            background: voided ? WarungTokens.negativeSoft : WarungTokens.positiveSoft,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
                         '${displayTimestamp(sale['created_at']?.toString())} • ${methods.isEmpty ? '-' : methods}',
-                        style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                        style: const TextStyle(fontSize: 11.5, color: WarungTokens.muted),
                       ),
-                    ),
-                    Text(
-                      moneyFromRow(sale, 'total'),
-                      style: WarungTokens.moneySmallStyle(
-                        color: voided ? WarungTokens.negative : WarungTokens.ink,
-                        weight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              trailing: !voided
-                  ? IconButton(
-                      tooltip: 'Batalkan transaksi',
-                      onPressed: () async {
-                        final reason = await askText(
-                          context,
-                          title: 'Batalkan ${rowTitle(sale, 'invoice_number')}',
-                          label: 'Alasan pembatalan (wajib)',
-                        );
-                        if (reason != null && reason.trim().length >= 3) {
-                          await controller.voidSale('${sale['id']}', reason);
-                        }
-                      },
-                      icon: const Icon(Icons.cancel_outlined, color: WarungTokens.negative, size: 20),
-                    )
-                  : null,
-            );
-          },
-        ),
+                const SizedBox(width: 8),
+                Text(
+                  moneyFromRow(sale, 'total'),
+                  style: WarungTokens.moneySmallStyle(
+                    color: voided ? WarungTokens.negative : WarungTokens.ink,
+                    weight: FontWeight.w700,
+                  ),
+                ),
+                if (!voided)
+                  IconButton(
+                    tooltip: 'Batalkan jualan',
+                    onPressed: () async {
+                      final reason = await askText(
+                        context,
+                        title: 'Batalkan ${rowTitle(sale, 'invoice_number')}',
+                        label: 'Alasan batal (wajib diisi)',
+                      );
+                      if (reason != null && reason.trim().length >= 3) {
+                        await controller.voidSale('${sale['id']}', reason);
+                      }
+                    },
+                    icon: const Icon(Icons.cancel_outlined, color: WarungTokens.negative, size: 20),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

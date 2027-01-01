@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.RestaurantMenu
@@ -82,59 +84,61 @@ import com.example.core.FinancialEngine
 import com.example.core.Formatters
 import com.example.core.ValidationResult
 import com.example.domain.CartItem
+import com.example.domain.MenuCategory
 import com.example.domain.MenuItem
 import com.example.domain.PaymentMethod
 import com.example.domain.PaymentSplit
 import com.example.domain.SaleRecord
-import com.example.domain.UserRole
 import com.example.ui.components.AnimatedRupiahText
+import com.example.ui.components.BadgeTone
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.MenuThumbnail
-import com.example.ui.components.PermissionDeniedView
 import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.PosUnderlineTabs
 import com.example.ui.components.RupiahAmountText
-import com.example.ui.state.WarungUiState
-import com.example.ui.theme.JetBrainsMono
+import com.example.ui.components.StatusBadge
+import com.example.ui.components.WarungCard
+import com.example.ui.components.WarungSubtleCard
+import com.example.ui.state.PosCartSlice
+import com.example.ui.state.WarungAction
+import com.example.ui.state.bindingOf
+import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.SwiftAlert
+import com.example.ui.swiftui.SwiftButton
+import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftSearchField
+import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.theme.CodeMonoSmallStyle
 import com.example.ui.theme.MoneyMediumStyle
 import com.example.ui.theme.MoneySmallStyle
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosBorderStrong
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosSurface
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungLayout
+import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PosScreen(
-    state: WarungUiState,
-    onSelectCategory: (String?) -> Unit,
-    onAddToCart: (MenuItem) -> Unit,
-    onUpdateQty: (String, Int) -> Unit,
-    onUpdateOrderDiscount: (BigDecimal) -> Unit,
-    onUpdateOrderNote: (String) -> Unit,
-    onClearCart: () -> Unit,
-    onCompleteSale: (List<PaymentSplit>) -> Unit,
-    onDismissReceipt: () -> Unit,
-    onVoidSale: (String, String) -> Unit,
-    onRetry: () -> Unit,
-    onRequestSwitchRole: () -> Unit,
-) {
-    if (state.isDataLoading && state.menus.isEmpty()) {
+fun PosScreen() {
+    val store = rememberWarungStore()
+    val state = rememberWarungState()
+    val colors = MaterialTheme.warungColors
+
+    val session = state.session
+    val catalog = state.catalog
+    val ops = state.operations
+    val pos = state.pos
+    val feedback = state.feedback
+
+    if (feedback.isDataLoading && catalog.menus.isEmpty()) {
         LoadingStateView("Menyiapkan daftar menu kasir...")
         return
     }
-    if (state.dataError != null && state.menus.isEmpty()) {
-        ErrorStateView(state.dataError, onRetry = onRetry)
+    if (feedback.dataError != null && catalog.menus.isEmpty()) {
+        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
@@ -144,10 +148,10 @@ fun PosScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PosCanvas),
+            .background(colors.canvas),
     ) {
         PosUnderlineTabs(
-            tabs = listOf("Kasir", "Riwayat (${state.sales.size})"),
+            tabs = listOf("Kasir", "Catatan Jualan (${ops.sales.size})"),
             selectedIndex = selectedTab,
             onSelect = { selectedTab = it },
             tabTag = { idx -> if (idx == 0) "pos_tab_new" else "pos_tab_history" },
@@ -164,82 +168,83 @@ fun PosScreen(
                                 .fillMaxHeight(),
                         ) {
                             PosMenuCatalog(
-                                state = state,
-                                onSelectCategory = onSelectCategory,
-                                onAddToCart = onAddToCart,
-                                onUpdateQty = onUpdateQty,
+                                menus = catalog.menus,
+                                menuCategories = catalog.menuCategories,
+                                pos = pos,
+                                onAction = store::send,
                             )
                         }
-                        VerticalDivider(thickness = 1.dp, color = PosBorder)
+                        VerticalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
                         Box(
                             modifier = Modifier
                                 .weight(0.38f)
                                 .fillMaxHeight()
-                                .background(PosSurface),
+                                .background(colors.surface),
                         ) {
                             PosCheckoutPanel(
-                                state = state,
-                                onUpdateQty = onUpdateQty,
-                                onUpdateOrderDiscount = onUpdateOrderDiscount,
-                                onUpdateOrderNote = onUpdateOrderNote,
-                                onClearCart = onClearCart,
-                                onCompleteSale = onCompleteSale,
+                                pos = pos,
+                                actionInFlight = feedback.actionInFlight,
+                                onAction = store::send,
+                                modifier = Modifier.imePadding(),
                             )
                         }
                     }
                 } else {
-                    val cartTotals = FinancialEngine.calculateCartTotals(state.cartItems, state.orderDiscount)
-                    val totalQty = state.cartItems.sumOf { it.qty }
+                    val cartTotals = FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
+                    val totalQty = pos.cartItems.sumOf { it.qty }
                     Box(modifier = Modifier.fillMaxSize()) {
                         PosMenuCatalog(
-                            state = state,
-                            onSelectCategory = onSelectCategory,
-                            onAddToCart = onAddToCart,
-                            onUpdateQty = onUpdateQty,
+                            menus = catalog.menus,
+                            menuCategories = catalog.menuCategories,
+                            pos = pos,
+                            onAction = store::send,
                             bottomPadding = if (totalQty > 0) 88.dp else 16.dp,
                         )
                         if (totalQty > 0) {
+                            val barBg = MaterialTheme.colorScheme.primary
+                            val barFg = MaterialTheme.colorScheme.onPrimary
                             Surface(
-                                color = PosInk,
-                                shape = RoundedCornerShape(10.dp),
+                                color = barBg,
+                                shape = RoundedCornerShape(14.dp),
+                                shadowElevation = 4.dp,
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .heightIn(min = 54.dp)
                                     .clickable { showCheckoutSheet = true }
                                     .testTag("pos_open_cart_button"),
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Surface(
-                                            color = PosAccent,
-                                            shape = RoundedCornerShape(6.dp),
+                                            color = colors.accent,
+                                            shape = RoundedCornerShape(8.dp),
                                         ) {
                                             Text(
-                                                text = "$totalQty",
+                                                text = "$totalQty item",
                                                 style = MoneySmallStyle,
                                                 fontWeight = FontWeight.Bold,
-                                                color = PosSurface,
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                                color = colors.onAccent,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                             )
                                         }
-                                        Spacer(Modifier.width(12.dp))
+                                        Spacer(Modifier.width(10.dp))
                                         Text(
                                             text = "Lihat Pesanan",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = PosSurface,
+                                            color = barFg,
                                         )
                                     }
                                     AnimatedRupiahText(
                                         amount = cartTotals.netTotal,
-                                        color = PosSurface,
+                                        color = barFg,
                                         style = MoneyMediumStyle,
                                     )
                                 }
@@ -248,25 +253,21 @@ fun PosScreen(
                     }
 
                     if (showCheckoutSheet) {
-                        ModalBottomSheet(
-                            containerColor = PosSurface,
-                            shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            onDismissRequest = { showCheckoutSheet = false },
+                        SwiftSheet(
+                            title = "Pembayaran",
+                            onDismiss = { showCheckoutSheet = false },
+                            leadingLabel = "Tutup",
                         ) {
                             PosCheckoutPanel(
-                                state = state,
-                                onUpdateQty = onUpdateQty,
-                                onUpdateOrderDiscount = onUpdateOrderDiscount,
-                                onUpdateOrderNote = onUpdateOrderNote,
-                                onClearCart = {
-                                    onClearCart()
-                                    showCheckoutSheet = false
+                                pos = pos,
+                                actionInFlight = feedback.actionInFlight,
+                                onAction = { action ->
+                                    store.send(action)
+                                    if (action is WarungAction.Pos.ClearCart || action is WarungAction.Pos.CompleteSale) {
+                                        showCheckoutSheet = false
+                                    }
                                 },
-                                onCompleteSale = { splits ->
-                                    onCompleteSale(splits)
-                                    showCheckoutSheet = false
-                                },
-                                modifier = Modifier.heightIn(max = 620.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
@@ -274,114 +275,118 @@ fun PosScreen(
             }
         } else {
             PosSalesHistoryList(
-                sales = state.sales,
-                isOwner = true,
-                actionInFlight = state.actionInFlight,
-                onVoidSale = onVoidSale,
+                sales = ops.sales,
+                menus = catalog.menus,
+                actionInFlight = feedback.actionInFlight,
+                onVoidSale = { id, reason -> store.send(WarungAction.Pos.VoidSale(id, reason)) },
+                onUpdateSale = { saleId, items, orderDiscount, payments, note ->
+                    store.send(WarungAction.Pos.UpdateSale(saleId, items, orderDiscount, payments, note))
+                },
             )
         }
     }
 
-    val receipt = state.lastCompletedSale
+    val receipt = pos.lastCompletedSale
     if (receipt != null) {
         ReceiptSuccessDialog(
-            businessName = state.businessSettings?.businessName ?: "Warung Tiga Siti",
+            businessName = session.businessSettings?.businessName ?: "Warung Tiga Siti",
             invoiceNumber = receipt.invoiceNumber,
             total = BigDecimal.valueOf(receipt.total),
-            items = state.lastCompletedReceiptItems,
-            payments = state.lastCompletedPayments,
+            items = pos.lastCompletedReceiptItems,
+            payments = pos.lastCompletedPayments,
             isDuplicateWarning = receipt.duplicate,
-            onDismiss = onDismissReceipt,
+            onDismiss = { store.send(WarungAction.Pos.DismissReceipt) },
         )
     }
 }
 
 @Composable
 private fun PosMenuCatalog(
-    state: WarungUiState,
-    onSelectCategory: (String?) -> Unit,
-    onAddToCart: (MenuItem) -> Unit,
-    onUpdateQty: (String, Int) -> Unit,
+    menus: List<MenuItem>,
+    menuCategories: List<MenuCategory>,
+    pos: PosCartSlice,
+    onAction: (WarungAction.Pos) -> Unit,
     bottomPadding: Dp = 16.dp,
 ) {
+    val colors = MaterialTheme.warungColors
     var searchQuery by remember { mutableStateOf("") }
-    val activeMenus = remember(state.menus) { state.menus.filter { it.isActive } }
-    val catFiltered = remember(activeMenus, state.selectedMenuCategoryId) {
-        if (state.selectedMenuCategoryId == null) {
+    val activeMenus = remember(menus) { menus.filter { it.isActive } }
+    val catFiltered = remember(activeMenus, pos.selectedMenuCategoryId) {
+        if (pos.selectedMenuCategoryId == null) {
             activeMenus
         } else {
-            activeMenus.filter { it.categoryId == state.selectedMenuCategoryId }
+            activeMenus.filter { it.categoryId == pos.selectedMenuCategoryId }
         }
     }
     val filteredMenus = remember(catFiltered, searchQuery) {
         if (searchQuery.isBlank()) catFiltered
         else catFiltered.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
-    val cartQtyMap = remember(state.cartItems) { state.cartItems.associate { it.menu.id to it.qty } }
-    val categoryNameMap = remember(state.menuCategories) { state.menuCategories.associate { it.id to it.name } }
+    val cartQtyMap = remember(pos.cartItems) { pos.cartItems.associate { it.menu.id to it.qty } }
+    val categoryNameMap = remember(menuCategories) { menuCategories.associate { it.id to it.name } }
 
     val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = PosInk,
-        selectedLabelColor = PosSurface,
-        containerColor = PosSubtleBg,
-        labelColor = PosInkSecondary,
+        selectedContainerColor = colors.accent,
+        selectedLabelColor = colors.onAccent,
+        containerColor = colors.subtleBg,
+        labelColor = colors.inkSecondary,
     )
 
+    val layout = MaterialTheme.warungLayout
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PosSurface)
-                .padding(top = 12.dp, bottom = 4.dp),
+                .background(colors.surface)
+                .padding(top = 8.dp, bottom = 2.dp),
         ) {
-            OutlinedTextField(
+            SwiftSearchField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Cari nama menu...", color = PosMuted) },
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = PosMuted) },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
+                placeholder = "Cari menu cepat...",
+                modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
             )
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item {
                     FilterChip(
-                        selected = state.selectedMenuCategoryId == null,
-                        onClick = { onSelectCategory(null) },
+                        selected = pos.selectedMenuCategoryId == null,
+                        onClick = { onAction(WarungAction.Pos.SelectCategory(null)) },
                         label = { Text("Semua (${activeMenus.size})") },
                         shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
-                            selected = state.selectedMenuCategoryId == null,
-                            borderColor = PosBorder,
-                            selectedBorderColor = PosInk,
+                            selected = pos.selectedMenuCategoryId == null,
+                            borderColor = colors.border,
+                            selectedBorderColor = colors.accent,
+                            borderWidth = MaterialTheme.warungStrokes.border,
+                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
                         ),
                         modifier = Modifier.testTag("pos_cat_all"),
                     )
                 }
-                items(state.menuCategories.filter { it.isActive }, key = { it.id }) { cat ->
+                items(menuCategories.filter { it.isActive }, key = { it.id }) { cat ->
                     FilterChip(
-                        selected = state.selectedMenuCategoryId == cat.id,
-                        onClick = { onSelectCategory(cat.id) },
+                        selected = pos.selectedMenuCategoryId == cat.id,
+                        onClick = { onAction(WarungAction.Pos.SelectCategory(cat.id)) },
                         label = { Text(cat.name) },
                         shape = RoundedCornerShape(8.dp),
                         colors = chipColors,
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
-                            selected = state.selectedMenuCategoryId == cat.id,
-                            borderColor = PosBorder,
-                            selectedBorderColor = PosInk,
+                            selected = pos.selectedMenuCategoryId == cat.id,
+                            borderColor = colors.border,
+                            selectedBorderColor = colors.accent,
+                            borderWidth = MaterialTheme.warungStrokes.border,
+                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
                         ),
                     )
                 }
             }
-            HorizontalDivider(thickness = 1.dp, color = PosBorder)
+            HorizontalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
         }
 
         if (filteredMenus.isEmpty()) {
@@ -393,157 +398,172 @@ private fun PosMenuCatalog(
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 156.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = bottomPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                columns = GridCells.Adaptive(minSize = if (layout.widthTier == com.example.ui.theme.PhoneWidthTier.COMPACT) 106.dp else 116.dp),
+                contentPadding = PaddingValues(start = layout.screenHorizontalPadding, end = layout.screenHorizontalPadding, top = layout.itemSpacing, bottom = bottomPadding),
+                verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
+                horizontalArrangement = Arrangement.spacedBy(layout.itemSpacing),
             ) {
                 items(filteredMenus, key = { it.id }) { menu ->
                     val inCartQty = cartQtyMap[menu.id] ?: 0
                     val isSelected = inCartQty > 0
-                    val cardShape = RoundedCornerShape(10.dp)
+                    val cardShape = RoundedCornerShape(12.dp)
                     val categoryName = categoryNameMap[menu.categoryId] ?: "Menu"
 
-                    Column(
+                    Surface(
+                        onClick = { onAction(WarungAction.Pos.AddToCart(menu)) },
+                        shape = cardShape,
+                        color = if (isSelected) colors.accentSoft.copy(alpha = 0.6f) else colors.surface,
+                        border = BorderStroke(
+                            width = if (isSelected) MaterialTheme.warungStrokes.focusedBorder else MaterialTheme.warungStrokes.border,
+                            color = if (isSelected) colors.accent else colors.border,
+                        ),
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(cardShape)
-                            .background(PosSurface, cardShape)
-                            .border(
-                                BorderStroke(
-                                    width = if (isSelected) 1.5.dp else 1.dp,
-                                    color = if (isSelected) PosInk else PosBorder,
-                                ),
-                                shape = cardShape,
-                            )
-                            .clickable { onAddToCart(menu) }
                             .testTag("pos_menu_card_${menu.id}"),
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            MenuThumbnail(
-                                categoryId = menu.categoryId,
-                                categoryName = categoryName,
-                                menuName = menu.name,
-                                imageUrl = menu.imageUrl,
-                                contentDescription = menu.name,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(4f / 3f),
-                            )
-                            if (isSelected) {
-                                Surface(
-                                    color = PosAccent,
-                                    shape = RoundedCornerShape(6.dp),
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                MenuThumbnail(
+                                    categoryId = menu.categoryId,
+                                    categoryName = categoryName,
+                                    menuName = menu.name,
+                                    imageUrl = menu.imageUrl,
+                                    contentDescription = menu.name,
                                     modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(8.dp),
-                                ) {
-                                    Text(
-                                        text = "${inCartQty}x",
-                                        style = MoneySmallStyle,
-                                        fontWeight = FontWeight.Bold,
-                                        color = PosSurface,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                    )
+                                        .fillMaxWidth()
+                                        .aspectRatio(16f / 10f),
+                                )
+                                if (isSelected) {
+                                    Surface(
+                                        color = colors.accent,
+                                        shape = RoundedCornerShape(6.dp),
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp),
+                                    ) {
+                                        Text(
+                                            text = "${inCartQty}x",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.onAccent,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
                                 }
                             }
-                        }
 
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, end = 6.dp, top = 8.dp, bottom = 6.dp),
-                        ) {
-                            Text(
-                                text = menu.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = PosInk,
-                                maxLines = 2,
-                                minLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 2.dp),
                             ) {
+                                Text(
+                                    text = menu.name,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = colors.ink,
+                                    maxLines = 2,
+                                    minLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = Formatters.formatRupiah(menu.price),
                                     style = MoneySmallStyle,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (isSelected) PosAccent else PosInkSecondary,
+                                    color = if (isSelected) colors.accent else colors.inkSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
                                 )
-                                if (isSelected) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(48.dp)
-                                                .clickable { onUpdateQty(menu.id, -1) },
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(PosSubtleBg),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Remove,
-                                                    contentDescription = "Kurangi ${menu.name}",
-                                                    tint = PosInk,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
-                                        Box(
-                                            contentAlignment = Alignment.Center,
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(48.dp)
-                                                .clickable { onUpdateQty(menu.id, 1) },
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(PosInk),
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Add,
-                                                    contentDescription = "Tambah ${menu.name}",
-                                                    tint = PosSurface,
-                                                    modifier = Modifier.size(16.dp),
-                                                )
-                                            }
-                                        }
-                                    }
-                                } else {
+                            }
+
+                            if (isSelected) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .minimumInteractiveComponentSize()
                                             .size(48.dp)
-                                            .clickable { onAddToCart(menu) },
+                                            .clickable { onAction(WarungAction.Pos.UpdateCartQty(menu.id, -1)) },
                                     ) {
                                         Box(
                                             contentAlignment = Alignment.Center,
                                             modifier = Modifier
-                                                .size(32.dp)
+                                                .size(28.dp)
                                                 .clip(RoundedCornerShape(8.dp))
-                                                .background(PosSubtleBg),
+                                                .background(colors.surface)
+                                                .border(
+                                                    width = MaterialTheme.warungStrokes.strongBorder,
+                                                    color = colors.borderStrong,
+                                                    shape = RoundedCornerShape(8.dp),
+                                                ),
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Remove,
+                                                contentDescription = "Kurangi ${menu.name}",
+                                                tint = colors.ink,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "$inCartQty",
+                                        style = MoneySmallStyle,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.ink,
+                                    )
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(48.dp)
+                                            .clickable { onAction(WarungAction.Pos.UpdateCartQty(menu.id, 1)) },
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(colors.accent),
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Add,
+                                                contentDescription = "Tambah ${menu.name}",
+                                                tint = colors.onAccent,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .size(48.dp)
+                                            .clickable { onAction(WarungAction.Pos.AddToCart(menu)) },
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(28.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(colors.subtleBg),
                                         ) {
                                             Icon(
                                                 Icons.Outlined.Add,
                                                 contentDescription = "Tambah ${menu.name} ke pesanan",
-                                                tint = PosInk,
-                                                modifier = Modifier.size(18.dp),
+                                                tint = colors.ink,
+                                                modifier = Modifier.size(16.dp),
                                             )
                                         }
                                     }
@@ -559,18 +579,18 @@ private fun PosMenuCatalog(
 
 @Composable
 private fun PosCheckoutPanel(
-    state: WarungUiState,
-    onUpdateQty: (String, Int) -> Unit,
-    onUpdateOrderDiscount: (BigDecimal) -> Unit,
-    onUpdateOrderNote: (String) -> Unit,
-    onClearCart: () -> Unit,
-    onCompleteSale: (List<PaymentSplit>) -> Unit,
+    pos: PosCartSlice,
+    actionInFlight: Boolean,
+    onAction: (WarungAction.Pos) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val totals = FinancialEngine.calculateCartTotals(state.cartItems, state.orderDiscount)
-    var discountInput by remember(state.orderDiscount) {
-        mutableStateOf(if (state.orderDiscount > BigDecimal.ZERO) state.orderDiscount.toPlainString() else "")
+    val colors = MaterialTheme.warungColors
+    val totals = FinancialEngine.calculateCartTotals(pos.cartItems, pos.orderDiscount)
+    var discountInput by remember(pos.orderDiscount) {
+        mutableStateOf(if (pos.orderDiscount > BigDecimal.ZERO) pos.orderDiscount.toPlainString() else "")
     }
+    val noteBinding = bindingOf(pos.orderNote) { onAction(WarungAction.Pos.UpdateOrderNote(it)) }
+
     var splitMode by remember { mutableStateOf(false) }
     var singleMethod by remember { mutableStateOf(PaymentMethod.CASH) }
     var cashTenderedInput by remember { mutableStateOf("") }
@@ -621,23 +641,23 @@ private fun PosCheckoutPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Pesanan Saat Ini",
+                text = "Pesanan Pembeli",
                 style = MaterialTheme.typography.headlineSmall,
-                color = PosInk,
+                color = colors.ink,
             )
-            if (state.cartItems.isNotEmpty()) {
+            if (pos.cartItems.isNotEmpty()) {
                 TextButton(
-                    onClick = onClearCart,
+                    onClick = { onAction(WarungAction.Pos.ClearCart) },
                     modifier = Modifier.minimumInteractiveComponentSize(),
                 ) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = PosNegative)
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.negative)
                     Spacer(Modifier.width(4.dp))
-                    Text("Kosongkan", color = PosNegative, style = MaterialTheme.typography.labelLarge)
+                    Text("Kosongkan", color = colors.negative, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
 
-        if (state.cartItems.isEmpty()) {
+        if (pos.cartItems.isEmpty()) {
             Spacer(Modifier.height(16.dp))
             EmptyStateView(
                 title = "Belum Ada Pesanan",
@@ -647,58 +667,57 @@ private fun PosCheckoutPanel(
             return
         }
 
-        Spacer(Modifier.height(8.dp))
-        PosHairlineDivider()
-
-        state.cartItems.forEachIndexed { index, item ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        item.menu.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = PosInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${Formatters.formatRupiah(item.menu.price)} × ${item.qty}",
-                        style = MoneySmallStyle,
-                        color = PosMuted,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { onUpdateQty(item.menu.id, -1) },
-                        modifier = Modifier.testTag("cart_dec_${item.menu.id}"),
-                    ) {
-                        Icon(Icons.Outlined.Remove, contentDescription = "Kurangi jumlah", tint = PosInk, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.height(6.dp))
+        WarungSubtleCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)) {
+            pos.cartItems.forEachIndexed { index, item ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            item.menu.name,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "${Formatters.formatRupiah(item.menu.price)} × ${item.qty}",
+                            style = MoneySmallStyle,
+                            color = colors.muted,
+                        )
                     }
-                    Text(
-                        "${item.qty}",
-                        style = MoneySmallStyle,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosInk,
-                        modifier = Modifier.padding(horizontal = 2.dp),
-                    )
-                    IconButton(
-                        onClick = { onUpdateQty(item.menu.id, 1) },
-                        modifier = Modifier.testTag("cart_inc_${item.menu.id}"),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Tambah jumlah", tint = PosInk, modifier = Modifier.size(18.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = { onAction(WarungAction.Pos.UpdateCartQty(item.menu.id, -1)) },
+                            modifier = Modifier.testTag("cart_dec_${item.menu.id}"),
+                        ) {
+                            Icon(Icons.Outlined.Remove, contentDescription = "Kurangi jumlah", tint = colors.ink, modifier = Modifier.size(18.dp))
+                        }
+                        Text(
+                            "${item.qty}",
+                            style = MoneySmallStyle,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.ink,
+                            modifier = Modifier.padding(horizontal = 2.dp),
+                        )
+                        IconButton(
+                            onClick = { onAction(WarungAction.Pos.UpdateCartQty(item.menu.id, 1)) },
+                            modifier = Modifier.testTag("cart_inc_${item.menu.id}"),
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Tambah jumlah", tint = colors.accent, modifier = Modifier.size(18.dp))
+                        }
                     }
                 }
+                if (index < pos.cartItems.lastIndex) PosHairlineDivider()
             }
-            if (index < state.cartItems.lastIndex) PosHairlineDivider()
         }
 
-        PosHairlineDivider()
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
@@ -706,9 +725,9 @@ private fun PosCheckoutPanel(
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     discountInput = clean
-                    onUpdateOrderDiscount(clean.toBigDecimalOrNull() ?: BigDecimal.ZERO)
+                    onAction(WarungAction.Pos.UpdateOrderDiscount(clean.toBigDecimalOrNull() ?: BigDecimal.ZERO))
                 },
-                label = { Text("Diskon (Rp)") },
+                label = { Text("Potongan (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -717,8 +736,8 @@ private fun PosCheckoutPanel(
                     .testTag("pos_discount_input"),
             )
             OutlinedTextField(
-                value = state.orderNote,
-                onValueChange = onUpdateOrderNote,
+                value = noteBinding.value,
+                onValueChange = noteBinding.onChange,
                 label = { Text("Catatan") },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -728,43 +747,45 @@ private fun PosCheckoutPanel(
             )
         }
 
-        Spacer(Modifier.height(14.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Subtotal", style = MaterialTheme.typography.bodyMedium, color = PosInkSecondary)
-            RupiahAmountText(totals.grossSales, color = PosInk)
-        }
-        if (totals.totalDiscount > BigDecimal.ZERO) {
-            Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(10.dp))
+        WarungSubtleCard(contentPadding = PaddingValues(12.dp)) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Diskon", style = MaterialTheme.typography.bodyMedium, color = PosNegative)
-                RupiahAmountText(-totals.totalDiscount, color = PosNegative)
+                Text("Jumlah Harga", style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                RupiahAmountText(totals.grossSales, color = colors.ink)
+            }
+            if (totals.totalDiscount > BigDecimal.ZERO) {
+                Spacer(Modifier.height(4.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Potongan", style = MaterialTheme.typography.bodyMedium, color = colors.negative)
+                    RupiahAmountText(-totals.totalDiscount, color = colors.negative)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            PosHairlineDivider()
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Total Bayar", style = MaterialTheme.typography.titleLarge, color = colors.ink)
+                AnimatedRupiahText(totals.netTotal, color = colors.accent, large = true)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        PosHairlineDivider()
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Total Tagihan", style = MaterialTheme.typography.titleLarge, color = PosInk)
-            AnimatedRupiahText(totals.netTotal, color = PosInk, large = true)
-        }
 
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("Bayar Campuran", style = MaterialTheme.typography.titleSmall, color = PosInk)
+            Text("Bayar 2 Cara", style = MaterialTheme.typography.titleSmall, color = colors.ink)
             Switch(
                 checked = splitMode,
                 onCheckedChange = { splitMode = it },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = PosSurface,
-                    checkedTrackColor = PosInk,
+                    checkedThumbColor = colors.onAccent,
+                    checkedTrackColor = colors.accent,
                 ),
                 modifier = Modifier.testTag("pos_split_switch"),
             )
@@ -779,16 +800,18 @@ private fun PosCheckoutPanel(
                         label = { Text(method.label, maxLines = 1) },
                         shape = RoundedCornerShape(8.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = PosInk,
-                            selectedLabelColor = PosSurface,
-                            containerColor = PosSubtleBg,
-                            labelColor = PosInkSecondary,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                            containerColor = colors.subtleBg,
+                            labelColor = colors.inkSecondary,
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = singleMethod == method,
-                            borderColor = PosBorder,
-                            selectedBorderColor = PosInk,
+                            borderColor = colors.border,
+                            selectedBorderColor = MaterialTheme.colorScheme.primary,
+                            borderWidth = MaterialTheme.warungStrokes.border,
+                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
                         ),
                         modifier = Modifier.testTag("pos_pay_${method.apiValue}"),
                     )
@@ -807,9 +830,9 @@ private fun PosCheckoutPanel(
                 )
                 if (tenderedAmount >= totals.netTotal && tenderedAmount > BigDecimal.ZERO) {
                     Text(
-                        "Kembalian: ${Formatters.formatRupiah(cashChange)}",
+                        "Uang Kembali: ${Formatters.formatRupiah(cashChange)}",
                         style = MoneyMediumStyle,
-                        color = PosPositive,
+                        color = colors.positive,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
@@ -819,7 +842,7 @@ private fun PosCheckoutPanel(
             OutlinedTextField(
                 value = splitCashInput,
                 onValueChange = { splitCashInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Nominal Uang Cash (Rp)") },
+                label = { Text("Jumlah Uang Cash (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -831,7 +854,7 @@ private fun PosCheckoutPanel(
             OutlinedTextField(
                 value = splitQrisInput,
                 onValueChange = { splitQrisInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Nominal Qris (Rp)") },
+                label = { Text("Jumlah Qris (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -843,7 +866,7 @@ private fun PosCheckoutPanel(
             OutlinedTextField(
                 value = splitTransferInput,
                 onValueChange = { splitTransferInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Nominal Transfer (Rp)") },
+                label = { Text("Jumlah Transfer (Rp)") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -855,28 +878,28 @@ private fun PosCheckoutPanel(
                 Text(
                     splitValidation.reason,
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosNegative,
+                    color = colors.negative,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
         Button(
-            onClick = { onCompleteSale(paymentSplits) },
-            enabled = !state.actionInFlight && splitValidation is ValidationResult.Valid,
+            onClick = { onAction(WarungAction.Pos.CompleteSale(paymentSplits)) },
+            enabled = !actionInFlight && splitValidation is ValidationResult.Valid,
             colors = ButtonDefaults.buttonColors(
-                containerColor = PosInk,
-                contentColor = PosSurface,
+                containerColor = colors.accent,
+                contentColor = colors.onAccent,
             ),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
                 .testTag("pos_confirm_sale_button"),
         ) {
             Text(
-                if (state.actionInFlight) "Memproses Pembayaran..." else "Proses Pembayaran",
+                if (actionInFlight) "Menyimpan..." else "Simpan Pembayaran",
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -887,35 +910,38 @@ private fun PosCheckoutPanel(
 @Composable
 private fun PosSalesHistoryList(
     sales: List<SaleRecord>,
-    isOwner: Boolean,
+    menus: List<MenuItem>,
     actionInFlight: Boolean,
     onVoidSale: (String, String) -> Unit,
+    onUpdateSale: (String, List<CartItem>, BigDecimal, List<PaymentSplit>, String) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var voidTarget by remember { mutableStateOf<SaleRecord?>(null) }
     var voidReason by remember { mutableStateOf("") }
+    var editTarget by remember { mutableStateOf<SaleRecord?>(null) }
 
     if (sales.isEmpty()) {
         EmptyStateView(
-            title = "Belum Ada Transaksi",
-            description = "Transaksi yang diselesaikan kasir akan tercatat otomatis di sini.",
+            title = "Belum Ada Catatan Jualan",
+            description = "Jualan yang selesai di kasir akan langsung tercatat di sini.",
             icon = Icons.Outlined.ReceiptLong,
             modifier = Modifier.padding(top = 12.dp),
         )
         return
     }
 
+    val layout = MaterialTheme.warungLayout
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+        verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
         modifier = Modifier
             .fillMaxSize()
-            .background(PosSurface),
+            .background(colors.canvas),
     ) {
         items(sales, key = { it.id }) { sale ->
             val isVoided = sale.status == "voided"
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            WarungCard(
+                contentPadding = PaddingValues(layout.cardPadding),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -924,24 +950,24 @@ private fun PosSalesHistoryList(
                 ) {
                     Text(
                         text = sale.invoiceNumber,
-                        style = MoneySmallStyle,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosInk,
+                        style = CodeMonoSmallStyle,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.ink,
                     )
-                    Text(
+                    StatusBadge(
                         text = if (isVoided) "Dibatalkan" else "Selesai",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isVoided) PosNegative else PosPositive,
+                        tone = if (isVoided) BadgeTone.ERROR else BadgeTone.SUCCESS,
                     )
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     Formatters.formatDisplayTimestamp(sale.createdAt),
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
+                    color = colors.muted,
                 )
                 Spacer(Modifier.height(8.dp))
+                PosHairlineDivider()
+                Spacer(Modifier.height(6.dp))
                 sale.items.forEach { item ->
                     Row(
                         modifier = Modifier
@@ -952,16 +978,18 @@ private fun PosSalesHistoryList(
                         Text(
                             "${item.qty}× ${item.menuNameSnapshot}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PosInkSecondary,
+                            color = colors.inkSecondary,
                             modifier = Modifier.weight(1f),
                         )
                         Text(
                             Formatters.formatRupiah(item.lineTotal),
                             style = MoneySmallStyle,
-                            color = PosInk,
+                            color = colors.ink,
                         )
                     }
                 }
+                Spacer(Modifier.height(6.dp))
+                PosHairlineDivider()
                 Spacer(Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -974,13 +1002,13 @@ private fun PosSalesHistoryList(
                     Text(
                         payText.ifBlank { "-" },
                         style = MaterialTheme.typography.bodySmall,
-                        color = PosMuted,
+                        color = colors.muted,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
                     RupiahAmountText(
                         amount = sale.total,
-                        color = if (isVoided) PosNegative else PosInk,
+                        color = if (isVoided) colors.negative else colors.ink,
                     )
                 }
 
@@ -988,80 +1016,97 @@ private fun PosSalesHistoryList(
                     Text(
                         "Alasan Batal: ${sale.voidReason}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = PosNegative,
+                        color = colors.negative,
                         modifier = Modifier.padding(top = 6.dp),
                     )
                 }
 
-                if (!isVoided && isOwner) {
+                if (!isVoided) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedButton(
-                        onClick = {
-                            voidTarget = sale
-                            voidReason = ""
-                        },
-                        enabled = !actionInFlight,
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, PosNegative.copy(alpha = 0.4f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosNegative),
-                        modifier = Modifier
-                            .align(Alignment.End)
-                            .heightIn(min = 48.dp)
-                            .testTag("void_sale_${sale.id}"),
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Batalkan Transaksi")
+                        OutlinedButton(
+                            onClick = { editTarget = sale },
+                            enabled = !actionInFlight,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.accent.copy(alpha = 0.5f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("edit_sale_${sale.id}"),
+                        ) {
+                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Ubah Pesanan", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                voidTarget = sale
+                                voidReason = ""
+                            },
+                            enabled = !actionInFlight,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.negative.copy(alpha = 0.4f)),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.negative),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("void_sale_${sale.id}"),
+                        ) {
+                            Icon(Icons.Outlined.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Batalkan", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }
-            PosHairlineDivider(startIndent = 16.dp)
         }
+    }
+
+    val editing = editTarget
+    if (editing != null) {
+        EditSaleSheet(
+            sale = editing,
+            menus = menus,
+            actionInFlight = actionInFlight,
+            onDismiss = { editTarget = null },
+            onSave = { items, orderDiscount, payments, note ->
+                onUpdateSale(editing.id, items, orderDiscount, payments, note)
+                editTarget = null
+            },
+        )
     }
 
     val target = voidTarget
     if (target != null) {
-        AlertDialog(
-            containerColor = PosSurface,
-            shape = MaterialTheme.shapes.large,
-            onDismissRequest = { voidTarget = null },
-            title = { Text("Batalkan ${target.invoiceNumber}", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-            text = {
-                Column {
-                    Text(
-                        "Saldo Uang Cash/Qris/Transfer dan stok bahan akan dikembalikan seperti semula. Catatan pembatalan tetap tersimpan rapi di laporan.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PosMuted,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(
-                        value = voidReason,
-                        onValueChange = { voidReason = it },
-                        label = { Text("Alasan Pembatalan (Wajib)") },
-                        singleLine = false,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("void_reason_input"),
-                    )
-                }
+        SwiftAlert(
+            title = "Batalkan ${target.invoiceNumber}",
+            message = "Uang Cash/Qris/Transfer dan sisa bahan akan dikembalikan seperti semula. Catatan batal tetap tersimpan di buku.",
+            confirmLabel = "Ya, Batalkan",
+            cancelLabel = "Kembali",
+            isDestructive = true,
+            confirmEnabled = voidReason.trim().length >= 3,
+            confirmTag = "confirm_void_button",
+            onDismiss = { voidTarget = null },
+            onConfirm = {
+                onVoidSale(target.id, voidReason)
+                voidTarget = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onVoidSale(target.id, voidReason)
-                        voidTarget = null
-                    },
-                    enabled = voidReason.trim().length >= 3,
+            bodyContent = {
+                OutlinedTextField(
+                    value = voidReason,
+                    onValueChange = { voidReason = it },
+                    label = { Text("Alasan Batal (Wajib)") },
+                    singleLine = false,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PosNegative, contentColor = PosSurface),
-                    modifier = Modifier.testTag("confirm_void_button"),
-                ) {
-                    Text("Konfirmasi Batal")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { voidTarget = null }) { Text("Batal", color = PosInk) }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("void_reason_input"),
+                )
             },
         )
     }
@@ -1077,6 +1122,7 @@ private fun ReceiptSuccessDialog(
     isDuplicateWarning: Boolean,
     onDismiss: () -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     val context = LocalContext.current
     val receiptText = remember(invoiceNumber, items, payments) {
         buildString {
@@ -1095,54 +1141,67 @@ private fun ReceiptSuccessDialog(
         }
     }
 
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = PosPositive, modifier = Modifier.size(32.dp)) },
-        title = {
-            Text(
-                if (isDuplicateWarning) "Transaksi Sudah Tercatat" else "Transaksi Berhasil",
-                style = MaterialTheme.typography.headlineSmall,
-                color = PosInk,
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(invoiceNumber, style = MoneySmallStyle, fontWeight = FontWeight.Bold, color = PosInk)
-                Text(Formatters.formatRupiah(total), style = MoneyMediumStyle, color = PosAccent)
-                Spacer(Modifier.height(6.dp))
-                items.forEach {
-                    Text("${it.qty}× ${it.menu.name} — ${Formatters.formatRupiah(it.lineNet)}", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
-                }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = PosBorder)
-                payments.forEach {
-                    Text("${it.method.label}: ${Formatters.formatRupiah(it.amount)}", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                modifier = Modifier.testTag("receipt_new_tx_button"),
+    SwiftSheet(
+        title = if (isDuplicateWarning) "Jualan Sudah Tercatat" else "Pembayaran Disimpan",
+        leadingLabel = "Tutup",
+        onDismiss = onDismiss,
+        footer = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text("Transaksi Baru")
+                SwiftButton(
+                    label = "Bagikan Struk",
+                    icon = Icons.Outlined.Share,
+                    style = SwiftButtonStyle.SECONDARY,
+                    onClick = {
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, receiptText)
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Bagikan Struk $invoiceNumber"))
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                SwiftButton(
+                    label = "Berikutnya",
+                    style = SwiftButtonStyle.PRIMARY,
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("receipt_new_tx_button"),
+                )
             }
         },
-        dismissButton = {
-            TextButton(onClick = {
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, receiptText)
-                }
-                context.startActivity(Intent.createChooser(shareIntent, "Bagikan Struk $invoiceNumber"))
-            }) {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosInk)
-                Spacer(Modifier.width(4.dp))
-                Text("Bagikan Struk", color = PosInk)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = colors.positive, modifier = Modifier.size(40.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(invoiceNumber, style = CodeMonoSmallStyle, fontWeight = FontWeight.Bold, color = colors.muted)
+            Text(Formatters.formatRupiah(total), style = MaterialTheme.typography.headlineMedium, color = colors.accent)
+        }
+        SwiftDivider()
+        items.forEach {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("${it.qty}× ${it.menu.name}", style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                Text(Formatters.formatRupiah(it.lineNet), style = MoneySmallStyle, color = colors.inkSecondary)
             }
-        },
-    )
+        }
+        SwiftDivider()
+        payments.forEach {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(it.method.label, style = MaterialTheme.typography.bodyMedium, color = colors.inkSecondary)
+                Text(Formatters.formatRupiah(it.amount), style = MoneySmallStyle, fontWeight = FontWeight.SemiBold, color = colors.ink)
+            }
+        }
+    }
 }

@@ -181,8 +181,8 @@ class FinancialEngineTest {
                 CashClosing("cl1", "2026-12-30", BigDecimal(500_000), BigDecimal(500_000), BigDecimal(480_000), BigDecimal(-20_000), "Selisih", "2026-12-30T21:00:00Z")
             ),
         )
-        assertTrue(csv.contains("ESTIMASI"))
-        assertTrue(csv.contains("Tambah Modal Owner"))
-        assertTrue(csv.contains("Prive Owner"))
+        assertTrue(csv.contains("PERKIRAAN"))
+        assertTrue(csv.contains("Tambah Modal"))
+        assertTrue(csv.contains("Ambil Uang"))
     }
 }

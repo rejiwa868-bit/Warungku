@@ -88,9 +88,19 @@ class LocalInteractiveWarungStore(
                 else -> acc
             }
         }
+        val normalizedExpenseCats = rawResolved.expenseCategories.map { cat ->
+            when (cat.id) {
+                "expcat-mdr" -> if (cat.name == "Biaya Admin Qris") cat.copy(name = "Potongan Qris") else cat
+                "expcat-equity" -> if (cat.name == "Tambah Modal Usaha") cat.copy(name = "Tambah Modal") else cat
+                "expcat-draw" -> if (cat.name == "Tarik Dana Usaha") cat.copy(name = "Ambil Uang") else cat
+                "expcat-payable" -> if (cat.name == "Pelunasan Utang Usaha") cat.copy(name = "Bayar Bon Belanja") else cat
+                else -> cat
+            }
+        }
         val resolved = rawResolved.copy(
             businessSettings = normalizedSettings,
             cashAccounts = normalizedAccounts,
+            expenseCategories = normalizedExpenseCats,
         )
         cachedSnapshot = resolved
         return resolved
@@ -158,7 +168,7 @@ class LocalInteractiveWarungStore(
                 action = "UPDATE_SETTINGS",
                 entityType = "business_settings",
                 createdAt = nowJakartaIso(),
-                newValueSummary = "Warung: ${updatedSettings.businessName}, Auto-potong stok: $autoDeductRecipeStock",
+                newValueSummary = "Warung: ${updatedSettings.businessName}, Kurangi bahan otomatis: $autoDeductRecipeStock",
             )
             persistLocked(snap.copy(businessSettings = updatedSettings, auditLogs = listOf(log) + snap.auditLogs))
         }
@@ -219,10 +229,12 @@ class LocalInteractiveWarungStore(
         price: BigDecimal,
         costEstimate: BigDecimal,
         isActive: Boolean,
+        imageUrl: String?,
     ): Result<Unit> = mutex.withLock {
         runCatching {
             val snap = getSnapshotLocked()
             val trimmed = name.trim()
+            val cleanImageUrl = imageUrl?.trim()?.takeIf { it.isNotEmpty() }
             require(trimmed.isNotBlank() && price >= BigDecimal.ZERO) { "Nama menu dan harga valid wajib diisi." }
             val updatedMenus = if (existingId == null) {
                 snap.menus + StoredMenuItem(
@@ -231,9 +243,11 @@ class LocalInteractiveWarungStore(
                     name = trimmed,
                     price = price.scale2(),
                     costEstimate = costEstimate.scale2(),
+                    imageUrl = cleanImageUrl,
                     isActive = isActive,
                 )
             } else {
+                require(snap.menus.any { it.id == existingId }) { "Menu tidak ditemukan." }
                 snap.menus.map { m ->
                     if (m.id == existingId) {
                         m.copy(
@@ -241,12 +255,42 @@ class LocalInteractiveWarungStore(
                             name = trimmed,
                             price = price.scale2(),
                             costEstimate = costEstimate.scale2(),
+                            imageUrl = cleanImageUrl,
                             isActive = isActive,
                         )
                     } else m
                 }
             }
-            persistLocked(snap.copy(menus = updatedMenus))
+            val audit = StoredAuditLog(
+                id = "aud-${UUID.randomUUID().toString().take(8)}",
+                action = if (existingId == null) "CREATE_MENU" else "UPDATE_MENU",
+                entityType = "menus",
+                createdAt = nowJakartaIso(),
+                newValueSummary = "Menu: $trimmed, Harga: ${Formatters.formatRupiah(price)}",
+            )
+            persistLocked(snap.copy(menus = updatedMenus, auditLogs = listOf(audit) + snap.auditLogs))
+        }
+    }
+
+    override suspend fun deleteMenu(menuId: String): Result<Unit> = mutex.withLock {
+        runCatching {
+            val snap = getSnapshotLocked()
+            val target = snap.menus.firstOrNull { it.id == menuId }
+                ?: throw IllegalArgumentException("Menu tidak ditemukan.")
+            val audit = StoredAuditLog(
+                id = "aud-${UUID.randomUUID().toString().take(8)}",
+                action = "DELETE_MENU",
+                entityType = "menus",
+                createdAt = nowJakartaIso(),
+                newValueSummary = "Hapus menu: ${target.name} (${Formatters.formatRupiah(target.price.bd())})",
+            )
+            persistLocked(
+                snap.copy(
+                    menus = snap.menus.filterNot { it.id == menuId },
+                    menuRecipes = snap.menuRecipes.filterNot { it.menuId == menuId },
+                    auditLogs = listOf(audit) + snap.auditLogs,
+                )
+            )
         }
     }
 
@@ -271,7 +315,7 @@ class LocalInteractiveWarungStore(
     override suspend fun addMenuRecipeItem(menuId: String, ingredientId: String, qtyRequired: BigDecimal): Result<Unit> =
         mutex.withLock {
             runCatching {
-                require(qtyRequired > BigDecimal.ZERO) { "Takaran resep harus lebih dari 0." }
+                require(qtyRequired > BigDecimal.ZERO) { "Takaran masak harus lebih dari 0." }
                 val snap = getSnapshotLocked()
                 val existingIdx = snap.menuRecipes.indexOfFirst { it.menuId == menuId && it.ingredientId == ingredientId }
                 val updated = if (existingIdx >= 0) {
@@ -354,10 +398,10 @@ class LocalInteractiveWarungStore(
                     itemRecipes.forEach { rec ->
                         val needed = rec.qtyRequired.bd().multiply(BigDecimal(cartItem.qty))
                         val ing = ingMap[rec.ingredientId]
-                            ?: throw IllegalStateException("Bahan resep tidak ditemukan.")
+                            ?: throw IllegalStateException("Bahan masakan tidak ditemukan.")
                         val current = ing.currentStock.bd()
                         if (current < needed) {
-                            throw IllegalStateException("Stok ${ing.name} tidak mencukupi (tersedia ${Formatters.formatStock(current, ing.baseUnit)}, butuh ${Formatters.formatStock(needed, ing.baseUnit)}).")
+                            throw IllegalStateException("Bahan ${ing.name} tidak cukup (sisa ${Formatters.formatStock(current, ing.baseUnit)}, butuh ${Formatters.formatStock(needed, ing.baseUnit)}).")
                         }
                         ingMap[ing.id] = ing.copy(currentStock = (current - needed).scale4())
                         newMovements += StoredStockMovement(
@@ -369,7 +413,7 @@ class LocalInteractiveWarungStore(
                             unitCost = ing.averageCost,
                             referenceType = "sale",
                             referenceId = saleId,
-                            note = "Potong resep $invoiceNumber (${cartItem.menu.name} × ${cartItem.qty})",
+                            note = "Terpakai $invoiceNumber (${cartItem.menu.name} × ${cartItem.qty})",
                             createdAt = nowTs,
                         )
                     }
@@ -412,7 +456,7 @@ class LocalInteractiveWarungStore(
                     referenceType = "sale",
                     referenceId = saleId,
                     transactionDate = today,
-                    note = "Penjualan $invoiceNumber (${split.method.label})",
+                    note = "Jualan $invoiceNumber (${split.method.label})",
                     createdAt = nowTs,
                 )
             }
@@ -457,14 +501,210 @@ class LocalInteractiveWarungStore(
         }
     }
 
+    override suspend fun updateSale(
+        saleId: String,
+        actorId: String,
+        items: List<CartItem>,
+        orderDiscount: BigDecimal,
+        payments: List<PaymentSplit>,
+        note: String,
+    ): Result<Unit> = mutex.withLock {
+        runCatching {
+            val snap = getSnapshotLocked()
+            val target = snap.sales.firstOrNull { it.id == saleId }
+                ?: throw IllegalArgumentException("Catatan jualan tidak ditemukan.")
+            require(target.status != "voided") { "Jualan yang sudah dibatalkan tidak bisa diubah." }
+            require(items.isNotEmpty()) { "Pesanan minimal harus punya 1 menu." }
+
+            val totals = FinancialEngine.calculateCartTotals(items, orderDiscount)
+            when (val valid = FinancialEngine.validateSplitPayments(totals.netTotal, payments)) {
+                is ValidationResult.Invalid -> throw IllegalArgumentException(valid.reason)
+                ValidationResult.Valid -> Unit
+            }
+
+            val today = Formatters.todayJakartaDate()
+            val nowTs = nowJakartaIso()
+
+            // Reverse previous cash entries tied to this sale's current payments
+            val reversalCashTx = target.payments.map { pay ->
+                val method = PaymentMethod.fromApi(pay.paymentMethod)
+                val targetAcc = resolveAccountIdForPayment(snap, method)
+                StoredCashTransaction(
+                    id = "ctx-${UUID.randomUUID().toString().take(8)}",
+                    cashAccountId = targetAcc,
+                    transactionType = "sale_update_reversal",
+                    amount = (-pay.amount.bd()).scale2(),
+                    referenceType = "sale_update",
+                    referenceId = target.id,
+                    transactionDate = target.businessDate,
+                    note = "Koreksi lama ${target.invoiceNumber} (${method.label})",
+                    createdAt = nowTs,
+                )
+            }
+
+            // Compute net stock previously deducted for this sale (safe across multiple edits)
+            val ingMap = snap.ingredients.associateBy { it.id }.toMutableMap()
+            val netByIngredient = mutableMapOf<String, BigDecimal>()
+            val lastUnitCostByIngredient = mutableMapOf<String, String>()
+            snap.stockMovements
+                .filter {
+                    it.referenceId == target.id && (
+                        it.movementType == StockMovementType.SALE_DEDUCTION.apiValue ||
+                            it.movementType == StockMovementType.SALE_REVERSAL.apiValue
+                        )
+                }
+                .forEach { mv ->
+                    netByIngredient[mv.ingredientId] = (netByIngredient[mv.ingredientId] ?: BigDecimal.ZERO) + mv.quantity.bd()
+                    lastUnitCostByIngredient.putIfAbsent(mv.ingredientId, mv.unitCost)
+                }
+
+            val newMovements = mutableListOf<StoredStockMovement>()
+            netByIngredient.forEach { (ingId, netQty) ->
+                if (netQty < BigDecimal.ZERO) {
+                    val restoreQty = netQty.abs()
+                    val ing = ingMap[ingId] ?: return@forEach
+                    ingMap[ingId] = ing.copy(currentStock = (ing.currentStock.bd() + restoreQty).scale4())
+                    newMovements += StoredStockMovement(
+                        id = "sm-${UUID.randomUUID().toString().take(8)}",
+                        ingredientId = ingId,
+                        userId = actorId,
+                        movementType = StockMovementType.SALE_REVERSAL.apiValue,
+                        quantity = restoreQty.scale4(),
+                        unitCost = lastUnitCostByIngredient[ingId] ?: ing.averageCost,
+                        referenceType = "sale_update",
+                        referenceId = target.id,
+                        note = "Koreksi batal bahan ${target.invoiceNumber}",
+                        createdAt = nowTs,
+                    )
+                }
+            }
+
+            var cogsTotal = BigDecimal.ZERO
+            var recipeItemCount = 0
+            val updatedSaleItems = items.map { cartItem ->
+                val itemRecipes = snap.menuRecipes.filter { it.menuId == cartItem.menu.id }
+                val unitCost = if (itemRecipes.isNotEmpty()) {
+                    recipeItemCount++
+                    itemRecipes.fold(BigDecimal.ZERO) { acc, rec ->
+                        val ing = ingMap[rec.ingredientId]
+                        val avg = ing?.averageCost?.bd() ?: BigDecimal.ZERO
+                        acc + rec.qtyRequired.bd().multiply(avg)
+                    }
+                } else {
+                    cartItem.menu.costEstimate
+                }
+                cogsTotal += unitCost.multiply(BigDecimal(cartItem.qty))
+
+                if (snap.businessSettings.autoDeductRecipeStock && itemRecipes.isNotEmpty()) {
+                    itemRecipes.forEach { rec ->
+                        val needed = rec.qtyRequired.bd().multiply(BigDecimal(cartItem.qty))
+                        val ing = ingMap[rec.ingredientId]
+                            ?: throw IllegalStateException("Bahan masakan tidak ditemukan.")
+                        val current = ing.currentStock.bd()
+                        if (current < needed) {
+                            throw IllegalStateException("Bahan ${ing.name} tidak cukup (sisa ${Formatters.formatStock(current, ing.baseUnit)}, butuh ${Formatters.formatStock(needed, ing.baseUnit)}).")
+                        }
+                        ingMap[ing.id] = ing.copy(currentStock = (current - needed).scale4())
+                        newMovements += StoredStockMovement(
+                            id = "sm-${UUID.randomUUID().toString().take(8)}",
+                            ingredientId = ing.id,
+                            userId = actorId,
+                            movementType = StockMovementType.SALE_DEDUCTION.apiValue,
+                            quantity = (-needed).scale4(),
+                            unitCost = ing.averageCost,
+                            referenceType = "sale",
+                            referenceId = target.id,
+                            note = "Ubah ${target.invoiceNumber} (${cartItem.menu.name} × ${cartItem.qty})",
+                            createdAt = nowTs,
+                        )
+                    }
+                }
+
+                StoredSaleItem(
+                    id = "sitem-${UUID.randomUUID().toString().take(8)}",
+                    menuId = cartItem.menu.id,
+                    menuNameSnapshot = cartItem.menu.name,
+                    qty = cartItem.qty,
+                    priceSnapshot = cartItem.menu.price.scale2(),
+                    discount = cartItem.itemDiscount.scale2(),
+                    lineTotal = cartItem.lineNet.scale2(),
+                )
+            }
+
+            val cogsSource = when {
+                recipeItemCount == items.size && items.isNotEmpty() -> "recipe"
+                recipeItemCount == 0 -> "estimate"
+                else -> "mixed"
+            }
+
+            val storedPayments = payments.map { split ->
+                StoredPayment(
+                    id = "pay-${UUID.randomUUID().toString().take(8)}",
+                    paymentMethod = split.method.apiValue,
+                    amount = split.amount.scale2(),
+                    status = "paid",
+                    referenceNumber = split.referenceNumber,
+                )
+            }
+
+            val newCashTx = payments.map { split ->
+                val targetAccountId = resolveAccountIdForPayment(snap, split.method)
+                StoredCashTransaction(
+                    id = "ctx-${UUID.randomUUID().toString().take(8)}",
+                    cashAccountId = targetAccountId,
+                    transactionType = "sale",
+                    amount = split.amount.scale2(),
+                    referenceType = "sale",
+                    referenceId = target.id,
+                    transactionDate = target.businessDate.ifBlank { today },
+                    note = "Ubah jualan ${target.invoiceNumber} (${split.method.label})",
+                    createdAt = nowTs,
+                )
+            }
+
+            val updatedSales = snap.sales.map { s ->
+                if (s.id == target.id) {
+                    s.copy(
+                        subtotal = totals.grossSales.scale2(),
+                        discount = totals.totalDiscount.scale2(),
+                        total = totals.netTotal.scale2(),
+                        cogsTotal = cogsTotal.scale2(),
+                        cogsSource = cogsSource,
+                        note = note.trim(),
+                        items = updatedSaleItems,
+                        payments = storedPayments,
+                    )
+                } else s
+            }
+
+            val audit = StoredAuditLog(
+                id = "aud-${UUID.randomUUID().toString().take(8)}",
+                action = "UPDATE_SALE",
+                entityType = "sales",
+                createdAt = nowTs,
+                newValueSummary = "Ubah ${target.invoiceNumber}: ${Formatters.formatRupiah(target.total.bd())} → ${Formatters.formatRupiah(totals.netTotal)}",
+            )
+
+            persistLocked(
+                snap.copy(
+                    sales = updatedSales,
+                    ingredients = snap.ingredients.map { ingMap[it.id] ?: it },
+                    stockMovements = newMovements + snap.stockMovements,
+                    cashTransactions = newCashTx + reversalCashTx + snap.cashTransactions,
+                    auditLogs = listOf(audit) + snap.auditLogs,
+                )
+            )
+        }
+    }
+
     override suspend fun voidSale(saleId: String, actorId: String, reason: String): Result<Unit> = mutex.withLock {
         runCatching {
             val snap = getSnapshotLocked()
             val target = snap.sales.firstOrNull { it.id == saleId }
-                ?: throw IllegalArgumentException("Transaksi tidak ditemukan.")
-            require(target.status != "voided") { "Transaksi sudah di-void sebelumnya." }
+                ?: throw IllegalArgumentException("Catatan jualan tidak ditemukan.")
+            require(target.status != "voided") { "Jualan ini sudah dibatalkan sebelumnya." }
             val cleanReason = reason.trim()
-            require(cleanReason.length >= 3) { "Alasan void wajib diisi." }
+            require(cleanReason.length >= 3) { "Isi alasan pembatalan dulu." }
 
             val today = Formatters.todayJakartaDate()
             val nowTs = nowJakartaIso()
@@ -480,32 +720,44 @@ class LocalInteractiveWarungStore(
                     referenceType = "sale_void",
                     referenceId = target.id,
                     transactionDate = today,
-                    note = "Void ${target.invoiceNumber}: $cleanReason",
+                    note = "Batal ${target.invoiceNumber}: $cleanReason",
                     createdAt = nowTs,
                 )
             }
 
-            // Reverse any recipe deductions tied to this sale
+            // Reverse net remaining recipe deductions tied to this sale (safe even after edits)
             val ingMap = snap.ingredients.associateBy { it.id }.toMutableMap()
-            val reversalMovements = snap.stockMovements
-                .filter { it.referenceType == "sale" && it.referenceId == target.id && it.movementType == StockMovementType.SALE_DEDUCTION.apiValue }
-                .mapNotNull { mv ->
-                    val ing = ingMap[mv.ingredientId] ?: return@mapNotNull null
-                    val restoreQty = mv.quantity.bd().abs()
-                    ingMap[ing.id] = ing.copy(currentStock = (ing.currentStock.bd() + restoreQty).scale4())
-                    StoredStockMovement(
-                        id = "sm-${UUID.randomUUID().toString().take(8)}",
-                        ingredientId = ing.id,
-                        userId = actorId,
-                        movementType = StockMovementType.SALE_REVERSAL.apiValue,
-                        quantity = restoreQty.scale4(),
-                        unitCost = mv.unitCost,
-                        referenceType = "sale_void",
-                        referenceId = target.id,
-                        note = "Reversal void ${target.invoiceNumber}",
-                        createdAt = nowTs,
-                    )
+            val netByIngredient = mutableMapOf<String, BigDecimal>()
+            val lastUnitCostByIngredient = mutableMapOf<String, String>()
+            snap.stockMovements
+                .filter {
+                    it.referenceId == target.id && (
+                        it.movementType == StockMovementType.SALE_DEDUCTION.apiValue ||
+                            it.movementType == StockMovementType.SALE_REVERSAL.apiValue
+                        )
                 }
+                .forEach { mv ->
+                    netByIngredient[mv.ingredientId] = (netByIngredient[mv.ingredientId] ?: BigDecimal.ZERO) + mv.quantity.bd()
+                    lastUnitCostByIngredient.putIfAbsent(mv.ingredientId, mv.unitCost)
+                }
+            val reversalMovements = netByIngredient.mapNotNull { (ingId, netQty) ->
+                if (netQty >= BigDecimal.ZERO) return@mapNotNull null
+                val ing = ingMap[ingId] ?: return@mapNotNull null
+                val restoreQty = netQty.abs()
+                ingMap[ing.id] = ing.copy(currentStock = (ing.currentStock.bd() + restoreQty).scale4())
+                StoredStockMovement(
+                    id = "sm-${UUID.randomUUID().toString().take(8)}",
+                    ingredientId = ing.id,
+                    userId = actorId,
+                    movementType = StockMovementType.SALE_REVERSAL.apiValue,
+                    quantity = restoreQty.scale4(),
+                    unitCost = lastUnitCostByIngredient[ingId] ?: ing.averageCost,
+                    referenceType = "sale_void",
+                    referenceId = target.id,
+                    note = "Kembali batal ${target.invoiceNumber}",
+                    createdAt = nowTs,
+                )
+            }
 
             val updatedSales = snap.sales.map { s ->
                 if (s.id == saleId) {
@@ -521,7 +773,7 @@ class LocalInteractiveWarungStore(
                 action = "VOID_SALE",
                 entityType = "sales",
                 createdAt = nowTs,
-                newValueSummary = "Invoice: ${target.invoiceNumber}, Nominal: ${Formatters.formatRupiah(target.total.bd())}, Alasan: $cleanReason",
+                newValueSummary = "Nomor Nota: ${target.invoiceNumber}, Jumlah: ${Formatters.formatRupiah(target.total.bd())}, Alasan: $cleanReason",
             )
             persistLocked(
                 snap.copy(
@@ -560,6 +812,7 @@ class LocalInteractiveWarungStore(
                             priceSnapshot = it.priceSnapshot.bd(),
                             discount = it.discount.bd(),
                             lineTotal = it.lineTotal.bd(),
+                            menuId = it.menuId,
                         )
                     },
                     payments = s.payments.map {
@@ -723,9 +976,9 @@ class LocalInteractiveWarungStore(
         note: String,
     ): Result<Unit> = mutex.withLock {
         runCatching {
-            require(items.isNotEmpty()) { "Tambahkan minimal satu item pembelian." }
+            require(items.isNotEmpty()) { "Tambahkan minimal satu bahan belanja." }
             if (paymentStatus == "paid") {
-                require(!cashAccountId.isNullOrBlank()) { "Pilih akun kas untuk pembelian lunas." }
+                require(!cashAccountId.isNullOrBlank()) { "Pilih pakai uang mana untuk bayar belanja." }
             }
             val snap = getSnapshotLocked()
             val nowTs = nowJakartaIso()
@@ -761,7 +1014,7 @@ class LocalInteractiveWarungStore(
                     unitCost = unitCostBase.scale2(),
                     referenceType = "purchase",
                     referenceId = poId,
-                    note = "Belanja $poNumber (${supplierName.ifBlank { "Supplier Umum" }})",
+                    note = "Belanja $poNumber (${supplierName.ifBlank { "Pasar / Toko" }})",
                     createdAt = nowTs,
                 )
             }
@@ -787,7 +1040,7 @@ class LocalInteractiveWarungStore(
                         referenceType = "purchase",
                         referenceId = poId,
                         transactionDate = purchaseDate,
-                        note = "Belanja bahan $poNumber (${supplierName.ifBlank { "Supplier" }})",
+                        note = "Belanja bahan $poNumber (${supplierName.ifBlank { "Pasar" }})",
                         createdAt = nowTs,
                     )
                 )
@@ -813,8 +1066,8 @@ class LocalInteractiveWarungStore(
         runCatching {
             val snap = getSnapshotLocked()
             val po = snap.purchases.firstOrNull { it.id == purchaseId }
-                ?: throw IllegalArgumentException("Pembelian tidak ditemukan.")
-            require(po.paymentStatus != "paid") { "Pembelian ini sudah lunas." }
+                ?: throw IllegalArgumentException("Catatan belanja tidak ditemukan.")
+            require(po.paymentStatus != "paid") { "Belanja ini sudah dibayar." }
             val today = Formatters.todayJakartaDate()
             val nowTs = nowJakartaIso()
 
@@ -829,7 +1082,7 @@ class LocalInteractiveWarungStore(
                 referenceType = "purchase_settlement",
                 referenceId = po.id,
                 transactionDate = today,
-                note = note.ifBlank { "Pelunasan ${po.purchaseNumber}" },
+                note = note.ifBlank { "Bayar bon ${po.purchaseNumber}" },
                 createdAt = nowTs,
             )
             persistLocked(
@@ -879,14 +1132,14 @@ class LocalInteractiveWarungStore(
         receiptUrl: String?,
     ): Result<Unit> = mutex.withLock {
         runCatching {
-            require(amount > BigDecimal.ZERO) { "Nominal harus lebih dari Rp0." }
+            require(amount > BigDecimal.ZERO) { "Jumlah uang harus lebih dari Rp0." }
             val snap = getSnapshotLocked()
             val category = snap.expenseCategories.firstOrNull { it.id == categoryId }
-                ?: throw IllegalArgumentException("Kategori keuangan tidak ditemukan.")
+                ?: throw IllegalArgumentException("Kategori tidak ditemukan.")
             val acctType = AccountingType.fromApi(category.accountingType)
             val isPayable = paymentMethod == "payable"
             if (!isPayable) {
-                require(!cashAccountId.isNullOrBlank()) { "Pilih akun kas sumber pembayaran." }
+                require(!cashAccountId.isNullOrBlank()) { "Pilih sumber uangnya." }
             }
 
             val nowTs = nowJakartaIso()
@@ -960,14 +1213,14 @@ class LocalInteractiveWarungStore(
         note: String,
     ): Result<Unit> = mutex.withLock {
         runCatching {
-            require(fromAccountId != toAccountId) { "Akun asal dan tujuan harus berbeda." }
-            require(amount > BigDecimal.ZERO) { "Nominal transfer harus lebih dari Rp0." }
+            require(fromAccountId != toAccountId) { "Tempat uang asal dan tujuan harus beda." }
+            require(amount > BigDecimal.ZERO) { "Jumlah uang yang dipindah harus lebih dari Rp0." }
             val snap = getSnapshotLocked()
             val today = Formatters.todayJakartaDate()
             val nowTs = nowJakartaIso()
-            val fromName = snap.cashAccounts.firstOrNull { it.id == fromAccountId }?.name ?: "Akun Asal"
-            val toName = snap.cashAccounts.firstOrNull { it.id == toAccountId }?.name ?: "Akun Tujuan"
-            val cleanNote = note.trim().ifBlank { "Transfer $fromName → $toName" }
+            val fromName = snap.cashAccounts.firstOrNull { it.id == fromAccountId }?.name ?: "Asal"
+            val toName = snap.cashAccounts.firstOrNull { it.id == toAccountId }?.name ?: "Tujuan"
+            val cleanNote = note.trim().ifBlank { "Pindah uang $fromName → $toName" }
             val refId = UUID.randomUUID().toString()
 
             val outTx = StoredCashTransaction(
@@ -1025,13 +1278,13 @@ class LocalInteractiveWarungStore(
     ): Result<Unit> = mutex.withLock {
         runCatching {
             require(grossAmount > BigDecimal.ZERO && feeAmount >= BigDecimal.ZERO && grossAmount > feeAmount) {
-                "Nominal pencairan Qris atau potongan biaya tidak valid."
+                "Jumlah Qris atau potongannya tidak pas."
             }
             val snap = getSnapshotLocked()
             val balances = computeAccountBalances(snap)
             val qrisBalance = balances.firstOrNull { it.accountId == sourceQrisAccountId }?.currentBalance ?: BigDecimal.ZERO
             require(grossAmount <= qrisBalance) {
-                "Nominal pencairan (${Formatters.formatRupiah(grossAmount)}) melebihi saldo Qris (${Formatters.formatRupiah(qrisBalance)})."
+                "Jumlah (${Formatters.formatRupiah(grossAmount)}) melebihi uang Qris (${Formatters.formatRupiah(qrisBalance)})."
             }
 
             val today = Formatters.todayJakartaDate()
@@ -1058,7 +1311,7 @@ class LocalInteractiveWarungStore(
                 referenceType = "qris_settlement",
                 referenceId = settleId,
                 transactionDate = today,
-                note = "Pencairan Qris ${referenceNumber.ifBlank { settleId }}",
+                note = "Pindah Qris ${referenceNumber.ifBlank { settleId }}",
                 createdAt = nowTs,
             )
             val inTx = StoredCashTransaction(
@@ -1069,11 +1322,12 @@ class LocalInteractiveWarungStore(
                 referenceType = "qris_settlement",
                 referenceId = settleId,
                 transactionDate = today,
-                note = "Pencairan Qris bersih masuk Transfer",
+                note = "Pindah Qris masuk Transfer",
                 createdAt = nowTs,
             )
-            val mdrCat = snap.expenseCategories.firstOrNull { it.name.contains("MDR", ignoreCase = true) }
-                ?: snap.expenseCategories.firstOrNull { it.accountingType == AccountingType.OPERATING_EXPENSE.apiValue }
+            val mdrCat = snap.expenseCategories.firstOrNull {
+                it.id == "expcat-mdr" || it.name.contains("Qris", ignoreCase = true) || it.name.contains("MDR", ignoreCase = true)
+            } ?: snap.expenseCategories.firstOrNull { it.accountingType == AccountingType.OPERATING_EXPENSE.apiValue }
             val feeExpense = if (feeAmount > BigDecimal.ZERO && mdrCat != null) {
                 listOf(
                     StoredExpense(
@@ -1084,7 +1338,7 @@ class LocalInteractiveWarungStore(
                         paymentStatus = "paid",
                         cashAccountId = null,
                         expenseDate = today,
-                        note = "Potongan admin Qris (${referenceNumber.ifBlank { today }})",
+                        note = "Potongan Qris (${referenceNumber.ifBlank { today }})",
                         receiptUrl = null,
                         createdAt = nowTs,
                     )
@@ -1127,12 +1381,12 @@ class LocalInteractiveWarungStore(
         runCatching {
             val snap = getSnapshotLocked()
             require(snap.cashClosings.none { it.businessDate == businessDate }) {
-                "Tutup kas tanggal $businessDate sudah tercatat."
+                "Hitung laci tanggal $businessDate sudah disimpan."
             }
 
             val balances = computeAccountBalances(snap)
             val cashAccount = balances.firstOrNull { it.accountType == AccountType.CASH }
-                ?: throw IllegalStateException("Akun Uang Cash tidak ditemukan.")
+                ?: throw IllegalStateException("Tempat Uang Cash tidak ditemukan.")
             val expectedCash = cashAccount.currentBalance
             val actualCash = actualBalances[cashAccount.accountId] ?: expectedCash
 
@@ -1157,7 +1411,7 @@ class LocalInteractiveWarungStore(
                 action = "CLOSE_CASH_DAY",
                 entityType = "cash_closings",
                 createdAt = nowTs,
-                newValueSummary = "Tanggal: $businessDate, Ekspektasi: ${Formatters.formatRupiah(expectedCash)}, Aktual: ${Formatters.formatRupiah(actualCash)}, Selisih: ${Formatters.formatRupiah(diff)}",
+                newValueSummary = "Tanggal: $businessDate, Catatan: ${Formatters.formatRupiah(expectedCash)}, Uang Asli: ${Formatters.formatRupiah(actualCash)}, Beda: ${Formatters.formatRupiah(diff)}",
             )
             persistLocked(
                 snap.copy(
@@ -1182,10 +1436,10 @@ class LocalInteractiveWarungStore(
 
             val cogsIsEstimated = completedSales.isEmpty() || completedSales.any { it.cogsSource != "recipe" }
             val cogsSourceLabel = when {
-                completedSales.isEmpty() -> "Belum ada penjualan"
-                completedSales.all { it.cogsSource == "recipe" } -> "Resep BOM"
-                completedSales.none { it.cogsSource == "recipe" } -> "Estimasi Menu"
-                else -> "Campuran Resep & Estimasi"
+                completedSales.isEmpty() -> "Belum ada jualan"
+                completedSales.all { it.cogsSource == "recipe" } -> "Hitungan Resep"
+                completedSales.none { it.cogsSource == "recipe" } -> "Perkiraan Menu"
+                else -> "Resep & Perkiraan"
             }
 
             val grossProfit = netSales - cogsTotal

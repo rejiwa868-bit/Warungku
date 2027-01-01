@@ -48,7 +48,10 @@ interface WarungDataSource {
         price: BigDecimal,
         costEstimate: BigDecimal,
         isActive: Boolean,
+        imageUrl: String? = null,
     ): Result<Unit>
+
+    suspend fun deleteMenu(menuId: String): Result<Unit>
 
     suspend fun getMenuRecipes(ingredients: List<Ingredient>): Result<List<MenuRecipeItem>>
     suspend fun addMenuRecipeItem(menuId: String, ingredientId: String, qtyRequired: BigDecimal): Result<Unit>
@@ -62,6 +65,15 @@ interface WarungDataSource {
         payments: List<PaymentSplit>,
         note: String,
     ): Result<CompleteSaleResponse>
+
+    suspend fun updateSale(
+        saleId: String,
+        actorId: String,
+        items: List<CartItem>,
+        orderDiscount: BigDecimal,
+        payments: List<PaymentSplit>,
+        note: String,
+    ): Result<Unit>
 
     suspend fun voidSale(saleId: String, actorId: String, reason: String): Result<Unit>
     suspend fun getSales(): Result<List<SaleRecord>>

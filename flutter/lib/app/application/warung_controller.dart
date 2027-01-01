@@ -167,11 +167,14 @@ class WarungController extends StateNotifier<WarungState> {
       if (expenseCats != null) {
         for (final cat in expenseCats) {
           final name = '${cat['name'] ?? ''}';
-          if (name == 'Tambah Modal Owner') {
-            cat['name'] = 'Tambah Modal Usaha';
+          if (name == 'Biaya Admin Qris') {
+            cat['name'] = 'Potongan Qris';
             migrated = true;
-          } else if (name == 'Prive / Tarik Dana Owner' || name == 'Tarik Dana Pemilik') {
-            cat['name'] = 'Tarik Dana Usaha';
+          } else if (name == 'Tambah Modal Owner' || name == 'Tambah Modal Usaha') {
+            cat['name'] = 'Tambah Modal';
+            migrated = true;
+          } else if (name == 'Prive / Tarik Dana Owner' || name == 'Tarik Dana Pemilik' || name == 'Tarik Dana Usaha') {
+            cat['name'] = 'Ambil Uang';
             migrated = true;
           }
         }
@@ -297,10 +300,10 @@ class WarungController extends StateNotifier<WarungState> {
         'cogs_total': cogs.apiValue,
         'cogs_is_estimated': usageCogs <= Money.zero && (sales.isEmpty || sales.any((row) => row['cogs_source'] != 'recipe')),
         'cogs_source_label': usageCogs > Money.zero
-            ? 'Pemakaian & Waste Bahan Aktual'
+            ? 'Hitungan Bahan Terpakai'
             : sales.isNotEmpty && sales.every((row) => row['cogs_source'] == 'recipe')
-                ? 'Resep (BOM) Terukur'
-                : 'Estimasi HPP Menu (Perlu Pemakaian/Resep Lengkap)',
+                ? 'Hitungan Resep'
+                : 'Perkiraan Menu',
         'gross_profit': (net - cogs).apiValue,
         'operating_expenses': expenses.apiValue,
         'operating_profit': (net - cogs - expenses).apiValue,
@@ -471,7 +474,7 @@ class WarungController extends StateNotifier<WarungState> {
       orderDiscount: Money.zero,
       orderNote: '',
       clearLastReceipt: true,
-      message: 'Data awal Warung Tiga Siti berhasil dipulihkan.',
+      message: 'Catatan awal Warung Tiga Siti berhasil dikembalikan.',
     );
   }
 
@@ -487,7 +490,7 @@ class WarungController extends StateNotifier<WarungState> {
   }
 
   void selectMenuCategory(String? id) {
-    state = state.copyWith(message: id ?? 'Semua kategori');
+    state = state.copyWith(message: id ?? 'Semua jenis menu');
   }
 
   void addToCart(String menuId) {
@@ -523,11 +526,11 @@ class WarungController extends StateNotifier<WarungState> {
   Future<void> completeSale(List<PaymentAmount> payments) async {
     final lines = _cartLines();
     if (lines.isEmpty) {
-      state = state.copyWith(error: 'Tambahkan menu ke pesanan terlebih dahulu.');
+      state = state.copyWith(error: 'Tambahkan menu ke pesanan dulu.');
       return;
     }
     if (state.orderDiscount > cartTotals.gross) {
-      state = state.copyWith(error: 'Diskon tidak boleh melebihi subtotal pesanan.');
+      state = state.copyWith(error: 'Potongan tidak boleh melebihi jumlah harga.');
       return;
     }
     final validation = FinancialEngine.validateSplitPayments(cartTotals.net, payments);
@@ -626,7 +629,7 @@ class WarungController extends StateNotifier<WarungState> {
               final portionQty = Quantity.from(entry['qty_required']);
               final used = Quantity.fromUnits(portionQty.units * (item['qty'] as int));
               final stock = Quantity.from(ingredient['current_stock']);
-              if (stock < used) throw StateError('Stok ${ingredient['name']} tidak mencukupi untuk pesanan ini.');
+              if (stock < used) throw StateError('Bahan ${ingredient['name']} kurang untuk pesanan ini.');
               ingredient['current_stock'] = (stock - used).apiValue;
               data['stock_movements']!.insert(0, {
                 'id': _uuid.v4(),
@@ -680,7 +683,7 @@ class WarungController extends StateNotifier<WarungState> {
             'reference_type': 'sales',
             'reference_id': saleId,
             'transaction_date': date,
-            'note': 'Penjualan $invoice (${switch (payment.method) { 'cash' => 'Uang Cash', 'qris' => 'Qris', _ => 'Transfer' }})',
+            'note': 'Jualan $invoice (${switch (payment.method) { 'cash' => 'Uang Cash', 'qris' => 'Qris', _ => 'Transfer' }})',
             'created_at': DateTime.now().toIso8601String(),
           });
         }
@@ -694,21 +697,21 @@ class WarungController extends StateNotifier<WarungState> {
         lastReceipt: receipt,
       );
       if (!state.isPreviewMode) await refreshAllData();
-    }, 'Transaksi berhasil disimpan.');
+    }, 'Pembayaran berhasil disimpan.');
   }
 
   Future<void> dismissReceipt() async => state = state.copyWith(clearLastReceipt: true);
 
   Future<void> voidSale(String saleId, String reason) => _action(() async {
-        if (reason.trim().length < 3) throw StateError('Alasan pembatalan wajib diisi minimal 3 karakter.');
+        if (reason.trim().length < 3) throw StateError('Alasan batal wajib diisi minimal 3 huruf.');
         if (!state.isPreviewMode) {
           await _repository!.voidSale(saleId, state.userId, reason);
           await refreshAllData();
         } else {
           final data = _copyData();
           final sale = data['sales']!.where((row) => row['id'] == saleId).firstOrNull;
-          if (sale == null) throw StateError('Transaksi tidak ditemukan.');
-          if (sale['status'] != 'completed') throw StateError('Hanya transaksi selesai yang dapat dibatalkan.');
+          if (sale == null) throw StateError('Catatan jualan tidak ketemu.');
+          if (sale['status'] != 'completed') throw StateError('Hanya jualan selesai yang bisa dibatalkan.');
           data['sales'] = data['sales']!.map((sale) => sale['id'] == saleId
               ? {...sale, 'status': 'voided', 'void_reason': reason.trim(), 'voided_at': DateTime.now().toIso8601String()}
               : sale).toList();
@@ -731,7 +734,7 @@ class WarungController extends StateNotifier<WarungState> {
                 'reference_type': 'sales',
                 'reference_id': saleId,
                 'transaction_date': jakartaDate(),
-                'note': 'Reversal void ${sale['invoice_number']}: ${reason.trim()}',
+                'note': 'Batal jualan ${sale['invoice_number']}: ${reason.trim()}',
                 'created_at': DateTime.now().toIso8601String(),
               });
             }
@@ -748,13 +751,13 @@ class WarungController extends StateNotifier<WarungState> {
               'movement_type': 'sale_reversal',
               'quantity': qty.apiValue,
               'reference_type': 'sales',
-              'note': 'Reversal stok void ${sale['invoice_number']}',
+              'note': 'Kembali bahan batal ${sale['invoice_number']}',
               'created_at': DateTime.now().toIso8601String(),
             });
           }
           await _savePreviewData(data);
         }
-      }, 'Transaksi dibatalkan dan dicatat.');
+      }, 'Jualan berhasil dibatalkan.');
 
   Future<void> adjustStock(String id, String type, Quantity quantity, String note) => _action(() async {
         final ingredient = state.rows('ingredients').firstWhere((row) => row['id'] == id);
@@ -795,7 +798,7 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Pergerakan stok berhasil dicatat.');
+      }, 'Perubahan bahan berhasil dicatat.');
 
   Future<void> saveIngredient({
     String? id,
@@ -853,7 +856,7 @@ class WarungController extends StateNotifier<WarungState> {
     required bool active,
   }) =>
       _action(() async {
-        if (name.trim().isEmpty || price < Money.zero) throw StateError('Nama menu dan harga valid wajib diisi.');
+        if (name.trim().isEmpty || price < Money.zero) throw StateError('Nama menu dan harga wajib diisi.');
         if (!state.isPreviewMode) {
           await _repository!.saveMenu(
             id: id,
@@ -885,14 +888,14 @@ class WarungController extends StateNotifier<WarungState> {
       }, 'Menu berhasil disimpan.');
 
   Future<void> createMenuCategory(String name) => _action(() async {
-        if (name.trim().isEmpty) throw StateError('Nama kategori wajib diisi.');
+        if (name.trim().isEmpty) throw StateError('Nama jenis menu wajib diisi.');
         if (!state.isPreviewMode) {
           await _repository!.createMenuCategory(name, state.rows('menu_categories').length + 1);
           await refreshAllData();
         } else {
           final data = _copyData();
           if (data['menu_categories']!.any((row) => '${row['name']}'.toLowerCase() == name.trim().toLowerCase())) {
-            throw StateError('Kategori sudah ada.');
+            throw StateError('Jenis menu sudah ada.');
           }
           data['menu_categories']!.add({
             'id': _uuid.v4(),
@@ -902,10 +905,10 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Kategori menu ditambahkan.');
+      }, 'Jenis menu ditambahkan.');
 
   Future<void> addRecipe(String menuId, String ingredientId, Quantity quantity) => _action(() async {
-        if (quantity <= Quantity.zero) throw StateError('Jumlah resep harus lebih dari 0.');
+        if (quantity <= Quantity.zero) throw StateError('Jumlah takaran harus lebih dari 0.');
         if (!state.isPreviewMode) {
           await _repository!.addRecipe(menuId, ingredientId, quantity.apiValue);
           await refreshAllData();
@@ -919,7 +922,7 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Bahan resep ditambahkan.');
+      }, 'Takaran bahan ditambahkan.');
 
   Future<void> deleteRecipe(String recipeId) => _action(() async {
         if (!state.isPreviewMode) {
@@ -930,10 +933,10 @@ class WarungController extends StateNotifier<WarungState> {
           data['menu_recipes']!.removeWhere((row) => row['id'] == recipeId);
           await _savePreviewData(data);
         }
-      }, 'Bahan resep dihapus.');
+      }, 'Takaran bahan dihapus.');
 
   Future<void> updateBusinessSettings(String name, String address, bool autoDeduct) => _action(() async {
-        if (name.trim().isEmpty) throw StateError('Nama usaha wajib diisi.');
+        if (name.trim().isEmpty) throw StateError('Nama warung wajib diisi.');
         if (!state.isPreviewMode) {
           final id = '${state.rows('business_settings').first['id']}';
           await _repository!.updateBusinessSettings(id: id, name: name, address: address, autoDeduct: autoDeduct);
@@ -947,7 +950,7 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Pengaturan usaha diperbarui.');
+      }, 'Info warung diperbarui.');
 
   Future<void> postExpense({
     required String categoryId,
@@ -957,8 +960,8 @@ class WarungController extends StateNotifier<WarungState> {
     required String note,
   }) =>
       _action(() async {
-        if (amount <= Money.zero) throw StateError('Nominal harus lebih dari Rp0.');
-        if (method != 'payable' && accountId == null) throw StateError('Pilih akun pembayaran.');
+        if (amount <= Money.zero) throw StateError('Jumlah harus lebih dari Rp0.');
+        if (method != 'payable' && accountId == null) throw StateError('Pilih tempat uang untuk bayar.');
         if (!state.isPreviewMode) {
           await _repository!.postExpense(
             userId: state.userId,
@@ -1016,13 +1019,13 @@ class WarungController extends StateNotifier<WarungState> {
   }) =>
       _action(() async {
         if (items.isEmpty) throw StateError('Tambahkan minimal satu bahan belanja.');
-        if (supplier.trim().isEmpty) throw StateError('Nama pemasok wajib diisi.');
-        if (paymentStatus == 'paid' && accountId == null) throw StateError('Pilih akun pembayaran pembelian.');
+        if (supplier.trim().isEmpty) throw StateError('Nama pasar atau toko wajib diisi.');
+        if (paymentStatus == 'paid' && accountId == null) throw StateError('Pilih uang yang dipakai bayar.');
         for (final item in items) {
           if (Quantity.from(item['qty']) <= Quantity.zero ||
               Quantity.from(item['conversion_factor']) <= Quantity.zero ||
               Money.from(item['unit_price']) < Money.zero) {
-            throw StateError('Jumlah, konversi, atau harga bahan tidak valid.');
+            throw StateError('Jumlah, takaran, atau harga bahan tidak pas.');
           }
         }
         if (!state.isPreviewMode) {
@@ -1079,7 +1082,7 @@ class WarungController extends StateNotifier<WarungState> {
               'unit_cost': baseUnitCost.apiValue,
               'reference_type': 'purchases',
               'reference_id': data['purchases']!.first['id'],
-              'note': 'Pembelian ${data['purchases']!.first['purchase_number']}',
+              'note': 'Belanja ${data['purchases']!.first['purchase_number']}',
               'created_at': DateTime.now().toIso8601String(),
             });
           }
@@ -1095,13 +1098,13 @@ class WarungController extends StateNotifier<WarungState> {
               'reference_type': 'purchases',
               'reference_id': data['purchases']!.first['id'],
               'transaction_date': jakartaDate(),
-              'note': 'Pembelian ${data['purchases']!.first['purchase_number']}',
+              'note': 'Belanja ${data['purchases']!.first['purchase_number']}',
               'created_at': DateTime.now().toIso8601String(),
             });
           }
           await _savePreviewData(data);
         }
-      }, 'Pembelian berhasil dicatat.');
+      }, 'Belanja bahan berhasil dicatat.');
 
   Future<void> settlePurchasePayable(String purchaseId, String accountId, String note) => _action(() async {
         if (!state.isPreviewMode) {
@@ -1110,10 +1113,10 @@ class WarungController extends StateNotifier<WarungState> {
         } else {
           final data = _copyData();
           final row = data['purchases']!.firstWhere((purchase) => purchase['id'] == purchaseId);
-          if (row['payment_status'] != 'unpaid') throw StateError('Pembelian ini sudah lunas.');
+          if (row['payment_status'] != 'unpaid') throw StateError('Belanja ini sudah dibayar.');
           final amount = Money.from(row['total_amount']);
           final account = data['account_balances']!.firstWhere((item) => item['account_id'] == accountId);
-          if (Money.from(account['current_balance']) < amount) throw StateError('Saldo akun tidak mencukupi.');
+          if (Money.from(account['current_balance']) < amount) throw StateError('Uang yang dipilih tidak cukup.');
           account['current_balance'] = (Money.from(account['current_balance']) - amount).apiValue;
           account['ledger_delta'] = (Money.from(account['ledger_delta']) - amount).apiValue;
           row['payment_status'] = 'paid';
@@ -1130,10 +1133,10 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Utang pembelian berhasil dilunasi.');
+      }, 'Bon belanja berhasil dibayar.');
 
   Future<void> transferCash(String fromId, String toId, Money amount, String note) => _action(() async {
-        if (amount <= Money.zero || fromId == toId) throw StateError('Pilih akun berbeda dan nominal lebih dari Rp0.');
+        if (amount <= Money.zero || fromId == toId) throw StateError('Pilih tempat uang yang beda dan jumlah lebih dari Rp0.');
         if (!state.isPreviewMode) {
           await _repository!.transferCash(userId: state.userId, fromId: fromId, toId: toId, amount: amount.apiValue, note: note);
           await refreshAllData();
@@ -1141,7 +1144,7 @@ class WarungController extends StateNotifier<WarungState> {
           final data = _copyData();
           final source = data['account_balances']!.firstWhere((row) => row['account_id'] == fromId);
           final destination = data['account_balances']!.firstWhere((row) => row['account_id'] == toId);
-          if (Money.from(source['current_balance']) < amount) throw StateError('Saldo akun asal tidak mencukupi.');
+          if (Money.from(source['current_balance']) < amount) throw StateError('Uang asal tidak cukup.');
           source['current_balance'] = (Money.from(source['current_balance']) - amount).apiValue;
           destination['current_balance'] = (Money.from(destination['current_balance']) + amount).apiValue;
           source['ledger_delta'] = (Money.from(source['ledger_delta']) - amount).apiValue;
@@ -1160,7 +1163,7 @@ class WarungController extends StateNotifier<WarungState> {
           }
           await _savePreviewData(data);
         }
-      }, 'Transfer saldo berhasil dicatat.');
+      }, 'Pindah uang berhasil dicatat.');
 
   Future<void> settleQris({
     required String sourceId,
@@ -1172,7 +1175,7 @@ class WarungController extends StateNotifier<WarungState> {
   }) =>
       _action(() async {
         if (gross <= Money.zero || fee < Money.zero || fee >= gross || sourceId == destinationId) {
-          throw StateError('Nominal pencairan Qris, biaya admin, atau akun tujuan tidak valid.');
+          throw StateError('Jumlah Qris, potongan, atau tujuan tidak pas.');
         }
         if (!state.isPreviewMode) {
           await _repository!.settleQris(
@@ -1189,7 +1192,7 @@ class WarungController extends StateNotifier<WarungState> {
           final data = _copyData();
           final source = data['account_balances']!.firstWhere((row) => row['account_id'] == sourceId);
           final destination = data['account_balances']!.firstWhere((row) => row['account_id'] == destinationId);
-          if (Money.from(source['current_balance']) < gross) throw StateError('Saldo Qris tidak mencukupi.');
+          if (Money.from(source['current_balance']) < gross) throw StateError('Uang Qris tidak cukup.');
           source['current_balance'] = (Money.from(source['current_balance']) - gross).apiValue;
           destination['current_balance'] = (Money.from(destination['current_balance']) + gross - fee).apiValue;
           source['ledger_delta'] = (Money.from(source['ledger_delta']) - gross).apiValue;
@@ -1224,10 +1227,10 @@ class WarungController extends StateNotifier<WarungState> {
           }
           await _savePreviewData(data);
         }
-      }, 'Pencairan Qris berhasil dicatat.');
+      }, 'Pindah uang Qris berhasil dicatat.');
 
   Future<void> closeCashDay(Money actualCash, String note) => _action(() async {
-        if (actualCash < Money.zero) throw StateError('Uang Cash aktual tidak boleh negatif.');
+        if (actualCash < Money.zero) throw StateError('Uang Cash asli tidak boleh minus.');
         if (!state.isPreviewMode) {
           final balances = <String, String>{};
           for (final account in state.rows('account_balances')) {
@@ -1238,11 +1241,11 @@ class WarungController extends StateNotifier<WarungState> {
           await refreshAllData();
         } else {
           final currentCash = state.rows('account_balances').where((row) => row['account_type'] == 'cash').firstOrNull;
-          if (currentCash == null) throw StateError('Akun Uang Cash tidak ditemukan.');
+          if (currentCash == null) throw StateError('Uang Cash tidak ditemukan.');
           final expected = Money.from(currentCash['current_balance']);
           final difference = actualCash - expected;
           if (difference != Money.zero && note.trim().isEmpty) {
-            throw StateError('Alasan selisih Uang Cash wajib diisi.');
+            throw StateError('Alasan beda uang Cash wajib diisi.');
           }
           final data = _copyData();
           final cash = data['account_balances']!.firstWhere((row) => row['account_type'] == 'cash');
@@ -1260,7 +1263,7 @@ class WarungController extends StateNotifier<WarungState> {
           });
           await _savePreviewData(data);
         }
-      }, 'Tutup kas harian berhasil disimpan.');
+      }, 'Hitung laci harian berhasil disimpan.');
 
   Future<void> exportSalesCsv() async {
     final csv = FinancialEngine.salesCsv(state.rows('sales'));

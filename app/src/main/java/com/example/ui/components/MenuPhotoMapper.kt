@@ -1,16 +1,45 @@
 package com.example.ui.components
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import coil.size.Precision
 import com.example.R
-import com.example.ui.theme.PosSubtleBg
+import com.example.ui.theme.warungColors
+import java.io.File
+import java.util.UUID
+
+/**
+ * Copies a photo picked via Android Photo Picker into internal app storage
+ * so it remains readable across restarts without requiring storage permissions.
+ */
+fun copyMenuPhotoToInternalStorage(context: Context, uri: Uri): String? = runCatching {
+    val photoDir = File(context.filesDir, "menu_photos").apply {
+        if (!exists()) mkdirs()
+    }
+    val dest = File(photoDir, "menu_${UUID.randomUUID()}.jpg")
+    val input = context.contentResolver.openInputStream(uri) ?: return null
+    input.use { src ->
+        dest.outputStream().use { out ->
+            src.copyTo(out)
+        }
+    }
+    dest.toURI().toString()
+}.getOrNull()
 
 @DrawableRes
 fun resolveMenuPhotoRes(
@@ -55,22 +84,38 @@ fun MenuThumbnail(
     imageUrl: String? = null,
 ) {
     val fallbackRes = resolveMenuPhotoRes(categoryId, categoryName, menuName)
+    val bgColor = MaterialTheme.warungColors.subtleBg
     if (LocalInspectionMode.current) {
         Image(
             painter = painterResource(fallbackRes),
             contentDescription = contentDescription,
             contentScale = ContentScale.Crop,
-            modifier = modifier.background(PosSubtleBg),
+            modifier = modifier.background(bgColor),
         )
     } else {
-        val model: Any = if (!imageUrl.isNullOrBlank()) imageUrl else fallbackRes
+        val context = LocalContext.current
+        val model: Any = when {
+            imageUrl.isNullOrBlank() -> fallbackRes
+            imageUrl.startsWith("/") -> File(imageUrl)
+            else -> imageUrl
+        }
+        val request = remember(context, model) {
+            ImageRequest.Builder(context)
+                .data(model)
+                .allowRgb565(false)
+                .bitmapConfig(Bitmap.Config.ARGB_8888)
+                .precision(Precision.EXACT)
+                .crossfade(160)
+                .build()
+        }
         AsyncImage(
-            model = model,
+            model = request,
             contentDescription = contentDescription,
             placeholder = painterResource(fallbackRes),
             error = painterResource(fallbackRes),
             contentScale = ContentScale.Crop,
-            modifier = modifier.background(PosSubtleBg),
+            filterQuality = FilterQuality.High,
+            modifier = modifier.background(bgColor),
         )
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -46,14 +47,15 @@ import com.example.domain.SaleRecord
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorder
 import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
 import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosWarning
+import com.example.ui.theme.warungColors
 import java.math.BigDecimal
+import kotlin.math.roundToInt
+
+private fun snapPx(value: Float): Float = value.roundToInt().toFloat()
+
+private fun snapStrokePx(value: Float): Float = value.roundToInt().coerceAtLeast(1).toFloat()
 
 data class SalesTimeBucket(
     val label: String,
@@ -144,6 +146,7 @@ fun SalesByPeriodChart(
     buckets: List<SalesTimeBucket>,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     val defaultIndex = remember(buckets) {
         val peakIdx = buckets.indices.maxByOrNull { buckets[it].total } ?: 0
         if (buckets.getOrNull(peakIdx)?.total ?: BigDecimal.ZERO > BigDecimal.ZERO) peakIdx else 0
@@ -168,40 +171,48 @@ fun SalesByPeriodChart(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Penjualan per Sesi",
+                    text = "Jualan per Waktu",
                     style = MaterialTheme.typography.titleLarge,
-                    color = PosInk,
+                    color = colors.ink,
                 )
                 Text(
-                    text = if (hasAnySales) "Ketuk batang untuk melihat detail jam" else "Belum ada transaksi selesai hari ini",
+                    text = if (hasAnySales) "Ketuk batang untuk lihat jualan" else "Belum ada jualan hari ini",
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
+                    color = colors.muted,
                 )
             }
             if (active != null && hasAnySales) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "${active.label} (${active.rangeLabel})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PosMuted,
-                    )
-                    Text(
-                        text = "${Formatters.formatRupiah(active.total)} • ${active.txCount} nota",
-                        style = MoneySmallStyle,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosInk,
-                    )
+                Surface(
+                    color = colors.accentSoft,
+                    shape = RoundedCornerShape(8.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "${active.label} (${active.rangeLabel})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accentDark,
+                        )
+                        Text(
+                            text = "${Formatters.formatRupiah(active.total)} • ${active.txCount} nota",
+                            style = MoneySmallStyle,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.ink,
+                        )
+                    }
                 }
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
 
         if (buckets.isNotEmpty()) {
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(104.dp)
+                    .height(96.dp)
                     .pointerInput(buckets) {
                         detectTapGestures { offset ->
                             val colW = size.width.toFloat() / buckets.size.coerceAtLeast(1)
@@ -211,40 +222,43 @@ fun SalesByPeriodChart(
             ) {
                 val w = size.width
                 val h = size.height
-                val baselineY = h - 1.dp.toPx()
+                val strokePx = snapStrokePx(0.5.dp.toPx())
+                val baselineY = snapPx(h - strokePx * 0.5f)
+                val midY = snapPx(baselineY * 0.5f)
 
-                // Single clean baseline
                 drawLine(
-                    color = PosBorder,
+                    color = colors.border,
                     start = Offset(0f, baselineY),
                     end = Offset(w, baselineY),
-                    strokeWidth = 1.dp.toPx(),
+                    strokeWidth = strokePx,
                 )
-                // Single subtle midpoint guide
                 drawLine(
-                    color = PosBorder.copy(alpha = 0.65f),
-                    start = Offset(0f, baselineY * 0.5f),
-                    end = Offset(w, baselineY * 0.5f),
-                    strokeWidth = 1.dp.toPx(),
+                    color = colors.border.copy(alpha = 0.65f),
+                    start = Offset(0f, midY),
+                    end = Offset(w, midY),
+                    strokeWidth = strokePx,
                 )
 
                 val slotW = w / buckets.size
-                val barW = (slotW * 0.48f).coerceIn(24.dp.toPx(), 48.dp.toPx())
-                val corner = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+                val barW = snapPx((slotW * 0.46f).coerceIn(22.dp.toPx(), 44.dp.toPx()))
+                val cornerPx = snapPx(6.dp.toPx())
+                val corner = CornerRadius(cornerPx, cornerPx)
 
                 buckets.forEachIndexed { idx, bucket ->
                     val ratio = (bucket.total.toFloat() / maxVal).coerceIn(0f, 1f)
-                    val barH = if (bucket.total > BigDecimal.ZERO) {
-                        (ratio * (baselineY - 8.dp.toPx()) * animProgress).coerceAtLeast(6.dp.toPx())
-                    } else {
-                        3.dp.toPx()
-                    }
-                    val x = idx * slotW + (slotW - barW) / 2f
-                    val y = baselineY - barH
+                    val barH = snapPx(
+                        if (bucket.total > BigDecimal.ZERO) {
+                            (ratio * (baselineY - 8.dp.toPx()) * animProgress).coerceAtLeast(6.dp.toPx())
+                        } else {
+                            3.dp.toPx()
+                        },
+                    )
+                    val x = snapPx(idx * slotW + (slotW - barW) / 2f)
+                    val y = snapPx(baselineY - barH)
                     val color = when {
-                        bucket.total <= BigDecimal.ZERO -> PosSubtleBg
-                        idx == safeIndex -> PosAccent
-                        else -> PosInk
+                        bucket.total <= BigDecimal.ZERO -> colors.subtleBg
+                        idx == safeIndex -> colors.accent
+                        else -> colors.positive
                     }
                     drawRoundRect(
                         color = color,
@@ -269,8 +283,8 @@ fun SalesByPeriodChart(
                         Text(
                             text = bucket.label,
                             style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSelected) PosInk else PosInkSecondary,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) colors.accent else colors.inkSecondary,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                         )
@@ -278,7 +292,7 @@ fun SalesByPeriodChart(
                             text = bucket.rangeLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontFamily = JetBrainsMono,
-                            color = PosMuted,
+                            color = colors.muted,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                         )
@@ -293,10 +307,17 @@ fun SalesByPeriodChart(
 fun PaymentMixBar(
     items: List<PaymentMixItem>,
     modifier: Modifier = Modifier,
-    title: String = "Komposisi Metode Bayar",
+    title: String = "Pembagian Cara Bayar",
 ) {
+    val colors = MaterialTheme.warungColors
     val total = items.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount }
     val totalFloat = total.toFloat().coerceAtLeast(1f)
+
+    fun colorForMethod(method: PaymentMethod): Color = when (method) {
+        PaymentMethod.CASH -> colors.ink
+        PaymentMethod.QRIS -> colors.accent
+        PaymentMethod.TRANSFER -> colors.positive
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -307,12 +328,12 @@ fun PaymentMixBar(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
-                color = PosInk,
+                color = colors.ink,
             )
             Text(
                 text = Formatters.formatRupiah(total),
                 style = MoneySmallStyle,
-                color = PosInkSecondary,
+                color = colors.inkSecondary,
             )
         }
         Spacer(Modifier.height(10.dp))
@@ -324,21 +345,23 @@ fun PaymentMixBar(
                 .clip(RoundedCornerShape(4.dp)),
         ) {
             val w = size.width
-            val h = size.height
-            drawRect(color = PosSubtleBg, size = size)
+            val h = snapPx(size.height)
+            drawRect(color = colors.subtleBg, size = size)
             if (total > BigDecimal.ZERO) {
-                var startX = 0f
-                items.filter { it.amount > BigDecimal.ZERO }.forEachIndexed { idx, item ->
-                    val segW = (item.amount.toFloat() / totalFloat) * w
-                    if (segW > 0f) {
-                        val gap = if (idx > 0) 2.dp.toPx() else 0f
-                        drawRect(
-                            color = item.color,
-                            topLeft = Offset(startX + gap, 0f),
-                            size = Size((segW - gap).coerceAtLeast(1f), h),
-                        )
-                        startX += segW
-                    }
+                val activeItems = items.filter { it.amount > BigDecimal.ZERO }
+                val gapPx = snapStrokePx(2.dp.toPx())
+                var cursorX = 0f
+                activeItems.forEachIndexed { idx, item ->
+                    val rawEnd = cursorX + (item.amount.toFloat() / totalFloat) * w
+                    val snappedStart = snapPx(cursorX + if (idx > 0) gapPx else 0f)
+                    val snappedEnd = if (idx == activeItems.lastIndex) w else snapPx(rawEnd)
+                    val segW = (snappedEnd - snappedStart).coerceAtLeast(1f)
+                    drawRect(
+                        color = colorForMethod(item.method),
+                        topLeft = Offset(snappedStart, 0f),
+                        size = Size(segW, h),
+                    )
+                    cursorX = rawEnd
                 }
             }
         }
@@ -352,19 +375,20 @@ fun PaymentMixBar(
                 val pct = if (total > BigDecimal.ZERO) {
                     ((item.amount.toFloat() / totalFloat) * 100f).toInt()
                 } else 0
+                val swatchColor = colorForMethod(item.method)
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
                                 .size(7.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(item.color),
+                                .background(swatchColor),
                         )
                         Spacer(Modifier.width(5.dp))
                         Text(
                             text = "${item.label} $pct%",
                             style = MaterialTheme.typography.labelSmall,
-                            color = PosInkSecondary,
+                            color = colors.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -373,7 +397,7 @@ fun PaymentMixBar(
                     Text(
                         text = Formatters.formatRupiah(item.amount),
                         style = MoneySmallStyle,
-                        color = PosInk,
+                        color = colors.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -391,6 +415,7 @@ fun MarginBreakdownBar(
     operatingProfit: BigDecimal,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     val salesFloat = netSales.toFloat().coerceAtLeast(1f)
     val cogsRatio = (cogsTotal.toFloat() / salesFloat).coerceIn(0f, 1f)
     val opexRatio = (operatingExpenses.toFloat() / salesFloat).coerceIn(0f, 1f - cogsRatio)
@@ -411,12 +436,12 @@ fun MarginBreakdownBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Struktur Modal, Biaya & Laba",
+                text = "Modal, Pengeluaran & Untung",
                 style = MaterialTheme.typography.titleMedium,
-                color = PosInk,
+                color = colors.ink,
             )
             StatusBadge(
-                text = "Margin $netMarginPct%",
+                text = "Untung $netMarginPct%",
                 tone = if (operatingProfit >= BigDecimal.ZERO) BadgeTone.SUCCESS else BadgeTone.ERROR,
             )
         }
@@ -429,20 +454,20 @@ fun MarginBreakdownBar(
                 .clip(RoundedCornerShape(4.dp)),
         ) {
             val w = size.width
-            val h = size.height
-            drawRect(color = PosSubtleBg, size = size)
+            val h = snapPx(size.height)
+            drawRect(color = colors.subtleBg, size = size)
             if (netSales > BigDecimal.ZERO) {
-                val cogsW = w * animCogs
-                val opexW = w * animOpex
-                val marginW = w * animMargin
-                if (cogsW > 0f) {
-                    drawRect(color = PosAccent, topLeft = Offset.Zero, size = Size(cogsW, h))
+                val cogsEnd = snapPx(w * animCogs)
+                val opexEnd = snapPx(w * (animCogs + animOpex))
+                val marginEnd = snapPx(w * (animCogs + animOpex + animMargin)).coerceAtMost(w)
+                if (cogsEnd > 0f) {
+                    drawRect(color = colors.accent, topLeft = Offset.Zero, size = Size(cogsEnd, h))
                 }
-                if (opexW > 0f) {
-                    drawRect(color = PosInk, topLeft = Offset(cogsW, 0f), size = Size(opexW, h))
+                if (opexEnd > cogsEnd) {
+                    drawRect(color = colors.ink, topLeft = Offset(cogsEnd, 0f), size = Size(opexEnd - cogsEnd, h))
                 }
-                if (marginW > 0f) {
-                    drawRect(color = PosPositive, topLeft = Offset(cogsW + opexW, 0f), size = Size(marginW, h))
+                if (marginEnd > opexEnd) {
+                    drawRect(color = colors.positive, topLeft = Offset(opexEnd, 0f), size = Size(marginEnd - opexEnd, h))
                 }
             }
         }
@@ -452,9 +477,9 @@ fun MarginBreakdownBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            LegendSwatch("Modal ${(cogsRatio * 100).toInt()}%", PosAccent)
-            LegendSwatch("Biaya ${(opexRatio * 100).toInt()}%", PosInk)
-            LegendSwatch("Laba ${(marginRatio * 100).toInt()}%", PosPositive)
+            LegendSwatch("Modal Masak ${(cogsRatio * 100).toInt()}%", colors.accent)
+            LegendSwatch("Pengeluaran ${(opexRatio * 100).toInt()}%", colors.ink)
+            LegendSwatch("Untung ${(marginRatio * 100).toInt()}%", colors.positive)
         }
     }
 }
@@ -472,7 +497,7 @@ private fun LegendSwatch(label: String, color: Color) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = PosInkSecondary,
+            color = MaterialTheme.warungColors.inkSecondary,
         )
     }
 }
@@ -484,6 +509,7 @@ fun StockLevelBar(
     isLow: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     val minVal = minimumStock.toFloat().coerceAtLeast(1f)
     val capacity = minVal * 2.5f
     val fillRatio = (currentStock.toFloat() / capacity).coerceIn(0.04f, 1f)
@@ -500,12 +526,14 @@ fun StockLevelBar(
             .clip(RoundedCornerShape(2.dp)),
     ) {
         val w = size.width
-        val h = size.height
-        drawRect(color = PosSubtleBg, size = size)
+        val h = snapPx(size.height)
+        val fillW = snapPx(w * animFill).coerceAtLeast(if (animFill > 0f) 1f else 0f)
+        val radius = h / 2f
+        drawRect(color = colors.subtleBg, size = Size(w, h))
         drawRoundRect(
-            color = if (isLow) PosWarning else PosPositive,
-            size = Size(w * animFill, h),
-            cornerRadius = CornerRadius(h / 2f, h / 2f),
+            color = if (isLow) colors.warning else colors.positive,
+            size = Size(fillW, h),
+            cornerRadius = CornerRadius(radius, radius),
         )
     }
 }

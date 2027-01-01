@@ -16,7 +16,9 @@ import com.example.domain.UserRole
 import com.example.ui.WarungApp
 import com.example.ui.screens.CloudLoginScreen
 import com.example.ui.screens.StaffPinScreen
+import androidx.compose.ui.unit.dp
 import com.example.ui.theme.WarungKuTheme
+import com.example.ui.theme.WarungStrokeTokens
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -32,13 +34,26 @@ class WarungRobolectricTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun `app name matches WarungKu`() {
+    fun `app name matches Warung Tiga Siti`() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        assertEquals("WarungKu", context.getString(R.string.app_name))
+        assertEquals("Warung Tiga Siti", context.getString(R.string.app_name))
     }
 
     @Test
-    fun `app launches directly into owner dashboard with one-tap role switcher and cloud mode toggle`() {
+    fun `stroke tokens scale sharply for xxxhdpi displays`() {
+        val xxxhdpi = WarungStrokeTokens.forDensity(4f)
+        assertEquals(0.5.dp, xxxhdpi.hairline)
+        assertEquals(0.5.dp, xxxhdpi.border)
+        assertEquals(0.75.dp, xxxhdpi.strongBorder)
+        assertEquals(1.25.dp, xxxhdpi.focusedBorder)
+
+        val xhdpi = WarungStrokeTokens.forDensity(2f)
+        assertEquals(0.75.dp, xhdpi.hairline)
+        assertEquals(1.dp, xhdpi.strongBorder)
+    }
+
+    @Test
+    fun `app launches directly into dashboard and navigates across adaptive tabs without login`() {
         composeRule.setContent {
             WarungKuTheme {
                 WarungApp()
@@ -48,45 +63,22 @@ class WarungRobolectricTest {
             composeRule.onAllNodesWithTag("preview_mode_badge").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("preview_mode_badge").assertIsDisplayed()
-        composeRule.onNodeWithTag("topbar_role_switcher").assertIsDisplayed().performClick()
-        composeRule.waitForIdle()
 
-        // Quick switch to Cashier without PIN
-        composeRule.onNodeWithTag("role_switcher_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("quick_role_card_u-kasir-1").performClick()
+        // Navigate to Kasir (POS) directly without role switcher or PIN
+        composeRule.onNodeWithTag("nav_pos").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("pos_tab_new").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("pos_tab_new").assertIsDisplayed()
 
-        // Switch back to Owner
-        composeRule.onNodeWithTag("topbar_role_switcher").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("quick_role_card_u-owner").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("nav_reports").fetchSemanticsNodes().isNotEmpty()
-        }
-
-        // Open Reports -> switch to Cloud Mode -> return to Preview Mode
+        // Navigate to Catatan (Reports) and verify reset data control is reachable
         composeRule.onNodeWithTag("nav_reports").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             composeRule.onAllNodesWithTag("reports_list").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("reports_list")
-            .performScrollToNode(hasText("Audit Log Aktivitas Sensitif", substring = true))
-        composeRule.onNodeWithTag("enable_cloud_mode_button").performScrollTo()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("enable_cloud_mode_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("back_to_preview_button").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("back_to_preview_button").performScrollTo()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("back_to_preview_button").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithTag("preview_mode_badge").fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onNodeWithTag("preview_mode_badge").assertIsDisplayed()
+            .performScrollToNode(hasText("Kembalikan Catatan Awal", substring = true))
+        composeRule.onNodeWithTag("reset_preview_data_button").assertIsDisplayed()
     }
 
     @Test

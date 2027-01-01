@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,67 +65,63 @@ import androidx.compose.ui.unit.dp
 import com.example.core.FinancialEngine
 import com.example.core.Formatters
 import com.example.core.ValidationResult
+import com.example.domain.CashAccountBalance
 import com.example.domain.Ingredient
 import com.example.domain.IngredientCategory
 import com.example.domain.PurchaseItemDraft
+import com.example.domain.PurchaseRecord
+import com.example.domain.StockMovement
 import com.example.domain.StockMovementType
-import com.example.domain.UserRole
+import com.example.ui.components.BadgeTone
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
-import com.example.ui.components.PermissionDeniedView
-import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.PosSectionHeader
 import com.example.ui.components.PosUnderlineTabs
 import com.example.ui.components.RupiahAmountText
+import com.example.ui.components.StatusBadge
 import com.example.ui.components.StockLevelBar
-import com.example.ui.state.WarungUiState
+import com.example.ui.components.WarungCard
+import com.example.ui.state.WarungAction
+import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.SwiftButton
+import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.theme.CodeMonoSmallStyle
 import com.example.ui.theme.MoneySmallStyle
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosBorderStrong
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosSurface
-import com.example.ui.theme.PosWarning
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungLayout
+import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
 @Composable
-fun InventoryScreen(
-    state: WarungUiState,
-    onAdjustStock: (Ingredient, StockMovementType, BigDecimal, String) -> Unit,
-    onSaveIngredient: (String?, String, String, String, BigDecimal, BigDecimal) -> Unit,
-    onPostPurchase: (String, String, String?, List<PurchaseItemDraft>, String) -> Unit,
-    onSettlePurchasePayable: (String, String) -> Unit,
-    onSaveMenu: (String?, String, String, BigDecimal, BigDecimal, Boolean) -> Unit,
-    onCreateMenuCategory: (String) -> Unit,
-    onAddRecipeIngredient: (String, String, BigDecimal) -> Unit,
-    onDeleteRecipeIngredient: (String) -> Unit,
-    onUpdateAutoDeductSetting: (String, String, Boolean) -> Unit,
-    onRetry: () -> Unit,
-    onRequestSwitchRole: () -> Unit,
-) {
-    if (state.isDataLoading && state.ingredients.isEmpty()) {
+fun InventoryScreen() {
+    val store = rememberWarungStore()
+    val state = rememberWarungState()
+    val colors = MaterialTheme.warungColors
+
+    val catalog = state.catalog
+    val ops = state.operations
+    val feedback = state.feedback
+
+    if (feedback.isDataLoading && catalog.ingredients.isEmpty()) {
         LoadingStateView("Menyiapkan daftar bahan...")
         return
     }
-    if (state.dataError != null && state.ingredients.isEmpty()) {
-        ErrorStateView(state.dataError, onRetry = onRetry)
+    if (feedback.dataError != null && catalog.ingredients.isEmpty()) {
+        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Stok", "Belanja", "Mutasi", "Menu")
+    val tabs = listOf("Sisa Bahan", "Belanja Pasar", "Keluar Masuk", "Menu")
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PosCanvas),
+            .background(colors.canvas),
     ) {
         PosUnderlineTabs(
             tabs = tabs,
@@ -135,57 +132,58 @@ fun InventoryScreen(
 
         when (selectedTab) {
             0 -> IngredientsStockTab(
-                state = state,
-                onAdjustStock = onAdjustStock,
-                onSaveIngredient = onSaveIngredient,
+                ingredients = catalog.ingredients,
+                ingredientCategories = catalog.ingredientCategories,
+                onAction = store::send,
             )
             1 -> PurchasesTab(
-                state = state,
-                onPostPurchase = onPostPurchase,
-                onSettlePurchasePayable = onSettlePurchasePayable,
+                purchases = ops.purchases,
+                ingredients = catalog.ingredients,
+                accountBalances = ops.accountBalances,
+                onAction = store::send,
             )
-            2 -> StockMovementsTab(state = state)
-            3 -> MenuRecipeSection(
-                state = state,
-                isOwner = true,
-                onSaveMenu = onSaveMenu,
-                onCreateMenuCategory = onCreateMenuCategory,
-                onAddRecipeIngredient = onAddRecipeIngredient,
-                onDeleteRecipeIngredient = onDeleteRecipeIngredient,
-                onUpdateAutoDeductSetting = onUpdateAutoDeductSetting,
-                onRequestSwitchRole = onRequestSwitchRole,
+            2 -> StockMovementsTab(
+                ingredients = catalog.ingredients,
+                stockMovements = ops.stockMovements,
             )
+            3 -> MenuRecipeSection()
         }
     }
 }
 
 @Composable
 private fun IngredientsStockTab(
-    state: WarungUiState,
-    onAdjustStock: (Ingredient, StockMovementType, BigDecimal, String) -> Unit,
-    onSaveIngredient: (String?, String, String, String, BigDecimal, BigDecimal) -> Unit,
+    ingredients: List<Ingredient>,
+    ingredientCategories: List<IngredientCategory>,
+    onAction: (WarungAction.Inventory) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var search by remember { mutableStateOf("") }
     var lowStockOnly by remember { mutableStateOf(false) }
     var adjustTarget by remember { mutableStateOf<Ingredient?>(null) }
     var showEditDialog by remember { mutableStateOf(false) }
     var editTarget by remember { mutableStateOf<Ingredient?>(null) }
 
-    val lowCount = remember(state.ingredients) { state.ingredients.count { it.isLowStock } }
-    val filtered = remember(state.ingredients, search, lowStockOnly) {
-        state.ingredients.filter { ing ->
+    val lowCount = remember(ingredients) { ingredients.count { it.isLowStock } }
+    val filtered = remember(ingredients, search, lowStockOnly) {
+        ingredients.filter { ing ->
             val matchesQuery = search.isBlank() || ing.name.contains(search, ignoreCase = true)
             val matchesLow = !lowStockOnly || ing.isLowStock
             matchesQuery && matchesLow
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    val layout = MaterialTheme.warungLayout
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PosSurface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(colors.surface)
+                .padding(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
         ) {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,8 +192,8 @@ private fun IngredientsStockTab(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Cari bahan baku...", color = PosMuted) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = PosMuted) },
+                    placeholder = { Text("Cari bahan masakan...", color = colors.muted) },
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp)) },
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
@@ -207,7 +205,7 @@ private fun IngredientsStockTab(
                         editTarget = null
                         showEditDialog = true
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .height(52.dp)
@@ -218,68 +216,72 @@ private fun IngredientsStockTab(
                     Text("Bahan")
                 }
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !lowStockOnly,
                     onClick = { lowStockOnly = false },
-                    label = { Text("Semua (${state.ingredients.size})") },
+                    label = { Text("Semua (${ingredients.size})") },
                     shape = RoundedCornerShape(8.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PosInk,
-                        selectedLabelColor = PosSurface,
-                        containerColor = PosSubtleBg,
-                        labelColor = PosInkSecondary,
+                        selectedContainerColor = MaterialTheme.colorScheme.primary,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                        containerColor = colors.subtleBg,
+                        labelColor = colors.inkSecondary,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = !lowStockOnly,
-                        borderColor = PosBorder,
-                        selectedBorderColor = PosInk,
+                        borderColor = colors.border,
+                        selectedBorderColor = MaterialTheme.colorScheme.primary,
+                        borderWidth = MaterialTheme.warungStrokes.border,
+                        selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
                     ),
                 )
                 FilterChip(
                     selected = lowStockOnly,
                     onClick = { lowStockOnly = !lowStockOnly },
-                    label = { Text("Menipis ($lowCount)") },
+                    label = { Text("Hampir Habis ($lowCount)") },
                     shape = RoundedCornerShape(8.dp),
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = PosAccent,
-                        selectedLabelColor = PosSurface,
-                        containerColor = PosSubtleBg,
-                        labelColor = if (lowCount > 0) PosWarning else PosInkSecondary,
+                        selectedContainerColor = colors.accent,
+                        selectedLabelColor = colors.onAccent,
+                        containerColor = if (lowCount > 0) colors.warningBg else colors.subtleBg,
+                        labelColor = if (lowCount > 0) colors.warningDark else colors.inkSecondary,
                     ),
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true,
                         selected = lowStockOnly,
-                        borderColor = PosBorder,
-                        selectedBorderColor = PosAccent,
+                        borderColor = colors.border,
+                        selectedBorderColor = colors.accent,
+                        borderWidth = MaterialTheme.warungStrokes.border,
+                        selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
                     ),
                     modifier = Modifier.testTag("filter_low_stock_chip"),
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+        HorizontalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
 
         if (filtered.isEmpty()) {
             EmptyStateView(
-                title = "Bahan Baku Tidak Ditemukan",
-                description = "Ubah kata kunci pencarian atau tambahkan bahan baku baru.",
+                title = "Bahan Tidak Ditemukan",
+                description = "Coba kata lain atau tambahkan bahan baru.",
                 icon = Icons.Outlined.Inventory2,
                 modifier = Modifier.padding(top = 12.dp),
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+                verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(PosSurface),
+                    .background(colors.canvas),
             ) {
                 items(filtered, key = { it.id }) { ing ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    WarungCard(
+                        borderColor = if (ing.isLowStock) colors.warning.copy(alpha = 0.4f) else colors.border,
+                        contentPadding = PaddingValues(layout.cardPaddingCompact),
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -287,32 +289,39 @@ private fun IngredientsStockTab(
                             verticalAlignment = Alignment.Top,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = ing.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PosInk,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = ing.name,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (ing.isLowStock) {
+                                        Spacer(Modifier.width(6.dp))
+                                        StatusBadge(text = "Hampir Habis", tone = BadgeTone.WARNING)
+                                    }
+                                }
                                 Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "Modal rata-rata ${Formatters.formatRupiah(ing.averageCost)} / ${ing.baseUnit}",
+                                    text = "Harga beli rata-rata ${Formatters.formatRupiah(ing.averageCost)} / ${ing.baseUnit}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = PosMuted,
+                                    color = colors.muted,
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(10.dp))
                             Column(horizontalAlignment = Alignment.End) {
                                 Text(
                                     text = Formatters.formatStock(ing.currentStock, ing.baseUnit),
                                     style = MoneySmallStyle,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (ing.isLowStock) PosWarning else PosInk,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (ing.isLowStock) colors.warning else colors.positive,
                                 )
                                 Text(
-                                    text = if (ing.isLowStock) "Batas ${Formatters.formatStock(ing.minimumStock, ing.baseUnit)} • Perlu beli" else "Batas ${Formatters.formatStock(ing.minimumStock, ing.baseUnit)}",
+                                    text = "Min ${Formatters.formatStock(ing.minimumStock, ing.baseUnit)}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (ing.isLowStock) PosWarning else PosMuted,
+                                    color = colors.muted,
                                 )
                             }
                         }
@@ -337,26 +346,25 @@ private fun IngredientsStockTab(
                                 Icon(
                                     Icons.Outlined.Edit,
                                     contentDescription = "Ubah ${ing.name}",
-                                    tint = PosInkSecondary,
+                                    tint = colors.inkSecondary,
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
                             OutlinedButton(
                                 onClick = { adjustTarget = ing },
                                 shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, if (ing.isLowStock) PosAccent else PosBorderStrong),
+                                border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, if (ing.isLowStock) colors.accent else colors.borderStrong),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (ing.isLowStock) PosAccent else PosInk,
+                                    contentColor = if (ing.isLowStock) colors.accent else colors.ink,
                                 ),
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("adjust_stock_${ing.id}"),
                             ) {
-                                Text("Sesuaikan", style = MaterialTheme.typography.labelLarge)
+                                Text("Ubah Jumlah", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
-                    PosHairlineDivider(startIndent = 16.dp)
                 }
             }
         }
@@ -368,7 +376,7 @@ private fun IngredientsStockTab(
             ingredient = target,
             onDismiss = { adjustTarget = null },
             onConfirm = { type, qty, note ->
-                onAdjustStock(target, type, qty, note)
+                onAction(WarungAction.Inventory.AdjustStock(target, type, qty, note))
                 adjustTarget = null
             },
         )
@@ -377,10 +385,19 @@ private fun IngredientsStockTab(
     if (showEditDialog) {
         IngredientEditDialog(
             existing = editTarget,
-            categories = state.ingredientCategories,
+            categories = ingredientCategories,
             onDismiss = { showEditDialog = false },
             onSave = { catId, name, unit, minStock, avgCost ->
-                onSaveIngredient(editTarget?.id, catId, name, unit, minStock, avgCost)
+                onAction(
+                    WarungAction.Inventory.SaveIngredient(
+                        existingId = editTarget?.id,
+                        categoryId = catId,
+                        name = name,
+                        baseUnit = unit,
+                        minimumStock = minStock,
+                        averageCost = avgCost,
+                    ),
+                )
                 showEditDialog = false
             },
         )
@@ -394,6 +411,7 @@ private fun StockAdjustmentDialog(
     onDismiss: () -> Unit,
     onConfirm: (StockMovementType, BigDecimal, String) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     val allowedTypes = listOf(
         StockMovementType.USAGE,
         StockMovementType.WASTE,
@@ -407,78 +425,62 @@ private fun StockAdjustmentDialog(
     val qty = qtyInput.replace(',', '.').toBigDecimalOrNull() ?: BigDecimal.ZERO
     val validation = FinancialEngine.validateStockAdjustment(ingredient.currentStock, selectedType, qty, noteInput)
 
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = { Text("Sesuaikan Stok: ${ingredient.name}", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Stok saat ini: ${Formatters.formatStock(ingredient.currentStock, ingredient.baseUnit)}",
-                    style = MoneySmallStyle,
-                    fontWeight = FontWeight.SemiBold,
-                    color = PosAccent,
+    SwiftSheet(
+        title = "Ubah Jumlah: ${ingredient.name}",
+        onDismiss = onDismiss,
+        trailingLabel = "Simpan",
+        trailingEnabled = validation is ValidationResult.Valid,
+        trailingTag = "confirm_stock_adjust_button",
+        onTrailingClick = { onConfirm(selectedType, qty, noteInput) },
+    ) {
+        Text(
+            "Sisa sekarang: ${Formatters.formatStock(ingredient.currentStock, ingredient.baseUnit)}",
+            style = MoneySmallStyle,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.accent,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            allowedTypes.forEach { t ->
+                FilterChip(
+                    selected = selectedType == t,
+                    onClick = { selectedType = t },
+                    label = { Text(t.label) },
+                    shape = RoundedCornerShape(8.dp),
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = colors.accent,
+                        selectedLabelColor = colors.onAccent,
+                    ),
                 )
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    allowedTypes.forEach { t ->
-                        FilterChip(
-                            selected = selectedType == t,
-                            onClick = { selectedType = t },
-                            label = { Text(t.label) },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = PosInk,
-                                selectedLabelColor = PosSurface,
-                            ),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = qtyInput,
-                    onValueChange = { qtyInput = it },
-                    label = { Text("Jumlah (${ingredient.baseUnit})") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("stock_adjust_qty_input"),
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = noteInput,
-                    onValueChange = { noteInput = it },
-                    label = { Text("Alasan Penyesuaian (Wajib)") },
-                    singleLine = false,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("stock_adjust_note_input"),
-                )
-                if (qty > BigDecimal.ZERO && validation is ValidationResult.Invalid) {
-                    Text(validation.reason, color = PosNegative, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-                }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(selectedType, qty, noteInput) },
-                enabled = validation is ValidationResult.Valid,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                modifier = Modifier.testTag("confirm_stock_adjust_button"),
-            ) {
-                Text("Simpan")
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
-    )
+        }
+        OutlinedTextField(
+            value = qtyInput,
+            onValueChange = { qtyInput = it },
+            label = { Text("Jumlah (${ingredient.baseUnit})") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("stock_adjust_qty_input"),
+        )
+        OutlinedTextField(
+            value = noteInput,
+            onValueChange = { noteInput = it },
+            label = { Text("Keterangan / Alasan (Wajib)") },
+            singleLine = false,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("stock_adjust_note_input"),
+        )
+        if (qty > BigDecimal.ZERO && validation is ValidationResult.Invalid) {
+            Text(validation.reason, color = colors.negative, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -489,6 +491,7 @@ private fun IngredientEditDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, BigDecimal, BigDecimal) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var selectedCatId by remember { mutableStateOf(existing?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
     var catExpanded by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf(existing?.name.orEmpty()) }
@@ -496,106 +499,96 @@ private fun IngredientEditDialog(
     var minStock by remember { mutableStateOf(existing?.minimumStock?.stripTrailingZeros()?.toPlainString() ?: "5") }
     var avgCost by remember { mutableStateOf(existing?.averageCost?.setScale(0)?.toPlainString() ?: "0") }
 
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Tambah Bahan Baku" else "Ubah Bahan Baku", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
-                    val catName = categories.firstOrNull { it.id == selectedCatId }?.name ?: "Pilih Kategori"
-                    OutlinedTextField(
-                        value = catName,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Kategori") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                        categories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text(cat.name) },
-                                onClick = {
-                                    selectedCatId = cat.id
-                                    catExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Bahan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan Dasar (kg, liter, potong)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    value = minStock,
-                    onValueChange = { minStock = it },
-                    label = { Text("Batas Stok Minimum") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = avgCost,
-                    onValueChange = { avgCost = it.filter { c -> c.isDigit() } },
-                    label = { Text("Harga Rata-Rata Awal (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+    SwiftSheet(
+        title = if (existing == null) "Tambah Bahan" else "Ubah Bahan",
+        onDismiss = onDismiss,
+        trailingLabel = "Simpan",
+        trailingEnabled = selectedCatId.isNotBlank() && name.isNotBlank() && unit.isNotBlank(),
+        onTrailingClick = {
+            onSave(
+                selectedCatId,
+                name,
+                unit,
+                minStock.replace(',', '.').toBigDecimalOrNull() ?: BigDecimal.ZERO,
+                avgCost.toBigDecimalOrNull() ?: BigDecimal.ZERO,
+            )
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        selectedCatId,
-                        name,
-                        unit,
-                        minStock.replace(',', '.').toBigDecimalOrNull() ?: BigDecimal.ZERO,
-                        avgCost.toBigDecimalOrNull() ?: BigDecimal.ZERO,
-                    )
-                },
-                enabled = selectedCatId.isNotBlank() && name.isNotBlank() && unit.isNotBlank(),
+    ) {
+        ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
+            val catName = categories.firstOrNull { it.id == selectedCatId }?.name ?: "Pilih Jenis Bahan"
+            OutlinedTextField(
+                value = catName,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Jenis Bahan") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-            ) {
-                Text("Simpan")
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+            )
+            ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                categories.forEach { cat ->
+                    DropdownMenuItem(
+                        text = { Text(cat.name) },
+                        onClick = {
+                            selectedCatId = cat.id
+                            catExpanded = false
+                        },
+                    )
+                }
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
-    )
+        }
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Bahan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (kg, liter, potong)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            value = minStock,
+            onValueChange = { minStock = it },
+            label = { Text("Ingatkan Jika Sisa Kurang Dari") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = avgCost,
+            onValueChange = { avgCost = it.filter { c -> c.isDigit() } },
+            label = { Text("Harga Beli Perkiraan (Rp)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
 }
 
 @Composable
 private fun PurchasesTab(
-    state: WarungUiState,
-    onPostPurchase: (String, String, String?, List<PurchaseItemDraft>, String) -> Unit,
-    onSettlePurchasePayable: (String, String) -> Unit,
+    purchases: List<PurchaseRecord>,
+    ingredients: List<Ingredient>,
+    accountBalances: List<CashAccountBalance>,
+    onAction: (WarungAction.Inventory) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var showCreatePurchase by remember { mutableStateOf(false) }
     var settleTargetId by remember { mutableStateOf<String?>(null) }
 
+    val layout = MaterialTheme.warungLayout
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PosSurface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(colors.surface)
+                .padding(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
         ) {
             PosSectionHeader(
-                title = "Belanja Bahan",
-                subtitle = "Pemasok & tagihan tempo",
+                title = "Belanja Pasar",
+                subtitle = "Catatan belanja & bon bayar nanti",
                 trailing = {
                     Button(
                         onClick = { showCreatePurchase = true },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("new_purchase_button"),
@@ -607,12 +600,12 @@ private fun PurchasesTab(
                 },
             )
         }
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+        HorizontalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
 
-        if (state.purchases.isEmpty()) {
+        if (purchases.isEmpty()) {
             EmptyStateView(
-                title = "Belum Ada Belanja Bahan",
-                description = "Catat belanja pasar atau pemasok untuk menambah stok otomatis.",
+                title = "Belum Ada Catatan Belanja",
+                description = "Catat belanja pasar atau toko supaya sisa bahan bertambah otomatis.",
                 icon = Icons.Outlined.ShoppingBag,
                 actionLabel = "Catat Belanja",
                 onAction = { showCreatePurchase = true },
@@ -620,18 +613,15 @@ private fun PurchasesTab(
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+                verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(PosSurface),
+                    .background(colors.canvas),
             ) {
-                items(state.purchases, key = { it.id }) { po ->
+                items(purchases, key = { it.id }) { po ->
                     val isPaid = po.paymentStatus == "paid"
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
+                    WarungCard(contentPadding = PaddingValues(layout.cardPadding)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -639,22 +629,20 @@ private fun PurchasesTab(
                         ) {
                             Text(
                                 po.purchaseNumber,
-                                style = MoneySmallStyle,
-                                fontWeight = FontWeight.SemiBold,
-                                color = PosInk,
+                                style = CodeMonoSmallStyle,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.ink,
                             )
-                            Text(
-                                text = if (isPaid) "Lunas" else "Tempo",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isPaid) PosPositive else PosWarning,
+                            StatusBadge(
+                                text = if (isPaid) "Sudah Bayar" else "Bon",
+                                tone = if (isPaid) BadgeTone.SUCCESS else BadgeTone.WARNING,
                             )
                         }
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "${Formatters.formatDisplayDate(po.purchaseDate)} • ${po.supplierName.ifBlank { "Pemasok Umum" }}",
+                            "${Formatters.formatDisplayDate(po.purchaseDate)} • ${po.supplierName.ifBlank { "Pasar / Toko" }}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PosMuted,
+                            color = colors.muted,
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(
@@ -662,21 +650,20 @@ private fun PurchasesTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            RupiahAmountText(po.totalAmount, color = PosInk)
+                            RupiahAmountText(po.totalAmount, color = colors.ink)
                             if (!isPaid) {
                                 OutlinedButton(
                                     onClick = { settleTargetId = po.id },
                                     shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(1.dp, PosAccent),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = PosAccent),
+                                    border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.accent),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
                                     modifier = Modifier.heightIn(min = 48.dp),
                                 ) {
-                                    Text("Lunasi")
+                                    Text("Bayar Bon")
                                 }
                             }
                         }
                     }
-                    PosHairlineDivider(startIndent = 16.dp)
                 }
             }
         }
@@ -684,10 +671,11 @@ private fun PurchasesTab(
 
     if (showCreatePurchase) {
         NewPurchaseDialog(
-            state = state,
+            ingredients = ingredients,
+            accountBalances = accountBalances,
             onDismiss = { showCreatePurchase = false },
-            onSave = { supplier, payStatus, accountId, items, note ->
-                onPostPurchase(supplier, payStatus, accountId, items, note)
+            onSave = { action ->
+                onAction(action)
                 showCreatePurchase = false
             },
         )
@@ -695,240 +683,233 @@ private fun PurchasesTab(
 
     val settleId = settleTargetId
     if (settleId != null) {
-        var chosenAcc by remember { mutableStateOf(state.accountBalances.firstOrNull()?.accountId.orEmpty()) }
-        AlertDialog(
-            containerColor = PosSurface,
-            shape = MaterialTheme.shapes.large,
-            onDismissRequest = { settleTargetId = null },
-            title = { Text("Lunasi Tagihan Belanja", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Pilih akun kas yang digunakan untuk pelunasan:", style = MaterialTheme.typography.bodySmall, color = PosMuted)
-                    state.accountBalances.forEach { acc ->
-                        FilterChip(
-                            selected = chosenAcc == acc.accountId,
-                            onClick = { chosenAcc = acc.accountId },
-                            shape = RoundedCornerShape(8.dp),
-                            label = { Text("${acc.name} (${Formatters.formatRupiah(acc.currentBalance)})") },
-                        )
-                    }
-                }
+        var chosenAcc by remember { mutableStateOf(accountBalances.firstOrNull()?.accountId.orEmpty()) }
+        SwiftSheet(
+            title = "Bayar Bon Belanja",
+            onDismiss = { settleTargetId = null },
+            trailingLabel = "Bayar",
+            trailingEnabled = chosenAcc.isNotBlank(),
+            onTrailingClick = {
+                onAction(WarungAction.Inventory.SettlePurchasePayable(settleId, chosenAcc))
+                settleTargetId = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onSettlePurchasePayable(settleId, chosenAcc)
-                        settleTargetId = null
-                    },
-                    enabled = chosenAcc.isNotBlank(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                ) { Text("Bayar & Lunasi") }
-            },
-            dismissButton = { TextButton(onClick = { settleTargetId = null }) { Text("Batal", color = PosInk) } },
-        )
+        ) {
+            Text("Pilih pakai uang mana untuk bayar bon:", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            accountBalances.forEach { acc ->
+                FilterChip(
+                    selected = chosenAcc == acc.accountId,
+                    onClick = { chosenAcc = acc.accountId },
+                    shape = RoundedCornerShape(8.dp),
+                    label = { Text("${acc.name} (${Formatters.formatRupiah(acc.currentBalance)})") },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NewPurchaseDialog(
-    state: WarungUiState,
+    ingredients: List<Ingredient>,
+    accountBalances: List<CashAccountBalance>,
     onDismiss: () -> Unit,
-    onSave: (String, String, String?, List<PurchaseItemDraft>, String) -> Unit,
+    onSave: (WarungAction.Inventory.PostPurchase) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var supplier by remember { mutableStateOf("") }
     var paymentStatus by remember { mutableStateOf("paid") }
-    var selectedAccountId by remember { mutableStateOf(state.accountBalances.firstOrNull()?.accountId.orEmpty()) }
+    var selectedAccountId by remember { mutableStateOf(accountBalances.firstOrNull()?.accountId.orEmpty()) }
     var note by remember { mutableStateOf("") }
     val draftItems = remember { mutableStateListOf<PurchaseItemDraft>() }
 
-    var selectedIng by remember { mutableStateOf(state.ingredients.firstOrNull()) }
+    var selectedIng by remember { mutableStateOf(ingredients.firstOrNull()) }
     var ingExpanded by remember { mutableStateOf(false) }
     var qtyInput by remember { mutableStateOf("1") }
     var unitPriceInput by remember { mutableStateOf("") }
 
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = { Text("Catat Belanja Bahan", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = supplier, onValueChange = { supplier = it }, label = { Text("Nama Pemasok / Pasar") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-
-                ExposedDropdownMenuBox(expanded = ingExpanded, onExpandedChange = { ingExpanded = it }) {
-                    OutlinedTextField(
-                        value = selectedIng?.name ?: "Pilih Bahan",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Bahan Baku") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ingExpanded) },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(expanded = ingExpanded, onDismissRequest = { ingExpanded = false }) {
-                        state.ingredients.forEach { ing ->
-                            DropdownMenuItem(
-                                text = { Text("${ing.name} (${ing.baseUnit})") },
-                                onClick = {
-                                    selectedIng = ing
-                                    ingExpanded = false
-                                },
-                            )
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = qtyInput,
-                        onValueChange = { qtyInput = it },
-                        label = { Text("Jumlah (${selectedIng?.baseUnit ?: ""})") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = unitPriceInput,
-                        onValueChange = { unitPriceInput = it.filter { c -> c.isDigit() } },
-                        label = { Text("Harga / Satuan") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-
-                OutlinedButton(
-                    onClick = {
-                        val ing = selectedIng ?: return@OutlinedButton
-                        val q = qtyInput.replace(',', '.').toBigDecimalOrNull() ?: return@OutlinedButton
-                        val p = unitPriceInput.toBigDecimalOrNull() ?: return@OutlinedButton
-                        if (q > BigDecimal.ZERO && p >= BigDecimal.ZERO) {
-                            draftItems.add(PurchaseItemDraft(ing, q, ing.baseUnit, BigDecimal.ONE, p))
-                            qtyInput = "1"
-                            unitPriceInput = ""
-                        }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text("+ Tambah ke Daftar Belanja", color = PosInk)
-                }
-
-                if (draftItems.isNotEmpty()) {
-                    HorizontalDivider(color = PosBorder)
-                    draftItems.forEachIndexed { idx, item ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("${idx + 1}. ${item.ingredient.name} (${Formatters.formatStock(item.qty, item.unit)})", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
-                            Text(Formatters.formatRupiah(item.subtotal), style = MoneySmallStyle, color = PosInk)
-                        }
-                    }
-                    Text(
-                        "Total: ${Formatters.formatRupiah(FinancialEngine.calculatePurchaseTotal(draftItems))}",
-                        style = MoneySmallStyle,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosAccent,
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = paymentStatus == "paid", onClick = { paymentStatus = "paid" }, shape = RoundedCornerShape(8.dp), label = { Text("Lunas") })
-                    FilterChip(selected = paymentStatus == "unpaid", onClick = { paymentStatus = "unpaid" }, shape = RoundedCornerShape(8.dp), label = { Text("Tempo") })
-                }
-
-                if (paymentStatus == "paid") {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        state.accountBalances.forEach { acc ->
-                            FilterChip(
-                                selected = selectedAccountId == acc.accountId,
-                                onClick = { selectedAccountId = acc.accountId },
-                                shape = RoundedCornerShape(8.dp),
-                                label = { Text(acc.name) },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-            }
+    SwiftSheet(
+        title = "Catat Belanja Pasar",
+        onDismiss = onDismiss,
+        trailingLabel = "Simpan",
+        trailingEnabled = draftItems.isNotEmpty(),
+        trailingTag = "confirm_purchase_button",
+        onTrailingClick = {
+            onSave(
+                WarungAction.Inventory.PostPurchase(
+                    supplierName = supplier,
+                    paymentStatus = paymentStatus,
+                    cashAccountId = selectedAccountId,
+                    items = draftItems.toList(),
+                    note = note,
+                ),
+            )
         },
-        confirmButton = {
-            Button(
-                onClick = { onSave(supplier, paymentStatus, selectedAccountId, draftItems.toList(), note) },
-                enabled = draftItems.isNotEmpty(),
+    ) {
+        OutlinedTextField(value = supplier, onValueChange = { supplier = it }, label = { Text("Nama Toko / Pasar") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+
+        ExposedDropdownMenuBox(expanded = ingExpanded, onExpandedChange = { ingExpanded = it }) {
+            OutlinedTextField(
+                value = selectedIng?.name ?: "Pilih Bahan",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Nama Bahan") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ingExpanded) },
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                modifier = Modifier.testTag("confirm_purchase_button"),
-            ) {
-                Text("Simpan Belanja")
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+            )
+            ExposedDropdownMenu(expanded = ingExpanded, onDismissRequest = { ingExpanded = false }) {
+                ingredients.forEach { ing ->
+                    DropdownMenuItem(
+                        text = { Text("${ing.name} (${ing.baseUnit})") },
+                        onClick = {
+                            selectedIng = ing
+                            ingExpanded = false
+                        },
+                    )
+                }
             }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
-    )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = qtyInput,
+                onValueChange = { qtyInput = it },
+                label = { Text("Jumlah (${selectedIng?.baseUnit ?: ""})") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = unitPriceInput,
+                onValueChange = { unitPriceInput = it.filter { c -> c.isDigit() } },
+                label = { Text("Harga / Satuan") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        SwiftButton(
+            label = "+ Tambah ke Daftar Belanja",
+            style = SwiftButtonStyle.TINTED,
+            fullWidth = true,
+            onClick = {
+                val ing = selectedIng ?: return@SwiftButton
+                val q = qtyInput.replace(',', '.').toBigDecimalOrNull() ?: return@SwiftButton
+                val p = unitPriceInput.toBigDecimalOrNull() ?: return@SwiftButton
+                if (q > BigDecimal.ZERO && p >= BigDecimal.ZERO) {
+                    draftItems.add(PurchaseItemDraft(ing, q, ing.baseUnit, BigDecimal.ONE, p))
+                    qtyInput = "1"
+                    unitPriceInput = ""
+                }
+            },
+        )
+
+        if (draftItems.isNotEmpty()) {
+            SwiftDivider()
+            draftItems.forEachIndexed { idx, item ->
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("${idx + 1}. ${item.ingredient.name} (${Formatters.formatStock(item.qty, item.unit)})", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
+                    Text(Formatters.formatRupiah(item.subtotal), style = MoneySmallStyle, color = colors.ink)
+                }
+            }
+            Text(
+                "Total: ${Formatters.formatRupiah(FinancialEngine.calculatePurchaseTotal(draftItems))}",
+                style = MoneySmallStyle,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.accent,
+            )
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = paymentStatus == "paid", onClick = { paymentStatus = "paid" }, shape = RoundedCornerShape(8.dp), label = { Text("Bayar Langsung") })
+            FilterChip(selected = paymentStatus == "unpaid", onClick = { paymentStatus = "unpaid" }, shape = RoundedCornerShape(8.dp), label = { Text("Bon (Bayar Nanti)") })
+        }
+
+        if (paymentStatus == "paid") {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                accountBalances.forEach { acc ->
+                    FilterChip(
+                        selected = selectedAccountId == acc.accountId,
+                        onClick = { selectedAccountId = acc.accountId },
+                        shape = RoundedCornerShape(8.dp),
+                        label = { Text(acc.name) },
+                    )
+                }
+            }
+        }
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+    }
 }
 
 @Composable
-private fun StockMovementsTab(state: WarungUiState) {
-    val ingMap = remember(state.ingredients) { state.ingredients.associateBy { it.id } }
-    if (state.stockMovements.isEmpty()) {
+private fun StockMovementsTab(
+    ingredients: List<Ingredient>,
+    stockMovements: List<StockMovement>,
+) {
+    val colors = MaterialTheme.warungColors
+    val ingMap = remember(ingredients) { ingredients.associateBy { it.id } }
+    if (stockMovements.isEmpty()) {
         EmptyStateView(
-            title = "Belum Ada Catatan Stok",
-            description = "Setiap belanja bahan, pemakaian dapur, atau penyesuaian stok akan tercatat di sini.",
+            title = "Belum Ada Catatan Bahan",
+            description = "Setiap belanja pasar, bahan dipakai masak, atau perubahan jumlah akan muncul di sini.",
             icon = Icons.Outlined.History,
             modifier = Modifier.padding(top = 12.dp),
         )
         return
     }
+    val layout = MaterialTheme.warungLayout
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
+        contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+        verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
         modifier = Modifier
             .fillMaxSize()
-            .background(PosSurface),
+            .background(colors.canvas),
     ) {
-        items(state.stockMovements, key = { it.id }) { mv ->
+        items(stockMovements, key = { it.id }) { mv ->
             val ing = ingMap[mv.ingredientId]
             val unit = ing?.baseUnit ?: ""
             val isPositive = mv.quantity > BigDecimal.ZERO
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            WarungCard(contentPadding = PaddingValues(horizontal = layout.cardPadding, vertical = layout.cardPaddingCompact)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            ing?.name ?: "Bahan",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.ink,
+                        )
+                        Text(
+                            "${mv.movementType.label}${if (mv.note.isNotBlank()) " • ${mv.note}" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.inkSecondary,
+                        )
+                        Text(
+                            Formatters.formatDisplayTimestamp(mv.createdAt),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
                     Text(
-                        ing?.name ?: "Bahan",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = PosInk,
-                    )
-                    Text(
-                        "${mv.movementType.label}${if (mv.note.isNotBlank()) " • ${mv.note}" else ""}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PosInkSecondary,
-                    )
-                    Text(
-                        Formatters.formatDisplayTimestamp(mv.createdAt),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = PosMuted,
+                        text = (if (isPositive) "+" else "") + Formatters.formatStock(mv.quantity, unit),
+                        style = MoneySmallStyle,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isPositive) colors.positive else colors.negative,
                     )
                 }
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    text = (if (isPositive) "+" else "") + Formatters.formatStock(mv.quantity, unit),
-                    style = MoneySmallStyle,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isPositive) PosPositive else PosNegative,
-                )
             }
-            PosHairlineDivider(startIndent = 16.dp)
         }
     }
 }

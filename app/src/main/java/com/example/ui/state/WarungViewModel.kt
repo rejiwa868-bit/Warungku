@@ -9,31 +9,13 @@ import com.example.core.ValidationResult
 import com.example.data.local.AppMode
 import com.example.data.local.LocalInteractiveWarungStore
 import com.example.data.local.SessionStore
-import com.example.data.remote.CompleteSaleResponse
 import com.example.data.repository.WarungDataSource
 import com.example.data.repository.WarungRepository
-import com.example.domain.AuditLogEntry
-import com.example.domain.BusinessSettings
-import com.example.domain.CartItem
-import com.example.domain.CashAccountBalance
-import com.example.domain.CashClosing
-import com.example.domain.CashTransaction
-import com.example.domain.ExpenseCategory
-import com.example.domain.ExpenseRecord
-import com.example.domain.FinancialReport
 import com.example.domain.Ingredient
-import com.example.domain.IngredientCategory
-import com.example.domain.MenuCategory
 import com.example.domain.MenuItem
-import com.example.domain.MenuRecipeItem
-import com.example.domain.PaymentMethod
 import com.example.domain.PaymentSplit
 import com.example.domain.PurchaseItemDraft
-import com.example.domain.PurchaseRecord
-import com.example.domain.QrisSettlement
-import com.example.domain.SaleRecord
 import com.example.domain.StaffProfile
-import com.example.domain.StockMovement
 import com.example.domain.StockMovementType
 import com.example.domain.UserRole
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,82 +26,16 @@ import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.util.UUID
 
-enum class ReportPeriod(val label: String) {
-    TODAY("Hari Ini"),
-    WEEK("7 Hari"),
-    MONTH("Bulan Ini"),
-}
-
-data class WarungUiState(
-    val isBootstrapping: Boolean = true,
-    val appMode: AppMode = AppMode.LOCAL_PREVIEW,
-    val isSupabaseConfigured: Boolean = true,
-    val hasCloudSession: Boolean = false,
-    val cloudEmail: String = "",
-    val staffProfiles: List<StaffProfile> = emptyList(),
-    val activeStaff: StaffProfile? = null,
-    val isAuthBusy: Boolean = false,
-    val authError: String? = null,
-    val pinError: String? = null,
-    val pinLockRemainingSeconds: Int = 0,
-    val isDataLoading: Boolean = false,
-    val dataError: String? = null,
-    val actionInFlight: Boolean = false,
-    val snackbarMessage: String? = null,
-    val snackbarIsError: Boolean = false,
-
-    // Master & Financial State
-    val businessSettings: BusinessSettings? = null,
-    val accountBalances: List<CashAccountBalance> = emptyList(),
-    val menuCategories: List<MenuCategory> = emptyList(),
-    val menus: List<MenuItem> = emptyList(),
-    val menuRecipes: List<MenuRecipeItem> = emptyList(),
-    val ingredientCategories: List<IngredientCategory> = emptyList(),
-    val ingredients: List<Ingredient> = emptyList(),
-    val expenseCategories: List<ExpenseCategory> = emptyList(),
-
-    // Operational State
-    val sales: List<SaleRecord> = emptyList(),
-    val stockMovements: List<StockMovement> = emptyList(),
-    val purchases: List<PurchaseRecord> = emptyList(),
-    val expenses: List<ExpenseRecord> = emptyList(),
-    val cashTransactions: List<CashTransaction> = emptyList(),
-    val qrisSettlements: List<QrisSettlement> = emptyList(),
-    val cashClosings: List<CashClosing> = emptyList(),
-    val auditLogs: List<AuditLogEntry> = emptyList(),
-
-    // Dashboard & Reports
-    val todayReport: FinancialReport? = null,
-    val periodReport: FinancialReport? = null,
-    val selectedPeriod: ReportPeriod = ReportPeriod.TODAY,
-    val customStartDate: String = Formatters.todayJakartaDate(),
-    val customEndDate: String = Formatters.todayJakartaDate(),
-
-    // POS Cart State
-    val selectedMenuCategoryId: String? = null,
-    val cartItems: List<CartItem> = emptyList(),
-    val orderDiscount: BigDecimal = BigDecimal.ZERO,
-    val orderNote: String = "",
-    val idempotencyKey: String = UUID.randomUUID().toString(),
-    val lastCompletedSale: CompleteSaleResponse? = null,
-    val lastCompletedReceiptItems: List<CartItem> = emptyList(),
-    val lastCompletedPayments: List<PaymentSplit> = emptyList(),
-) {
-    val isPreviewMode: Boolean get() = appMode == AppMode.LOCAL_PREVIEW
-}
-
-class WarungViewModel(application: Application) : AndroidViewModel(application) {
+class WarungViewModel(application: Application) : AndroidViewModel(application), WarungStore {
     private val sessionStore = SessionStore(application.applicationContext)
     private val localStore = LocalInteractiveWarungStore(application.applicationContext)
     private val cloudRepository = WarungRepository(sessionStore)
 
+    private val _state = MutableStateFlow(WarungAppState())
+    override val state: StateFlow<WarungAppState> = _state.asStateFlow()
+
     private fun activeDataSource(): WarungDataSource =
-        if (_uiState.value.isPreviewMode) localStore else cloudRepository
-
-    private val _uiState = MutableStateFlow(WarungUiState())
-    val uiState: StateFlow<WarungUiState> = _uiState.asStateFlow()
-
-    private var failedPinAttempts = 0
+        if (_state.value.session.isPreviewMode) localStore else cloudRepository
 
     init {
         bootstrap()
@@ -128,229 +44,162 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
     private fun bootstrap() {
         viewModelScope.launch {
             val configured = cloudRepository.isSupabaseConfigured()
-            startLocalPreviewSession(preferredStaffId = "u-warung", configured = configured)
-        }
-    }
-
-    private suspend fun startLocalPreviewSession(preferredStaffId: String, configured: Boolean) {
-        val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
-        val resolved = StaffProfile(
-            id = staffList.firstOrNull()?.id ?: "u-warung",
-            name = "Warung Tiga Siti",
-            email = "",
-            phone = "",
-            role = UserRole.OWNER,
-            isActive = true,
-        )
-        sessionStore.saveActiveStaff(resolved)
-        _uiState.update {
-            it.copy(
-                isBootstrapping = false,
-                appMode = AppMode.LOCAL_PREVIEW,
-                isSupabaseConfigured = configured,
-                hasCloudSession = false,
-                staffProfiles = staffList,
-                activeStaff = resolved,
-                authError = null,
-                pinError = null,
-                dataError = null,
+            val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
+            val resolved = StaffProfile(
+                id = staffList.firstOrNull()?.id ?: "u-warung",
+                name = "Warung Tiga Siti",
+                email = "",
+                phone = "",
+                role = UserRole.OWNER,
+                isActive = true,
             )
-        }
-        refreshAllData()
-    }
-
-    fun clearSnackbar() {
-        _uiState.update { it.copy(snackbarMessage = null, snackbarIsError = false) }
-    }
-
-    fun notifyUser(msg: String, isError: Boolean = false) {
-        _uiState.update { it.copy(snackbarMessage = msg, snackbarIsError = isError) }
-    }
-
-    private fun showSuccess(msg: String) {
-        _uiState.update { it.copy(snackbarMessage = msg, snackbarIsError = false) }
-    }
-
-    private fun showError(msg: String) {
-        _uiState.update { it.copy(snackbarMessage = msg, snackbarIsError = true) }
-    }
-
-    fun signInCloud(email: String, password: String) {
-        if (email.isBlank() || !email.contains("@")) {
-            _uiState.update { it.copy(authError = "Masukkan email akun Supabase yang valid.") }
-            return
-        }
-        if (password.length < 6) {
-            _uiState.update { it.copy(authError = "Kata sandi minimal 6 karakter.") }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthBusy = true, authError = null) }
-            cloudRepository.signInCloud(email, password)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            isAuthBusy = false,
-                            hasCloudSession = true,
-                            cloudEmail = email.trim(),
-                            activeStaff = null,
-                        )
-                    }
-                    loadStaffProfiles()
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(isAuthBusy = false, authError = err.message ?: "Gagal masuk ke Supabase.")
-                    }
-                }
-        }
-    }
-
-    fun loadStaffProfiles() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthBusy = true, pinError = null) }
-            activeDataSource().listStaffProfiles()
-                .onSuccess { list ->
-                    _uiState.update { it.copy(isAuthBusy = false, staffProfiles = list) }
-                }
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(isAuthBusy = false, pinError = err.message ?: "Gagal memuat daftar staf.")
-                    }
-                }
-        }
-    }
-
-    fun verifyStaffPin(staffId: String, pin: String) {
-        if (pin.length != 4 || pin.any { !it.isDigit() }) {
-            _uiState.update { it.copy(pinError = "PIN harus 4 digit angka.") }
-            return
-        }
-        if (failedPinAttempts >= 5) {
-            _uiState.update { it.copy(pinError = "Terlalu banyak percobaan PIN gagal. Silakan login ulang.") }
-            return
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(isAuthBusy = true, pinError = null) }
-            cloudRepository.verifyAndSwitchStaff(staffId, pin)
-                .onSuccess { staff ->
-                    failedPinAttempts = 0
-                    _uiState.update { it.copy(isAuthBusy = false, activeStaff = staff, pinError = null) }
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    failedPinAttempts += 1
-                    _uiState.update {
-                        it.copy(
-                            isAuthBusy = false,
-                            pinError = err.message ?: "PIN tidak sesuai.",
-                        )
-                    }
-                }
-        }
-    }
-
-    fun switchRoleQuick(staff: StaffProfile) {
-        viewModelScope.launch {
-            sessionStore.saveActiveStaff(staff)
-            _uiState.update { it.copy(activeStaff = staff, pinError = null) }
-            showSuccess("Peran aktif: ${staff.name} (${staff.role.label})")
+            sessionStore.saveActiveStaff(resolved)
+            _state.update {
+                it.copy(
+                    session = it.session.copy(
+                        isBootstrapping = false,
+                        appMode = AppMode.LOCAL_PREVIEW,
+                        isSupabaseConfigured = configured,
+                        hasCloudSession = false,
+                        staffProfiles = staffList,
+                        activeStaff = resolved,
+                        authError = null,
+                        pinError = null,
+                    ),
+                    feedback = it.feedback.copy(dataError = null),
+                )
+            }
             refreshAllData()
         }
     }
 
-    fun requestStaffSwitch() {
-        viewModelScope.launch {
-            sessionStore.clearStaffSelection()
-            _uiState.update { it.copy(activeStaff = null, pinError = null) }
-            loadStaffProfiles()
+    override fun send(action: WarungAction) {
+        when (action) {
+            is WarungAction.Pos.SelectCategory ->
+                _state.update { it.copy(pos = it.pos.copy(selectedMenuCategoryId = action.categoryId)) }
+            is WarungAction.Pos.AddToCart -> addToCart(action.menu)
+            is WarungAction.Pos.UpdateCartQty -> updateCartItemQty(action.menuId, action.delta)
+            is WarungAction.Pos.UpdateCartItemDiscount -> updateCartItemDiscount(action.menuId, action.discount)
+            is WarungAction.Pos.UpdateOrderDiscount ->
+                _state.update { it.copy(pos = it.pos.copy(orderDiscount = action.discount.max(BigDecimal.ZERO))) }
+            is WarungAction.Pos.UpdateOrderNote ->
+                _state.update { it.copy(pos = it.pos.copy(orderNote = action.note)) }
+            WarungAction.Pos.ClearCart -> clearCart()
+            is WarungAction.Pos.CompleteSale -> completeSale(action.payments)
+            WarungAction.Pos.DismissReceipt -> dismissReceipt()
+            is WarungAction.Pos.VoidSale -> voidSale(action.saleId, action.reason)
+            is WarungAction.Pos.UpdateSale -> updateSale(
+                action.saleId,
+                action.items,
+                action.orderDiscount,
+                action.payments,
+                action.note,
+            )
+
+            is WarungAction.Inventory.AdjustStock ->
+                adjustStock(action.ingredient, action.movementType, action.quantity, action.note)
+            is WarungAction.Inventory.SaveIngredient ->
+                saveIngredient(
+                    action.existingId,
+                    action.categoryId,
+                    action.name,
+                    action.baseUnit,
+                    action.minimumStock,
+                    action.averageCost,
+                )
+            is WarungAction.Inventory.PostPurchase ->
+                postPurchase(
+                    action.supplierName,
+                    action.paymentStatus,
+                    action.cashAccountId,
+                    action.items,
+                    action.note,
+                )
+            is WarungAction.Inventory.SettlePurchasePayable ->
+                settlePurchasePayable(action.purchaseId, action.cashAccountId)
+            is WarungAction.Inventory.SaveMenu ->
+                saveMenu(
+                    action.existingId,
+                    action.categoryId,
+                    action.name,
+                    action.price,
+                    action.costEstimate,
+                    action.isActive,
+                    action.imageUrl,
+                )
+            is WarungAction.Inventory.DeleteMenu -> deleteMenu(action.menuId, action.menuName)
+            is WarungAction.Inventory.CreateMenuCategory -> createMenuCategory(action.name)
+            is WarungAction.Inventory.AddRecipeIngredient ->
+                addRecipeIngredient(action.menuId, action.ingredientId, action.qtyRequired)
+            is WarungAction.Inventory.DeleteRecipeIngredient -> deleteRecipeIngredient(action.recipeItemId)
+
+            is WarungAction.Finance.PostExpense ->
+                postExpense(
+                    action.categoryId,
+                    action.amount,
+                    action.paymentMethod,
+                    action.cashAccountId,
+                    action.note,
+                    action.receiptUrl,
+                )
+            is WarungAction.Finance.CloseCashDay ->
+                closeCashDay(
+                    action.expectedCash,
+                    action.actualBalances,
+                    action.actualCashInput,
+                    action.note,
+                )
+
+            is WarungAction.Reports.SelectPeriod -> selectReportPeriod(action.period)
+            is WarungAction.Reports.UpdateBusinessSettings ->
+                updateBusinessSettings(action.name, action.address, action.autoDeductRecipeStock)
+            WarungAction.Reports.ResetPreviewData -> resetPreviewData()
+
+            WarungAction.System.RefreshAll -> refreshAllData()
+            is WarungAction.System.NotifyUser -> updateSnackbar(action.message, action.isError)
+            WarungAction.System.ClearSnackbar ->
+                _state.update { it.copy(feedback = it.feedback.copy(snackbarMessage = null, snackbarIsError = false)) }
         }
     }
 
-    fun resetPreviewData() {
-        if (!_uiState.value.isPreviewMode) return
+    private fun updateSnackbar(msg: String, isError: Boolean) {
+        _state.update { it.copy(feedback = it.feedback.copy(snackbarMessage = msg, snackbarIsError = isError)) }
+    }
+
+    private fun showSuccess(msg: String) = updateSnackbar(msg, isError = false)
+    private fun showError(msg: String) = updateSnackbar(msg, isError = true)
+
+    private inline fun <T> launchMutation(
+        errorFallback: String,
+        crossinline block: suspend () -> Result<T>,
+        crossinline onSuccess: (WarungAppState, T) -> Pair<WarungAppState, String>,
+    ) {
         viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            localStore.resetToSeed()
-                .onSuccess {
-                    val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
-                    val owner = staffList.firstOrNull { it.role == UserRole.OWNER } ?: staffList.firstOrNull()
-                    if (owner != null) sessionStore.saveActiveStaff(owner)
-                    _uiState.update {
-                        it.copy(
-                            actionInFlight = false,
-                            staffProfiles = staffList,
-                            activeStaff = owner ?: it.activeStaff,
-                            cartItems = emptyList(),
-                            orderDiscount = BigDecimal.ZERO,
-                            orderNote = "",
-                            idempotencyKey = UUID.randomUUID().toString(),
-                            lastCompletedSale = null,
-                        )
+            _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = true)) }
+            block()
+                .onSuccess { value ->
+                    var message = ""
+                    _state.update { current ->
+                        val (updated, msg) = onSuccess(current, value)
+                        message = msg
+                        updated.copy(feedback = updated.feedback.copy(actionInFlight = false))
                     }
-                    showSuccess("Data preview berhasil direset ke kondisi awal.")
+                    if (message.isNotBlank()) showSuccess(message)
                     refreshAllData()
                 }
                 .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal mereset data preview.")
+                    _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = false)) }
+                    showError(err.message ?: errorFallback)
                 }
         }
     }
 
-    fun enableCloudMode() {
-        val configured = cloudRepository.isSupabaseConfigured()
-        _uiState.value = WarungUiState(
-            isBootstrapping = false,
-            appMode = AppMode.SUPABASE_CLOUD,
-            isSupabaseConfigured = configured,
-            hasCloudSession = false,
-            cloudEmail = "",
-        )
-        viewModelScope.launch {
-            sessionStore.switchMode(AppMode.SUPABASE_CLOUD, clearStaff = true)
-            cloudRepository.hydrateTokenFromStore()
-            val stored = sessionStore.current()
-            val hasSession = stored.hasCloudSession && configured
-            if (hasSession) {
-                _uiState.update {
-                    it.copy(
-                        hasCloudSession = true,
-                        cloudEmail = stored.cloudEmail,
-                    )
-                }
-                loadStaffProfiles()
-            }
-        }
-    }
-
-    fun enableLocalPreviewMode() {
-        viewModelScope.launch {
-            sessionStore.switchMode(AppMode.LOCAL_PREVIEW, clearStaff = true)
-            failedPinAttempts = 0
-            startLocalPreviewSession(preferredStaffId = "", configured = cloudRepository.isSupabaseConfigured())
-        }
-    }
-
-    fun signOutCloud() {
-        viewModelScope.launch {
-            cloudRepository.signOutCloud()
-            failedPinAttempts = 0
-            _uiState.value = WarungUiState(
-                isBootstrapping = false,
-                appMode = AppMode.SUPABASE_CLOUD,
-                isSupabaseConfigured = cloudRepository.isSupabaseConfigured(),
-                hasCloudSession = false,
-            )
-        }
-    }
-
-    fun refreshAllData() {
-        val current = _uiState.value
-        if (!current.isPreviewMode && !current.hasCloudSession) return
+    private fun refreshAllData() {
+        val current = _state.value
+        if (!current.session.isPreviewMode && !current.session.hasCloudSession) return
         val ds = activeDataSource()
         viewModelScope.launch {
-            _uiState.update { it.copy(isDataLoading = true, dataError = null) }
+            _state.update { it.copy(feedback = it.feedback.copy(isDataLoading = true, dataError = null)) }
             try {
                 val settings = ds.getBusinessSettings().getOrNull()
                 val balances = ds.getAccountBalances().getOrThrow()
@@ -370,129 +219,132 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
                 val today = Formatters.todayJakartaDate()
                 val todayRep = ds.getFinancialReport(today, today).getOrNull()
 
-                val st = _uiState.value
-                val periodRep = if (st.customStartDate == today && st.customEndDate == today) {
+                val reportSlice = _state.value.reports
+                val periodRep = if (reportSlice.customStartDate == today && reportSlice.customEndDate == today) {
                     todayRep
                 } else {
-                    ds.getFinancialReport(st.customStartDate, st.customEndDate).getOrNull()
+                    ds.getFinancialReport(reportSlice.customStartDate, reportSlice.customEndDate).getOrNull()
                 }
-
                 val auditLogs = ds.getAuditLogs().getOrDefault(emptyList())
 
-                _uiState.update {
-                    it.copy(
-                        isDataLoading = false,
-                        dataError = null,
-                        businessSettings = settings,
-                        accountBalances = balances,
-                        menuCategories = menuCats,
-                        menus = menus,
-                        menuRecipes = recipes,
-                        ingredientCategories = ingCats,
-                        ingredients = ingredients,
-                        expenseCategories = expCats,
-                        sales = sales,
-                        stockMovements = movements,
-                        purchases = purchases,
-                        expenses = expenses,
-                        cashTransactions = cashTx,
-                        qrisSettlements = settlements,
-                        cashClosings = closings,
-                        todayReport = todayRep,
-                        periodReport = periodRep,
-                        auditLogs = auditLogs,
+                _state.update { st ->
+                    st.copy(
+                        session = st.session.copy(businessSettings = settings),
+                        catalog = st.catalog.copy(
+                            menuCategories = menuCats,
+                            menus = menus,
+                            menuRecipes = recipes,
+                            ingredientCategories = ingCats,
+                            ingredients = ingredients,
+                            expenseCategories = expCats,
+                        ),
+                        operations = st.operations.copy(
+                            accountBalances = balances,
+                            sales = sales,
+                            stockMovements = movements,
+                            purchases = purchases,
+                            expenses = expenses,
+                            cashTransactions = cashTx,
+                            qrisSettlements = settlements,
+                            cashClosings = closings,
+                            auditLogs = auditLogs,
+                        ),
+                        reports = st.reports.copy(
+                            todayReport = todayRep,
+                            periodReport = periodRep,
+                        ),
+                        feedback = st.feedback.copy(
+                            isDataLoading = false,
+                            dataError = null,
+                        ),
                     )
                 }
             } catch (ex: Exception) {
-                _uiState.update {
+                _state.update {
                     it.copy(
-                        isDataLoading = false,
-                        dataError = ex.message ?: "Gagal memuat data operasional warung.",
+                        feedback = it.feedback.copy(
+                            isDataLoading = false,
+                            dataError = ex.message ?: "Gagal membuka catatan warung.",
+                        ),
                     )
                 }
             }
         }
     }
 
-    // --- POS Cart Actions ---
-    fun selectMenuCategory(categoryId: String?) {
-        _uiState.update { it.copy(selectedMenuCategoryId = categoryId) }
-    }
-
-    fun addToCart(menu: MenuItem) {
-        _uiState.update { state ->
-            val current = state.cartItems.toMutableList()
-            val idx = current.indexOfFirst { it.menu.id == menu.id }
+    private fun addToCart(menu: MenuItem) {
+        _state.update { current ->
+            val updatedItems = current.pos.cartItems.toMutableList()
+            val idx = updatedItems.indexOfFirst { it.menu.id == menu.id }
             if (idx >= 0) {
-                current[idx] = current[idx].copy(qty = current[idx].qty + 1)
+                updatedItems[idx] = updatedItems[idx].copy(qty = updatedItems[idx].qty + 1)
             } else {
-                current.add(CartItem(menu = menu, qty = 1))
+                updatedItems.add(com.example.domain.CartItem(menu = menu, qty = 1))
             }
-            state.copy(cartItems = current, lastCompletedSale = null)
+            current.copy(pos = current.pos.copy(cartItems = updatedItems, lastCompletedSale = null))
         }
     }
 
-    fun updateCartItemQty(menuId: String, delta: Int) {
-        _uiState.update { state ->
-            val updated = state.cartItems.mapNotNull { item ->
-                if (item.menu.id != menuId) item
-                else {
+    private fun updateCartItemQty(menuId: String, delta: Int) {
+        _state.update { current ->
+            val updated = current.pos.cartItems.mapNotNull { item ->
+                if (item.menu.id != menuId) {
+                    item
+                } else {
                     val newQty = item.qty + delta
                     if (newQty <= 0) null else item.copy(qty = newQty)
                 }
             }
-            state.copy(cartItems = updated)
+            current.copy(pos = current.pos.copy(cartItems = updated))
         }
     }
 
-    fun updateCartItemDiscount(menuId: String, discount: BigDecimal) {
-        _uiState.update { state ->
-            val updated = state.cartItems.map { item ->
+    private fun updateCartItemDiscount(menuId: String, discount: BigDecimal) {
+        _state.update { current ->
+            val updated = current.pos.cartItems.map { item ->
                 if (item.menu.id == menuId) {
                     val safeDisc = discount.max(BigDecimal.ZERO).min(item.lineGross)
                     item.copy(itemDiscount = safeDisc)
-                } else item
+                } else {
+                    item
+                }
             }
-            state.copy(cartItems = updated)
+            current.copy(pos = current.pos.copy(cartItems = updated))
         }
     }
 
-    fun updateOrderDiscount(discount: BigDecimal) {
-        _uiState.update { it.copy(orderDiscount = discount.max(BigDecimal.ZERO)) }
-    }
-
-    fun updateOrderNote(note: String) {
-        _uiState.update { it.copy(orderNote = note) }
-    }
-
-    fun clearCart() {
-        _uiState.update {
+    private fun clearCart() {
+        _state.update {
             it.copy(
-                cartItems = emptyList(),
-                orderDiscount = BigDecimal.ZERO,
-                orderNote = "",
-                idempotencyKey = UUID.randomUUID().toString(),
+                pos = it.pos.copy(
+                    cartItems = emptyList(),
+                    orderDiscount = BigDecimal.ZERO,
+                    orderNote = "",
+                    idempotencyKey = UUID.randomUUID().toString(),
+                ),
             )
         }
     }
 
-    fun dismissReceipt() {
-        _uiState.update {
+    private fun dismissReceipt() {
+        _state.update {
             it.copy(
-                lastCompletedSale = null,
-                lastCompletedReceiptItems = emptyList(),
-                lastCompletedPayments = emptyList(),
+                pos = it.pos.copy(
+                    lastCompletedSale = null,
+                    lastCompletedReceiptItems = emptyList(),
+                    lastCompletedPayments = emptyList(),
+                ),
             )
         }
     }
 
-    fun completeSale(payments: List<PaymentSplit>) {
-        val state = _uiState.value
-        val staff = state.activeStaff ?: return showError("Pilih staf aktif terlebih dahulu.")
-        if (state.cartItems.isEmpty()) return showError("Keranjang masih kosong.")
-        if (state.actionInFlight) return
+    private fun completeSale(payments: List<PaymentSplit>) {
+        val current = _state.value
+        val staff = current.session.activeStaff ?: return showError("Pilih staf aktif terlebih dahulu.")
+        if (current.pos.cartItems.isEmpty()) return showError("Keranjang masih kosong.")
+        if (current.feedback.actionInFlight) return
 
-        val totals = FinancialEngine.calculateCartTotals(state.cartItems, state.orderDiscount)
+        val totals = FinancialEngine.calculateCartTotals(current.pos.cartItems, current.pos.orderDiscount)
         when (val validation = FinancialEngine.validateSplitPayments(totals.netTotal, payments)) {
             is ValidationResult.Invalid -> {
                 showError(validation.reason)
@@ -501,20 +353,22 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
             ValidationResult.Valid -> Unit
         }
 
-        val snapshotItems = state.cartItems
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().completeSale(
-                userId = staff.id,
-                idempotencyKey = state.idempotencyKey,
-                items = state.cartItems,
-                orderDiscount = state.orderDiscount,
-                payments = payments,
-                note = state.orderNote,
-            ).onSuccess { resp ->
-                _uiState.update {
-                    it.copy(
-                        actionInFlight = false,
+        val snapshotItems = current.pos.cartItems
+        launchMutation(
+            errorFallback = "Gagal menyimpan jualan.",
+            block = {
+                activeDataSource().completeSale(
+                    userId = staff.id,
+                    idempotencyKey = current.pos.idempotencyKey,
+                    items = snapshotItems,
+                    orderDiscount = current.pos.orderDiscount,
+                    payments = payments,
+                    note = current.pos.orderNote,
+                )
+            },
+            onSuccess = { latest, resp ->
+                val next = latest.copy(
+                    pos = latest.pos.copy(
                         cartItems = emptyList(),
                         orderDiscount = BigDecimal.ZERO,
                         orderNote = "",
@@ -522,65 +376,74 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
                         lastCompletedSale = resp,
                         lastCompletedReceiptItems = snapshotItems,
                         lastCompletedPayments = payments,
-                    )
-                }
-                showSuccess("Transaksi ${resp.invoiceNumber} berhasil disimpan.")
-                refreshAllData()
-            }.onFailure { err ->
-                _uiState.update { it.copy(actionInFlight = false) }
-                showError(err.message ?: "Gagal menyelesaikan transaksi.")
-            }
-        }
+                    ),
+                )
+                next to "Jualan ${resp.invoiceNumber} disimpan."
+            },
+        )
     }
 
-    fun voidSale(saleId: String, reason: String) {
-        val actorId = _uiState.value.activeStaff?.id ?: "u-warung"
+    private fun voidSale(saleId: String, reason: String) {
+        val actorId = _state.value.session.activeStaff?.id ?: "u-warung"
         if (reason.trim().length < 3) {
-            return showError("Alasan pembatalan wajib diisi minimal 3 karakter.")
+            return showError("Isi alasan batal minimal 3 huruf.")
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().voidSale(saleId, actorId, reason)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Transaksi berhasil di-void dan jurnal kas telah dibalik.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal membatalkan transaksi.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal membatalkan jualan.",
+            block = { activeDataSource().voidSale(saleId, actorId, reason) },
+            onSuccess = { latest, _ -> latest to "Jualan dibatalkan & uang serta bahan sudah dikembalikan." },
+        )
     }
 
-    // --- Inventory, Purchase, Menu & Recipes ---
-    fun adjustStock(
+    private fun updateSale(
+        saleId: String,
+        items: List<com.example.domain.CartItem>,
+        orderDiscount: BigDecimal,
+        payments: List<PaymentSplit>,
+        note: String,
+    ) {
+        val actorId = _state.value.session.activeStaff?.id ?: "u-warung"
+        if (items.isEmpty()) return showError("Pesanan minimal harus punya 1 menu.")
+        val totals = FinancialEngine.calculateCartTotals(items, orderDiscount)
+        when (val validation = FinancialEngine.validateSplitPayments(totals.netTotal, payments)) {
+            is ValidationResult.Invalid -> return showError(validation.reason)
+            ValidationResult.Valid -> Unit
+        }
+        launchMutation(
+            errorFallback = "Gagal mengubah pesanan.",
+            block = { activeDataSource().updateSale(saleId, actorId, items, orderDiscount, payments, note) },
+            onSuccess = { latest, _ -> latest to "Pesanan diperbarui & catatan uang sudah disesuaikan." },
+        )
+    }
+
+    private fun adjustStock(
         ingredient: Ingredient,
         movementType: StockMovementType,
         quantity: BigDecimal,
         note: String,
     ) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
+        val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
         when (val validation = FinancialEngine.validateStockAdjustment(ingredient.currentStock, movementType, quantity, note)) {
             is ValidationResult.Invalid -> return showError(validation.reason)
             ValidationResult.Valid -> Unit
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().adjustStock(ingredient.id, staff.id, movementType, quantity, ingredient.averageCost, note)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Mutasi stok ${ingredient.name} tercatat.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal memperbarui stok.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal mengubah catatan bahan.",
+            block = {
+                activeDataSource().adjustStock(
+                    ingredient.id,
+                    staff.id,
+                    movementType,
+                    quantity,
+                    ingredient.averageCost,
+                    note,
+                )
+            },
+            onSuccess = { latest, _ -> latest to "Catatan bahan ${ingredient.name} disimpan." },
+        )
     }
 
-    fun saveIngredient(
+    private fun saveIngredient(
         existingId: String?,
         categoryId: String,
         name: String,
@@ -589,169 +452,123 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
         averageCost: BigDecimal,
     ) {
         if (name.isBlank() || baseUnit.isBlank()) {
-            return showError("Nama bahan dan satuan dasar wajib diisi.")
+            return showError("Nama bahan dan satuannya wajib diisi.")
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().saveIngredient(existingId, categoryId, name, baseUnit, minimumStock, averageCost)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Data bahan baku disimpan.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal menyimpan bahan baku.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal menyimpan bahan.",
+            block = { activeDataSource().saveIngredient(existingId, categoryId, name, baseUnit, minimumStock, averageCost) },
+            onSuccess = { latest, _ -> latest to "Bahan warung disimpan." },
+        )
     }
 
-    fun postPurchase(
+    private fun postPurchase(
         supplierName: String,
         paymentStatus: String,
         cashAccountId: String?,
         items: List<PurchaseItemDraft>,
         note: String,
     ) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (items.isEmpty()) return showError("Tambahkan minimal satu item pembelian.")
+        val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
+        if (items.isEmpty()) return showError("Tambahkan minimal satu bahan belanja.")
         if (paymentStatus == "paid" && cashAccountId.isNullOrBlank()) {
-            return showError("Pilih akun kas untuk pembelian lunas.")
+            return showError("Pilih pakai uang mana untuk bayar belanja.")
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().postPurchase(
-                userId = staff.id,
-                supplierName = supplierName,
-                purchaseDate = Formatters.todayJakartaDate(),
-                paymentStatus = paymentStatus,
-                cashAccountId = cashAccountId,
-                items = items,
-                note = note,
-            ).onSuccess {
-                _uiState.update { it.copy(actionInFlight = false) }
-                showSuccess("Pembelian bahan berhasil dicatat & stok bertambah.")
-                refreshAllData()
-            }.onFailure { err ->
-                _uiState.update { it.copy(actionInFlight = false) }
-                showError(err.message ?: "Gagal menyimpan pembelian.")
-            }
-        }
+        launchMutation(
+            errorFallback = "Gagal menyimpan belanja.",
+            block = {
+                activeDataSource().postPurchase(
+                    userId = staff.id,
+                    supplierName = supplierName,
+                    purchaseDate = Formatters.todayJakartaDate(),
+                    paymentStatus = paymentStatus,
+                    cashAccountId = cashAccountId,
+                    items = items,
+                    note = note,
+                )
+            },
+            onSuccess = { latest, _ -> latest to "Belanja disimpan & sisa bahan bertambah." },
+        )
     }
 
-    fun settlePurchasePayable(purchaseId: String, cashAccountId: String) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().settlePurchasePayable(purchaseId, staff.id, cashAccountId, "Pelunasan utang pembelian")
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Utang pembelian berhasil dilunasi.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal melunasi pembelian.")
-                }
-        }
+    private fun settlePurchasePayable(purchaseId: String, cashAccountId: String) {
+        val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
+        launchMutation(
+            errorFallback = "Gagal membayar bon belanja.",
+            block = { activeDataSource().settlePurchasePayable(purchaseId, staff.id, cashAccountId, "Bayar bon belanja") },
+            onSuccess = { latest, _ -> latest to "Bon belanja sudah dibayar lunas." },
+        )
     }
 
-    fun saveMenu(
+    private fun saveMenu(
         existingId: String?,
         categoryId: String,
         name: String,
         price: BigDecimal,
         costEstimate: BigDecimal,
         isActive: Boolean,
+        imageUrl: String?,
     ) {
         if (name.isBlank() || price < BigDecimal.ZERO) {
             return showError("Nama menu dan harga valid wajib diisi.")
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().saveMenu(existingId, categoryId, name, price, costEstimate, isActive)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Data menu berhasil disimpan.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal menyimpan menu.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal menyimpan menu.",
+            block = { activeDataSource().saveMenu(existingId, categoryId, name, price, costEstimate, isActive, imageUrl) },
+            onSuccess = { latest, _ -> latest to "Data menu berhasil disimpan." },
+        )
     }
 
-    fun createMenuCategory(name: String) {
+    private fun deleteMenu(menuId: String, menuName: String) {
+        launchMutation(
+            errorFallback = "Gagal menghapus menu.",
+            block = { activeDataSource().deleteMenu(menuId) },
+            onSuccess = { latest, _ ->
+                val cleanedCart = latest.pos.cartItems.filterNot { it.menu.id == menuId }
+                latest.copy(pos = latest.pos.copy(cartItems = cleanedCart)) to "Menu \"$menuName\" berhasil dihapus."
+            },
+        )
+    }
+
+    private fun createMenuCategory(name: String) {
         if (name.isBlank()) return showError("Nama kategori wajib diisi.")
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().createMenuCategory(name, _uiState.value.menuCategories.size + 1)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Kategori menu ditambahkan.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal menambah kategori.")
-                }
-        }
+        val nextSortOrder = _state.value.catalog.menuCategories.size + 1
+        launchMutation(
+            errorFallback = "Gagal menambah kategori.",
+            block = { activeDataSource().createMenuCategory(name, nextSortOrder) },
+            onSuccess = { latest, _ -> latest to "Kategori menu ditambahkan." },
+        )
     }
 
-    fun addRecipeIngredient(menuId: String, ingredientId: String, qtyRequired: BigDecimal) {
-        if (qtyRequired <= BigDecimal.ZERO) return showError("Takaran resep harus lebih dari 0.")
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().addMenuRecipeItem(menuId, ingredientId, qtyRequired)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Komposisi resep ditambahkan.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal menambah komposisi resep.")
-                }
-        }
+    private fun addRecipeIngredient(menuId: String, ingredientId: String, qtyRequired: BigDecimal) {
+        if (qtyRequired <= BigDecimal.ZERO) return showError("Takaran masak harus lebih dari 0.")
+        launchMutation(
+            errorFallback = "Gagal menambah takaran bahan.",
+            block = { activeDataSource().addMenuRecipeItem(menuId, ingredientId, qtyRequired) },
+            onSuccess = { latest, _ -> latest to "Takaran bahan ditambahkan." },
+        )
     }
 
-    fun deleteRecipeIngredient(recipeItemId: String) {
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().deleteMenuRecipeItem(recipeItemId)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Komposisi resep dihapus.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal menghapus komposisi resep.")
-                }
-        }
+    private fun deleteRecipeIngredient(recipeItemId: String) {
+        launchMutation(
+            errorFallback = "Gagal menghapus takaran bahan.",
+            block = { activeDataSource().deleteMenuRecipeItem(recipeItemId) },
+            onSuccess = { latest, _ -> latest to "Takaran bahan dihapus." },
+        )
     }
 
-    fun updateBusinessSettings(name: String, address: String, autoDeductRecipeStock: Boolean) {
-        val current = _uiState.value.businessSettings ?: return
+    private fun updateBusinessSettings(name: String, address: String, autoDeductRecipeStock: Boolean) {
+        val current = _state.value.session.businessSettings ?: return
         if (name.isBlank()) return showError("Nama warung tidak boleh kosong.")
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().updateBusinessSettings(current.id, name.trim(), address.trim(), autoDeductRecipeStock)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Pengaturan warung diperbarui.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal memperbarui pengaturan.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal memperbarui info warung.",
+            block = {
+                activeDataSource().updateBusinessSettings(current.id, name.trim(), address.trim(), autoDeductRecipeStock)
+            },
+            onSuccess = { latest, _ -> latest to "Info warung diperbarui." },
+        )
     }
 
-    // --- Finance, QRIS Settlement & Cash Closing ---
-    fun postExpense(
+    private fun postExpense(
         categoryId: String,
         amount: BigDecimal,
         paymentMethod: String,
@@ -759,121 +576,92 @@ class WarungViewModel(application: Application) : AndroidViewModel(application) 
         note: String,
         receiptUrl: String?,
     ) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (amount <= BigDecimal.ZERO) return showError("Nominal harus lebih dari Rp0.")
+        val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
+        if (amount <= BigDecimal.ZERO) return showError("Jumlah uang harus lebih dari Rp0.")
         if (paymentMethod != "payable" && cashAccountId.isNullOrBlank()) {
-            return showError("Pilih akun kas sumber pembayaran.")
+            return showError("Pilih sumber uangnya.")
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().postExpense(
-                userId = staff.id,
-                categoryId = categoryId,
-                amount = amount,
-                paymentMethod = paymentMethod,
-                cashAccountId = cashAccountId,
-                expenseDate = Formatters.todayJakartaDate(),
-                note = note,
-                receiptUrl = receiptUrl,
-            ).onSuccess {
-                _uiState.update { it.copy(actionInFlight = false) }
-                showSuccess("Catatan keuangan berhasil disimpan.")
-                refreshAllData()
-            }.onFailure { err ->
-                _uiState.update { it.copy(actionInFlight = false) }
-                showError(err.message ?: "Gagal menyimpan catatan keuangan.")
-            }
-        }
+        launchMutation(
+            errorFallback = "Gagal menyimpan catatan uang.",
+            block = {
+                activeDataSource().postExpense(
+                    userId = staff.id,
+                    categoryId = categoryId,
+                    amount = amount,
+                    paymentMethod = paymentMethod,
+                    cashAccountId = cashAccountId,
+                    expenseDate = Formatters.todayJakartaDate(),
+                    note = note,
+                    receiptUrl = receiptUrl,
+                )
+            },
+            onSuccess = { latest, _ -> latest to "Catatan uang disimpan." },
+        )
     }
 
-    fun transferCash(fromId: String, toId: String, amount: BigDecimal, note: String) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (fromId == toId) return showError("Akun asal dan tujuan harus berbeda.")
-        if (amount <= BigDecimal.ZERO) return showError("Nominal transfer harus lebih dari Rp0.")
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().transferCash(staff.id, fromId, toId, amount, note)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Transfer antar akun kas berhasil dicatat.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal melakukan transfer kas.")
-                }
-        }
-    }
-
-    fun settleQris(
-        sourceQrisAccountId: String,
-        destAccountId: String,
-        grossAmount: BigDecimal,
-        feeAmount: BigDecimal,
-        referenceNumber: String,
+    private fun closeCashDay(
+        expectedCash: BigDecimal,
+        actualBalances: Map<String, BigDecimal>,
+        actualCashInput: BigDecimal,
         note: String,
     ) {
-        val staff = _uiState.value.activeStaff ?: return showError("Sesi staf tidak ditemukan.")
-        if (grossAmount <= BigDecimal.ZERO || feeAmount < BigDecimal.ZERO || grossAmount <= feeAmount) {
-            return showError("Nominal pencairan Qris atau potongan biaya tidak valid.")
-        }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().settleQris(
-                userId = staff.id,
-                sourceQrisAccountId = sourceQrisAccountId,
-                destAccountId = destAccountId,
-                grossAmount = grossAmount,
-                feeAmount = feeAmount,
-                referenceNumber = referenceNumber,
-                note = note,
-            ).onSuccess {
-                _uiState.update { it.copy(actionInFlight = false) }
-                showSuccess("Pencairan Qris berhasil disimpan.")
-                refreshAllData()
-            }.onFailure { err ->
-                _uiState.update { it.copy(actionInFlight = false) }
-                showError(err.message ?: "Gagal mencatat pencairan Qris.")
-            }
-        }
-    }
-
-    fun closeCashDay(expectedCash: BigDecimal, actualBalances: Map<String, BigDecimal>, actualCashInput: BigDecimal, note: String) {
-        val actorId = _uiState.value.activeStaff?.id ?: "u-warung"
+        val actorId = _state.value.session.activeStaff?.id ?: "u-warung"
         val (_, validation) = FinancialEngine.calculateCashClosingDifference(expectedCash, actualCashInput, note)
         if (validation is ValidationResult.Invalid) {
             return showError(validation.reason)
         }
-        viewModelScope.launch {
-            _uiState.update { it.copy(actionInFlight = true) }
-            activeDataSource().closeCashDay(actorId, Formatters.todayJakartaDate(), actualBalances, note)
-                .onSuccess {
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showSuccess("Tutup kas harian berhasil disimpan.")
-                    refreshAllData()
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(actionInFlight = false) }
-                    showError(err.message ?: "Gagal melakukan tutup kas.")
-                }
-        }
+        launchMutation(
+            errorFallback = "Gagal menyimpan hitungan laci.",
+            block = { activeDataSource().closeCashDay(actorId, Formatters.todayJakartaDate(), actualBalances, note) },
+            onSuccess = { latest, _ -> latest to "Hitungan laci hari ini disimpan." },
+        )
     }
 
-    // --- Reports ---
-    fun selectReportPeriod(period: ReportPeriod) {
+    private fun selectReportPeriod(period: ReportPeriod) {
         val today = Formatters.todayJakartaDate()
         val start = when (period) {
             ReportPeriod.TODAY -> today
             ReportPeriod.WEEK -> Formatters.daysAgoJakartaDate(6)
             ReportPeriod.MONTH -> Formatters.startOfMonthJakartaDate()
         }
-        _uiState.update {
-            it.copy(selectedPeriod = period, customStartDate = start, customEndDate = today)
+        _state.update {
+            it.copy(reports = it.reports.copy(selectedPeriod = period, customStartDate = start, customEndDate = today))
         }
         viewModelScope.launch {
             activeDataSource().getFinancialReport(start, today)
-                .onSuccess { rep -> _uiState.update { it.copy(periodReport = rep) } }
-                .onFailure { err -> showError(err.message ?: "Gagal memuat laporan periode.") }
+                .onSuccess { rep ->
+                    _state.update { it.copy(reports = it.reports.copy(periodReport = rep)) }
+                }
+                .onFailure { err -> showError(err.message ?: "Gagal memuat catatan.") }
+        }
+    }
+
+    private fun resetPreviewData() {
+        if (!_state.value.session.isPreviewMode) return
+        viewModelScope.launch {
+            _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = true)) }
+            localStore.resetToSeed()
+                .onSuccess {
+                    val staffList = localStore.listStaffProfiles().getOrDefault(emptyList())
+                    val owner = staffList.firstOrNull { it.role == UserRole.OWNER } ?: staffList.firstOrNull()
+                    if (owner != null) sessionStore.saveActiveStaff(owner)
+                    _state.update { latest ->
+                        latest.copy(
+                            session = latest.session.copy(
+                                staffProfiles = staffList,
+                                activeStaff = owner ?: latest.session.activeStaff,
+                            ),
+                            pos = PosCartSlice(),
+                            feedback = latest.feedback.copy(actionInFlight = false),
+                        )
+                    }
+                    showSuccess("Catatan berhasil dikembalikan ke awal.")
+                    refreshAllData()
+                }
+                .onFailure { err ->
+                    _state.update { it.copy(feedback = it.feedback.copy(actionInFlight = false)) }
+                    showError(err.message ?: "Gagal mengembalikan catatan.")
+                }
         }
     }
 }

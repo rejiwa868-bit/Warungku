@@ -72,6 +72,9 @@ interface SupabaseService {
         @Body body: MenuUpsertDto,
     ): Response<Unit>
 
+    @DELETE("rest/v1/menus")
+    suspend fun deleteMenu(@Query("id") idFilter: String): Response<Unit>
+
     @GET("rest/v1/menu_recipes?select=*")
     suspend fun getMenuRecipes(): Response<List<MenuRecipeDto>>
 

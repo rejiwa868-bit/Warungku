@@ -74,9 +74,9 @@ class _WarungShellState extends ConsumerState<WarungShell> {
     const destinations = <({String key, String title, IconData icon, IconData selectedIcon})>[
       (key: 'dashboard', title: 'Beranda', icon: Icons.home_outlined, selectedIcon: Icons.home),
       (key: 'pos', title: 'Kasir', icon: Icons.point_of_sale_outlined, selectedIcon: Icons.point_of_sale),
-      (key: 'inventory', title: 'Stok', icon: Icons.inventory_2_outlined, selectedIcon: Icons.inventory_2),
-      (key: 'finance', title: 'Kas', icon: Icons.account_balance_wallet_outlined, selectedIcon: Icons.account_balance_wallet),
-      (key: 'reports', title: 'Laporan', icon: Icons.assessment_outlined, selectedIcon: Icons.assessment),
+      (key: 'inventory', title: 'Bahan', icon: Icons.inventory_2_outlined, selectedIcon: Icons.inventory_2),
+      (key: 'finance', title: 'Uang', icon: Icons.account_balance_wallet_outlined, selectedIcon: Icons.account_balance_wallet),
+      (key: 'reports', title: 'Catatan', icon: Icons.assessment_outlined, selectedIcon: Icons.assessment),
     ];
 
     void navigateTo(String targetKey) {
@@ -104,26 +104,53 @@ class _WarungShellState extends ConsumerState<WarungShell> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: Row(
           children: [
-            Text(
-              destinations[adjustedSelection].title,
-              style: Theme.of(context).textTheme.headlineMedium,
+            Container(
+              width: 3.5,
+              height: 28,
+              decoration: BoxDecoration(
+                color: WarungTokens.accent,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-            Text(
-              businessName,
-              style: const TextStyle(fontSize: 12, color: WarungTokens.muted, fontWeight: FontWeight.w400),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    businessName,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: WarungTokens.accentDark,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    destinations[adjustedSelection].title,
+                    style: Theme.of(context).textTheme.headlineSmall,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Muat ulang data',
-            onPressed: widget.onRefresh,
-            icon: const Icon(Icons.refresh, size: 20),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              tooltip: 'Muat ulang catatan',
+              onPressed: widget.onRefresh,
+              icon: const Icon(Icons.refresh_rounded, size: 21, color: WarungTokens.inkSecondary),
+            ),
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: Row(

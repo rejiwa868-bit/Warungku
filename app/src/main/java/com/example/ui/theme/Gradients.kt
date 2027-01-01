@@ -1,6 +1,9 @@
 package com.example.ui.theme
 
 import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-fun Modifier.posSkeleton(): Modifier = background(PosSubtleBg)
+@Composable
+fun Modifier.posSkeleton(): Modifier = background(MaterialTheme.warungColors.subtleBg)

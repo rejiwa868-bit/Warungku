@@ -53,8 +53,8 @@ class LocalInteractiveWarungStoreTest {
         val qris = balances.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance
         val bank = balances.first { it.accountType == AccountType.BANK }.currentBalance
         assertEquals(0, cash.compareTo(BigDecimal("157000")))
-        assertEquals(0, qris.compareTo(BigDecimal("60000")))
-        assertEquals(0, bank.compareTo(BigDecimal("2574475")))
+        assertEquals(0, qris.compareTo(BigDecimal("135000")))
+        assertEquals(0, bank.compareTo(BigDecimal("2500000")))
     }
 
     @Test
@@ -94,7 +94,7 @@ class LocalInteractiveWarungStoreTest {
         val cashAfter = balances.first { it.accountType == AccountType.CASH }.currentBalance
         val qrisAfter = balances.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance
         assertEquals(0, cashAfter.compareTo(BigDecimal("177000")))
-        assertEquals(0, qrisAfter.compareTo(BigDecimal("84000")))
+        assertEquals(0, qrisAfter.compareTo(BigDecimal("159000")))
 
         val ayamIngAfter = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
         assertEquals(0, ayamIngAfter.compareTo(ayamIngBefore - BigDecimal("2")))
@@ -103,7 +103,7 @@ class LocalInteractiveWarungStoreTest {
         store.voidSale(resp1.id, "u-owner", "Salah transaksi").getOrThrow()
         val balancesAfterVoid = store.getAccountBalances().getOrThrow()
         assertEquals(0, balancesAfterVoid.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("157000")))
-        assertEquals(0, balancesAfterVoid.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("60000")))
+        assertEquals(0, balancesAfterVoid.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("135000")))
         val ayamIngRestored = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
         assertEquals(0, ayamIngRestored.compareTo(ayamIngBefore))
     }
@@ -147,13 +147,126 @@ class LocalInteractiveWarungStoreTest {
         store.settlePurchasePayable(unpaidPo.id, "u-owner", "acc-cash", "Lunas kas").getOrThrow()
 
         val balances = store.getAccountBalances().getOrThrow()
-        assertEquals(0, balances.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal.ZERO))
-        assertEquals(0, balances.first { it.accountType == AccountType.BANK }.currentBalance.compareTo(BigDecimal("2634055")))
+        assertEquals(0, balances.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("75000")))
+        assertEquals(0, balances.first { it.accountType == AccountType.BANK }.currentBalance.compareTo(BigDecimal("2559580")))
         assertEquals(0, balances.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("67000")))
 
         // Reset restores everything
         store.resetToSeed().getOrThrow()
         val resetBalances = store.getAccountBalances().getOrThrow()
         assertEquals(0, resetBalances.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("157000")))
+    }
+
+    @Test
+    fun `saveMenu edits name price photo and deleteMenu keeps historical sales intact`() = runTest {
+        val original = store.getMenus().getOrThrow().first { it.id == "menu-paket-ayam" }
+        val photoUri = "file:///data/user/0/com.example/files/menu_photos/test.jpg"
+
+        store.saveMenu(
+            existingId = original.id,
+            categoryId = original.categoryId,
+            name = "Paket Ayam Spesial",
+            price = BigDecimal("25000"),
+            costEstimate = BigDecimal("11000"),
+            isActive = true,
+            imageUrl = photoUri,
+        ).getOrThrow()
+
+        val updated = store.getMenus().getOrThrow().first { it.id == original.id }
+        assertEquals("Paket Ayam Spesial", updated.name)
+        assertEquals(0, updated.price.compareTo(BigDecimal("25000")))
+        assertEquals(photoUri, updated.imageUrl)
+
+        // Clearing photo resets imageUrl back to null
+        store.saveMenu(
+            existingId = original.id,
+            categoryId = original.categoryId,
+            name = "Paket Ayam Spesial",
+            price = BigDecimal("25000"),
+            costEstimate = BigDecimal("11000"),
+            isActive = true,
+            imageUrl = null,
+        ).getOrThrow()
+        assertEquals(null, store.getMenus().getOrThrow().first { it.id == original.id }.imageUrl)
+
+        // Record a sale, then delete the menu and ensure sale history stays intact
+        val resp = store.completeSale(
+            userId = "u-kasir-1",
+            idempotencyKey = "idem-del-menu-1",
+            items = listOf(CartItem(updated, qty = 1)),
+            orderDiscount = BigDecimal.ZERO,
+            payments = listOf(PaymentSplit(PaymentMethod.CASH, BigDecimal("25000"))),
+            note = "Sebelum hapus",
+        ).getOrThrow()
+
+        store.deleteMenu(original.id).getOrThrow()
+        assertTrue(store.getMenus().getOrThrow().none { it.id == original.id })
+        val ingredients = store.getIngredients().getOrThrow()
+        assertTrue(store.getMenuRecipes(ingredients).getOrThrow().none { it.menuId == original.id })
+
+        val saleSnapshot = store.getSales().getOrThrow().first { it.id == resp.id }
+        assertEquals("Paket Ayam Spesial", saleSnapshot.items.first().menuNameSnapshot)
+    }
+
+    @Test
+    fun `updateSale reconciles cash balances and recipe stock across multiple edits and void`() = runTest {
+        store.updateBusinessSettings("biz-1", "Warung Test", "Jl. Merdeka", autoDeductRecipeStock = true).getOrThrow()
+        val menus = store.getMenus().getOrThrow()
+        val ayamMenu = menus.first { it.id == "menu-paket-ayam" }
+        val otherMenu = menus.first { it.id != ayamMenu.id }
+        val ayamIngBefore = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
+
+        // Initial sale: 2x ayam = 44.000 Cash
+        val saleResp = store.completeSale(
+            userId = "u-kasir-1",
+            idempotencyKey = "idem-edit-sale-1",
+            items = listOf(CartItem(ayamMenu, qty = 2)),
+            orderDiscount = BigDecimal.ZERO,
+            payments = listOf(PaymentSplit(PaymentMethod.CASH, BigDecimal("44000"))),
+            note = "Awal",
+        ).getOrThrow()
+
+        // Edit 1: change to 1x ayam + 1x otherMenu, discount 2.000, paid via QRIS
+        val edit1Items = listOf(CartItem(ayamMenu, qty = 1), CartItem(otherMenu, qty = 1))
+        val edit1Total = (ayamMenu.price + otherMenu.price) - BigDecimal("2000")
+        store.updateSale(
+            saleId = saleResp.id,
+            actorId = "u-owner",
+            items = edit1Items,
+            orderDiscount = BigDecimal("2000"),
+            payments = listOf(PaymentSplit(PaymentMethod.QRIS, edit1Total)),
+            note = "Ubah ke QRIS",
+        ).getOrThrow()
+
+        val balances1 = store.getAccountBalances().getOrThrow()
+        assertEquals(0, balances1.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("157000")))
+        assertEquals(0, balances1.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("135000") + edit1Total))
+        val ayamIng1 = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
+        assertEquals(0, ayamIng1.compareTo(ayamIngBefore - BigDecimal("1")))
+
+        // Edit 2: change to 3x ayam, paid Cash
+        val edit2Total = ayamMenu.price.multiply(BigDecimal("3"))
+        store.updateSale(
+            saleId = saleResp.id,
+            actorId = "u-owner",
+            items = listOf(CartItem(ayamMenu, qty = 3)),
+            orderDiscount = BigDecimal.ZERO,
+            payments = listOf(PaymentSplit(PaymentMethod.CASH, edit2Total)),
+            note = "Tambah porsi",
+        ).getOrThrow()
+
+        val balances2 = store.getAccountBalances().getOrThrow()
+        assertEquals(0, balances2.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("157000") + edit2Total))
+        assertEquals(0, balances2.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("135000")))
+        val ayamIng2 = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
+        assertEquals(0, ayamIng2.compareTo(ayamIngBefore - BigDecimal("3")))
+
+        // Subsequent void restores exact original cash and stock (no double restore!)
+        store.voidSale(saleResp.id, "u-owner", "Batal setelah ubah").getOrThrow()
+        val balancesVoid = store.getAccountBalances().getOrThrow()
+        assertEquals(0, balancesVoid.first { it.accountType == AccountType.CASH }.currentBalance.compareTo(BigDecimal("157000")))
+        assertEquals(0, balancesVoid.first { it.accountType == AccountType.QRIS_CLEARING }.currentBalance.compareTo(BigDecimal("135000")))
+        val ayamIngRestored = store.getIngredients().getOrThrow().first { it.id == "ing-ayam" }.currentStock
+        assertEquals(0, ayamIngRestored.compareTo(ayamIngBefore))
     }
 }

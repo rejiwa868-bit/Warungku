@@ -27,10 +27,10 @@ class ReportsScreen extends ConsumerWidget {
     final operatingProfit = Money.from(report['operating_profit']);
     final netCashFlow = Money.from(report['net_cash_flow']);
     final bars = [
-      ('Penjualan Bersih', Money.from(report['net_sales']), WarungTokens.ink),
-      ('Modal Bahan', Money.from(report['cogs_total']), WarungTokens.inkSecondary),
-      ('Biaya Operasional', Money.from(report['operating_expenses']), WarungTokens.warning),
-      ('Laba Usaha', operatingProfit, operatingProfit >= Money.zero ? WarungTokens.positive : WarungTokens.negative),
+      ('Jualan Bersih', Money.from(report['net_sales']), WarungTokens.ink),
+      ('Modal Masak', Money.from(report['cogs_total']), WarungTokens.inkSecondary),
+      ('Pengeluaran', Money.from(report['operating_expenses']), WarungTokens.warning),
+      ('Untung Warung', operatingProfit, operatingProfit >= Money.zero ? WarungTokens.positive : WarungTokens.negative),
     ];
     final maxAmount = bars.map((item) => item.$2.wholeRupiah.abs()).fold<int>(1, (a, b) => a > b ? a : b);
 
@@ -42,29 +42,29 @@ class ReportsScreen extends ConsumerWidget {
         _ => _summaryCsv(report),
       };
       final filename = switch (kind) {
-        'sales' => 'warung_tiga_siti_penjualan_$today.csv',
-        'inventory' => 'warung_tiga_siti_stok_$today.csv',
-        _ => 'warung_tiga_siti_keuangan_$today.csv',
+        'sales' => 'warung_tiga_siti_jualan_$today.csv',
+        'inventory' => 'warung_tiga_siti_bahan_$today.csv',
+        _ => 'warung_tiga_siti_uang_$today.csv',
       };
       final downloaded = await exportCsvFile(filename: filename, content: csv);
       if (context.mounted) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(content: Text(downloaded ? 'File $filename berhasil diunduh.' : 'Laporan siap dibagikan.')),
+            SnackBar(content: Text(downloaded ? 'File $filename berhasil disimpan.' : 'Catatan siap dibagikan.')),
           );
       }
     }
 
     return ResponsiveContent(
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
         children: [
-          // Period Filter Bar
-          PosSection(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          // Period Filter Card
+          WarungCard(
+            padding: const EdgeInsets.all(12),
             child: Wrap(
-              spacing: 12,
+              spacing: 10,
               runSpacing: 10,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -81,18 +81,17 @@ class ReportsScreen extends ConsumerWidget {
                 OutlinedButton.icon(
                   onPressed: () => _editSettings(context, ref, state),
                   icon: const Icon(Icons.settings_outlined, size: 18),
-                  label: const Text('Profil Warung'),
+                  label: const Text('Info Warung'),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Hero Profit Summary (flat white surface)
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.all(20),
+          // Hero Profit Summary Card
+          HeroBannerCard(
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -100,216 +99,228 @@ class ReportsScreen extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isEstimated ? 'Perkiraan Laba Bersih' : 'Laba Bersih Usaha',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: WarungTokens.inkSecondary),
+                      isEstimated ? 'Perkiraan Untung Bersih' : 'Untung Bersih Warung',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: WarungTokens.inkSecondary),
                     ),
                     StatusTag(
-                      label: isEstimated ? 'Estimasi' : 'Aktual',
-                      color: isEstimated ? WarungTokens.warning : WarungTokens.positive,
+                      label: isEstimated ? 'Perkiraan' : 'Hitungan Pasti',
+                      color: isEstimated ? WarungTokens.warningDark : WarungTokens.positiveDark,
                       background: isEstimated ? WarungTokens.warningSoft : WarungTokens.positiveSoft,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  formatRupiah(operatingProfit),
-                  style: WarungTokens.heroMoneyStyle(
-                    color: operatingProfit >= Money.zero ? WarungTokens.positive : WarungTokens.negative,
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    formatRupiah(operatingProfit),
+                    style: WarungTokens.heroMoneyStyle(
+                      color: operatingProfit >= Money.zero ? WarungTokens.positiveDark : WarungTokens.negative,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${displayDate('${report['start_date'] ?? ''}')} – ${displayDate('${report['end_date'] ?? ''}')} • ${report['tx_count'] ?? 0} transaksi • ${report['void_count'] ?? 0} batal',
-                  style: const TextStyle(fontSize: 12, color: WarungTokens.muted),
+                  '${displayDate('${report['start_date'] ?? ''}')} – ${displayDate('${report['end_date'] ?? ''}')} • ${report['tx_count'] ?? 0} jualan • ${report['void_count'] ?? 0} batal',
+                  style: const TextStyle(fontSize: 11.5, color: WarungTokens.muted),
                 ),
-                const SizedBox(height: 18),
-                const Divider(),
                 const SizedBox(height: 14),
-                for (final bar in bars)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 6),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 124,
-                          child: Text(bar.$1, style: const TextStyle(fontSize: 12, color: WarungTokens.inkSecondary)),
-                        ),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(3),
-                            child: LinearProgressIndicator(
-                              minHeight: 8,
-                              value: bar.$2.wholeRupiah.abs() / maxAmount,
-                              backgroundColor: WarungTokens.subtleBg,
-                              color: bar.$3,
-                            ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Column(
+                    children: [
+                      for (final bar in bars)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 116,
+                                child: Text(bar.$1, style: const TextStyle(fontSize: 12, color: WarungTokens.inkSecondary)),
+                              ),
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(3),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 7,
+                                    value: bar.$2.wholeRupiah.abs() / maxAmount,
+                                    backgroundColor: WarungTokens.subtleBg,
+                                    color: bar.$3,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              SizedBox(
+                                width: 104,
+                                child: Text(
+                                  formatRupiah(bar.$2),
+                                  textAlign: TextAlign.end,
+                                  style: WarungTokens.moneySmallStyle(color: bar.$3, weight: FontWeight.w700).copyWith(fontSize: 12),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        SizedBox(
-                          width: 112,
-                          child: Text(
-                            formatRupiah(bar.$2),
-                            textAlign: TextAlign.end,
-                            style: WarungTokens.moneySmallStyle(color: bar.$3, weight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
+                ),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Profit & Loss Ledger
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.all(20),
+          // Profit & Loss Ledger Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeading('Rincian Laba & Rugi'),
-                _LedgerRow('Penjualan Kotor', moneyFromRow(report, 'gross_sales')),
+                const SectionHeading('Catatan Untung & Rugi'),
+                _LedgerRow('Semua Jualan', moneyFromRow(report, 'gross_sales')),
                 const Divider(),
-                _LedgerRow('Total Diskon', '-${moneyFromRow(report, 'discounts')}', color: WarungTokens.negative),
+                _LedgerRow('Total Potongan', '-${moneyFromRow(report, 'discounts')}', color: WarungTokens.negative),
                 const Divider(),
-                _LedgerRow('Penjualan Bersih', moneyFromRow(report, 'net_sales'), bold: true),
+                _LedgerRow('Jualan Bersih', moneyFromRow(report, 'net_sales'), bold: true),
                 const Divider(),
                 _LedgerRow(
-                  'Modal Bahan (${report['cogs_source_label'] ?? 'Estimasi'})',
+                  'Modal Masak (${report['cogs_source_label'] ?? 'Perkiraan'})',
                   '-${moneyFromRow(report, 'cogs_total')}',
                   color: WarungTokens.negative,
                 ),
                 const Divider(),
-                _LedgerRow('Laba Kotor', moneyFromRow(report, 'gross_profit'), bold: true),
+                _LedgerRow('Untung Awal', moneyFromRow(report, 'gross_profit'), bold: true),
                 const Divider(),
-                _LedgerRow('Biaya Operasional', '-${moneyFromRow(report, 'operating_expenses')}', color: WarungTokens.negative),
-                const Divider(),
-                _LedgerRow(
-                  isEstimated ? 'Perkiraan Laba Bersih' : 'Laba Bersih Usaha',
-                  formatRupiah(operatingProfit),
-                  bold: true,
-                  color: operatingProfit >= Money.zero ? WarungTokens.positive : WarungTokens.negative,
+                _LedgerRow('Pengeluaran Warung', '-${moneyFromRow(report, 'operating_expenses')}', color: WarungTokens.negative),
+                const SizedBox(height: 8),
+                WarungSubtleBox(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                  color: operatingProfit >= Money.zero ? WarungTokens.positiveSoft : WarungTokens.negativeSoft,
+                  child: _LedgerRow(
+                    isEstimated ? 'Perkiraan Untung Bersih' : 'Untung Bersih Warung',
+                    formatRupiah(operatingProfit),
+                    bold: true,
+                    color: operatingProfit >= Money.zero ? WarungTokens.positiveDark : WarungTokens.negative,
+                  ),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Cash Flow Ledger
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.all(20),
+          // Cash Flow Ledger Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeading('Arus Kas', subtitle: 'Dipisahkan dari hitungan laba usaha'),
-                _LedgerRow('Total Kas Masuk', moneyFromRow(report, 'cash_in'), color: WarungTokens.positive),
+                const SectionHeading('Uang Masuk & Keluar', subtitle: 'Semua uang keluar masuk di warung'),
+                _LedgerRow('Uang Masuk', moneyFromRow(report, 'cash_in'), color: WarungTokens.positiveDark),
                 const Divider(),
-                _LedgerRow('Total Kas Keluar', '-${moneyFromRow(report, 'cash_out')}', color: WarungTokens.negative),
+                _LedgerRow('Uang Keluar', '-${moneyFromRow(report, 'cash_out')}', color: WarungTokens.negative),
                 const Divider(),
                 _LedgerRow(
-                  'Selisih Kas Bersih',
+                  'Sisa Uang',
                   formatRupiah(netCashFlow),
                   bold: true,
-                  color: netCashFlow >= Money.zero ? WarungTokens.positive : WarungTokens.negative,
+                  color: netCashFlow >= Money.zero ? WarungTokens.positiveDark : WarungTokens.negative,
                 ),
                 const Divider(),
-                _LedgerRow('Setoran Modal Usaha', moneyFromRow(report, 'owner_equity_in')),
+                _LedgerRow('Tambah Modal', moneyFromRow(report, 'owner_equity_in')),
                 const Divider(),
-                _LedgerRow('Tarik Dana Usaha', moneyFromRow(report, 'owner_draw_out')),
+                _LedgerRow('Ambil Uang', moneyFromRow(report, 'owner_draw_out')),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // CSV Downloads
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          // CSV Downloads Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeading('Unduh Laporan CSV', subtitle: 'Siap dibuka langsung di Excel atau Google Sheets'),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.download_outlined, size: 20),
-                  title: const Text('Laporan Penjualan (CSV)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  onTap: () => downloadCsv('sales'),
-                ),
-                const Divider(indent: 36),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.download_outlined, size: 20),
-                  title: const Text('Laporan Stok Bahan (CSV)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  onTap: () => downloadCsv('inventory'),
-                ),
-                const Divider(indent: 36),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.download_outlined, size: 20),
-                  title: const Text('Laba Rugi & Tutup Kas (CSV)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                  onTap: () => downloadCsv('summary'),
-                ),
+                const SectionHeading('Simpan Catatan (CSV)', subtitle: 'Bisa dibuka di Excel atau Google Sheets'),
+                _CsvTile(label: 'Catatan Jualan (CSV)', onTap: () => downloadCsv('sales')),
+                const Divider(),
+                _CsvTile(label: 'Catatan Sisa Bahan (CSV)', onTap: () => downloadCsv('inventory')),
+                const Divider(),
+                _CsvTile(label: 'Catatan Untung & Hitung Laci (CSV)', onTap: () => downloadCsv('summary')),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Top Menus
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          // Top Menus Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SectionHeading('Menu Terlaris'),
+                const SectionHeading('Menu Paling Laku'),
                 if (topMenus.isEmpty)
-                  const EmptyNotice('Belum ada data menu terlaris untuk periode ini.', icon: Icons.restaurant_menu)
+                  const EmptyNotice('Belum ada menu laku untuk waktu ini.', icon: Icons.restaurant_menu)
                 else
                   for (var i = 0; i < topMenus.length; i++) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: SizedBox(
-                        width: 24,
-                        child: Text(
-                          '${i + 1}',
-                          style: WarungTokens.moneySmallStyle(
-                            color: i == 0 ? WarungTokens.accent : WarungTokens.muted,
-                            weight: FontWeight.w700,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: i == 0 ? WarungTokens.accentSoft : WarungTokens.subtleBg,
+                              borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              '${i + 1}',
+                              style: WarungTokens.moneySmallStyle(
+                                color: i == 0 ? WarungTokens.accent : WarungTokens.muted,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${topMenus[i]['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5)),
+                                Text('${topMenus[i]['qty_sold'] ?? 0} porsi', style: const TextStyle(fontSize: 11.5, color: WarungTokens.muted)),
+                              ],
+                            ),
+                          ),
+                          Text(formatRupiah(Money.from(topMenus[i]['revenue'])), style: WarungTokens.moneySmallStyle(weight: FontWeight.w700)),
+                        ],
                       ),
-                      title: Text('${topMenus[i]['name']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                      subtitle: Text('${topMenus[i]['qty_sold'] ?? 0} porsi', style: const TextStyle(fontSize: 12, color: WarungTokens.muted)),
-                      trailing: Text(formatRupiah(Money.from(topMenus[i]['revenue'])), style: WarungTokens.moneySmallStyle(weight: FontWeight.w600)),
                     ),
-                    if (i < topMenus.length - 1) const Divider(indent: 36),
+                    if (i < topMenus.length - 1) const Divider(),
                   ],
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Data Usaha Controls
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.all(20),
+          // Data Usaha Controls Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Data Usaha', style: Theme.of(context).textTheme.titleLarge),
+                    Text('Catatan Warung', style: Theme.of(context).textTheme.titleLarge),
                     const StatusTag(
-                      label: 'Tersimpan Lokal',
+                      label: 'Tersimpan di Perangkat',
                       color: WarungTokens.positive,
                       background: WarungTokens.positiveSoft,
                     ),
@@ -317,59 +328,72 @@ class ReportsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Data Warung Tiga Siti tersimpan di browser ini dan dapat langsung digunakan tanpa login.',
-                  style: TextStyle(fontSize: 13, color: WarungTokens.muted),
+                  'Catatan Warung Tiga Siti tersimpan di perangkat ini dan bisa langsung dipakai tanpa login.',
+                  style: TextStyle(fontSize: 12.5, color: WarungTokens.muted),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final confirm = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('Atur Ulang Data Awal?'),
-                        content: const Text('Semua transaksi akan dihapus dan data dikembalikan ke contoh awal Warung Tiga Siti.'),
+                        title: const Text('Kembalikan Catatan Awal?'),
+                        content: const Text('Semua catatan akan dihapus dan dikembalikan ke contoh awal Warung Tiga Siti.'),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Batal')),
-                          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Atur Ulang')),
+                          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Kembalikan')),
                         ],
                       ),
                     );
                     if (confirm == true) await controller.resetPreviewData();
                   },
                   icon: const Icon(Icons.restart_alt, size: 18),
-                  label: const Text('Atur Ulang Data Awal'),
+                  label: const Text('Kembalikan Catatan Awal'),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
 
-          // Audit Log
-          PosSection(
-            showTopBorder: true,
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          // Audit Log Card
+          WarungCard(
+            padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SectionHeading('Audit Log Aktivitas Sensitif (${state.rows('audit_logs').length})'),
+                SectionHeading('Catatan Perubahan Penting (${state.rows('audit_logs').length})'),
                 if (state.rows('audit_logs').isEmpty)
-                  const EmptyNotice('Belum ada aktivitas sensitif tercatat.', icon: Icons.history)
+                  const EmptyNotice('Belum ada perubahan penting tercatat.', icon: Icons.history)
                 else
                   for (final log in state.rows('audit_logs').take(16)) ...[
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${auditActionLabel('${log['action'] ?? ''}')} • ${auditEntityLabel('${log['entity_type'] ?? ''}')}',
-                        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-                      ),
-                      subtitle: Text(
-                        '${log['new_value'] ?? ''}',
-                        style: const TextStyle(fontSize: 12, color: WarungTokens.inkSecondary),
-                      ),
-                      trailing: Text(
-                        displayTimestamp(log['created_at']?.toString()),
-                        style: const TextStyle(fontSize: 11, color: WarungTokens.muted),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${auditActionLabel('${log['action'] ?? ''}')} • ${auditEntityLabel('${log['entity_type'] ?? ''}')}',
+                                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                                ),
+                                if ('${log['new_value'] ?? ''}'.isNotEmpty)
+                                  Text(
+                                    '${log['new_value'] ?? ''}',
+                                    style: const TextStyle(fontSize: 11.5, color: WarungTokens.inkSecondary),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            displayTimestamp(log['created_at']?.toString()),
+                            style: const TextStyle(fontSize: 11, color: WarungTokens.muted),
+                          ),
+                        ],
                       ),
                     ),
                     const Divider(),
@@ -384,7 +408,7 @@ class ReportsScreen extends ConsumerWidget {
 
   String _inventoryCsv(List<Map<String, dynamic>> ingredients) {
     final rows = <List<Object?>>[
-      ['Bahan', 'Stok', 'Batas Minimum', 'Satuan', 'HPP Rata-Rata'],
+      ['Bahan', 'Sisa', 'Batas Minimum', 'Satuan', 'Harga Beli Rata-Rata'],
       for (final ing in ingredients)
         [ing['name'], ing['current_stock'], ing['minimum_stock'], ing['base_unit'], ing['average_cost']],
     ];
@@ -393,17 +417,17 @@ class ReportsScreen extends ConsumerWidget {
 
   String _summaryCsv(Map<String, dynamic> report) {
     final rows = <List<Object?>>[
-      ['Bagian', 'Metrik', 'Nilai', 'Catatan'],
-      ['Laba Rugi', 'Periode', '${report['start_date']} s/d ${report['end_date']}', ''],
-      ['Laba Rugi', 'Penjualan Kotor', report['gross_sales'], ''],
-      ['Laba Rugi', 'Diskon', report['discounts'], ''],
-      ['Laba Rugi', 'Penjualan Bersih', report['net_sales'], '${report['tx_count']} transaksi'],
-      ['Laba Rugi', 'Modal Bahan (HPP)', report['cogs_total'], report['cogs_source_label']],
-      ['Laba Rugi', 'Biaya Operasional', report['operating_expenses'], ''],
-      ['Laba Rugi', 'Laba Bersih Usaha', report['operating_profit'], ''],
-      ['Arus Kas', 'Kas Masuk', report['cash_in'], ''],
-      ['Arus Kas', 'Kas Keluar', report['cash_out'], ''],
-      ['Arus Kas', 'Selisih Kas Bersih', report['net_cash_flow'], ''],
+      ['Bagian', 'Catatan', 'Jumlah', 'Keterangan'],
+      ['Untung Rugi', 'Tanggal', '${report['start_date']} s/d ${report['end_date']}', ''],
+      ['Untung Rugi', 'Semua Jualan', report['gross_sales'], ''],
+      ['Untung Rugi', 'Potongan', report['discounts'], ''],
+      ['Untung Rugi', 'Jualan Bersih', report['net_sales'], '${report['tx_count']} jualan'],
+      ['Untung Rugi', 'Modal Masak', report['cogs_total'], report['cogs_source_label']],
+      ['Untung Rugi', 'Pengeluaran Warung', report['operating_expenses'], ''],
+      ['Untung Rugi', 'Untung Bersih Warung', report['operating_profit'], ''],
+      ['Uang Masuk Keluar', 'Uang Masuk', report['cash_in'], ''],
+      ['Uang Masuk Keluar', 'Uang Keluar', report['cash_out'], ''],
+      ['Uang Masuk Keluar', 'Sisa Uang', report['net_cash_flow'], ''],
     ];
     return '${rows.map((row) => row.map(csvCell).join(',')).join('\n')}\n';
   }
@@ -411,18 +435,18 @@ class ReportsScreen extends ConsumerWidget {
   Future<void> _editSettings(BuildContext context, WidgetRef ref, WarungState state) async {
     final settings = state.rows('business_settings').firstOrNull;
     if (settings == null) return;
-    final name = await askText(context, title: 'Nama Warung', label: 'Nama usaha', initial: '${settings['business_name']}');
+    final name = await askText(context, title: 'Nama Warung', label: 'Nama warung', initial: '${settings['business_name']}');
     if (name == null || !context.mounted) return;
     final address = await askText(context, title: 'Alamat Warung', label: 'Alamat', initial: '${settings['business_address'] ?? ''}');
     if (address == null || !context.mounted) return;
     final autoDeduct = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Potong Stok Otomatis'),
-        content: const Text('Kurangi stok bahan sesuai resep secara otomatis setiap transaksi kasir selesai?'),
+        title: const Text('Kurangi Bahan Otomatis'),
+        content: const Text('Kurangi sisa bahan sesuai takaran setiap jualan kasir selesai?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, null), child: const Text('Batal')),
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Nonaktif')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Tidak Aktif')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Aktif')),
         ],
       ),
@@ -469,6 +493,38 @@ class _LedgerRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      );
+}
+
+class _CsvTile extends StatelessWidget {
+  const _CsvTile({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(WarungTokens.radiusSmall),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 52),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Row(
+              children: [
+                const Icon(Icons.download_outlined, size: 19, color: WarungTokens.accentDark),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5, color: WarungTokens.ink),
+                  ),
+                ),
+                const Icon(Icons.chevron_right, size: 18, color: WarungTokens.muted),
+              ],
+            ),
+          ),
         ),
       );
 }

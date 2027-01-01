@@ -104,6 +104,7 @@ data class MenuUpsertDto(
     val price: Double,
     @Json(name = "cost_estimate") val costEstimate: Double,
     @Json(name = "is_active") val isActive: Boolean = true,
+    @Json(name = "image_url") val imageUrl: String? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -189,6 +190,7 @@ data class SaleItemDto(
     @Json(name = "price_snapshot") val priceSnapshot: Double,
     val discount: Double = 0.0,
     @Json(name = "line_total") val lineTotal: Double,
+    @Json(name = "menu_id") val menuId: String? = null,
 )
 
 @JsonClass(generateAdapter = true)

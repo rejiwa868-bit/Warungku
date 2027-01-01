@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,7 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudSync
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.AlertDialog
@@ -33,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,55 +45,60 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.core.FinancialEngine
 import com.example.core.Formatters
-import com.example.domain.UserRole
 import com.example.ui.components.AnimatedRupiahText
+import com.example.ui.components.BadgeTone
 import com.example.ui.components.ErrorStateView
+import com.example.ui.components.HeroBannerCard
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.MarginBreakdownBar
 import com.example.ui.components.PaymentMixBar
 import com.example.ui.components.PeriodFilterRow
-import com.example.ui.components.PermissionDeniedView
 import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.PosSection
 import com.example.ui.components.PosSectionHeader
 import com.example.ui.components.RupiahAmountText
+import com.example.ui.components.StatusBadge
+import com.example.ui.components.WarungCard
+import com.example.ui.components.WarungSubtleCard
 import com.example.ui.components.computePaymentMix
 import com.example.ui.components.toneForProfit
-import com.example.ui.state.ReportPeriod
-import com.example.ui.state.WarungUiState
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorderStrong
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosSurface
-import com.example.ui.theme.PosWarning
+import com.example.ui.state.WarungAction
+import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.HStack
+import com.example.ui.swiftui.SwiftAlert
+import com.example.ui.swiftui.SwiftButton
+import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftDisclosureRow
+import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftSection
+import com.example.ui.swiftui.VStack
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungLayout
+import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
 @Composable
-fun ReportsScreen(
-    state: WarungUiState,
-    onSelectPeriod: (ReportPeriod) -> Unit,
-    onUpdateBusinessSettings: (String, String, Boolean) -> Unit,
-    onExportFeedback: (String) -> Unit,
-    onRetry: () -> Unit,
-    onRequestSwitchRole: () -> Unit,
-    onResetPreviewData: () -> Unit = {},
-    onEnableCloudMode: () -> Unit = {},
-) {
-    if (state.isDataLoading && state.periodReport == null) {
-        LoadingStateView("Menyiapkan laporan usaha...")
+fun ReportsScreen() {
+    val store = rememberWarungStore()
+    val state = rememberWarungState()
+    val colors = MaterialTheme.warungColors
+
+    val session = state.session
+    val catalog = state.catalog
+    val ops = state.operations
+    val reports = state.reports
+    val feedback = state.feedback
+
+    if (feedback.isDataLoading && reports.periodReport == null) {
+        LoadingStateView("Membuka catatan warung...")
         return
     }
-    if (state.dataError != null && state.periodReport == null) {
-        ErrorStateView(state.dataError, onRetry = onRetry)
+    if (feedback.dataError != null && reports.periodReport == null) {
+        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
@@ -107,52 +114,57 @@ fun ReportsScreen(
                     context.contentResolver.openOutputStream(uri)?.use { stream ->
                         stream.write(pendingCsvContent.toByteArray(Charsets.UTF_8))
                     }
-                    onExportFeedback("File CSV berhasil disimpan.")
+                    store.send(WarungAction.System.NotifyUser("File CSV berhasil disimpan."))
                 } catch (e: Exception) {
-                    onExportFeedback("Gagal menyimpan CSV: ${e.message}")
+                    store.send(WarungAction.System.NotifyUser("Gagal menyimpan CSV: ${e.message}", isError = true))
                 }
             }
         },
     )
 
-    val report = state.periodReport ?: state.todayReport
-    val periodPaymentMix = remember(state.sales, report?.startDate, report?.endDate) {
-        computePaymentMix(state.sales, startDate = report?.startDate, endDate = report?.endDate)
+    val report = reports.periodReport ?: reports.todayReport
+    val periodPaymentMix = remember(ops.sales, report?.startDate, report?.endDate) {
+        computePaymentMix(ops.sales, startDate = report?.startDate, endDate = report?.endDate)
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PosCanvas),
+            .background(colors.canvas),
     ) {
-        PeriodFilterRow(selected = state.selectedPeriod, onSelect = onSelectPeriod)
+        PeriodFilterRow(
+            selected = reports.selectedPeriod,
+            onSelect = { period -> store.send(WarungAction.Reports.SelectPeriod(period)) },
+        )
 
+        val layout = MaterialTheme.warungLayout
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = layout.itemSpacing, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .testTag("reports_list"),
         ) {
             if (report != null) {
-                // Hero Profit Summary (flat white, zero solid orange banners)
                 item {
-                    PosSection(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)) {
+                    HeroBannerCard(
+                        modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                        contentPadding = PaddingValues(layout.cardPadding),
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = if (report.cogsIsEstimated) "Perkiraan Laba Bersih" else "Laba Bersih Usaha",
+                                text = if (report.cogsIsEstimated) "Perkiraan Untung Bersih" else "Untung Bersih Warung",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = PosInkSecondary,
+                                color = colors.inkSecondary,
                             )
-                            Text(
-                                text = if (report.cogsIsEstimated) "Estimasi" else "Aktual",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (report.cogsIsEstimated) PosWarning else PosPositive,
+                            StatusBadge(
+                                text = if (report.cogsIsEstimated) "Perkiraan" else "Hitungan Pasti",
+                                tone = if (report.cogsIsEstimated) BadgeTone.WARNING else BadgeTone.SUCCESS,
                             )
                         }
                         Spacer(Modifier.height(4.dp))
@@ -163,114 +175,115 @@ fun ReportsScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "${Formatters.formatDisplayDate(report.startDate)} – ${Formatters.formatDisplayDate(report.endDate)} • ${report.txCount} transaksi",
+                            text = "${Formatters.formatDisplayDate(report.startDate)} – ${Formatters.formatDisplayDate(report.endDate)} • ${report.txCount} nota",
                             style = MaterialTheme.typography.bodySmall,
-                            color = PosMuted,
+                            color = colors.muted,
                         )
-                        Spacer(Modifier.height(18.dp))
-                        PosHairlineDivider()
                         Spacer(Modifier.height(14.dp))
+                        PosHairlineDivider()
+                        Spacer(Modifier.height(12.dp))
                         MarginBreakdownBar(
                             netSales = report.netSales,
                             cogsTotal = report.cogsTotal,
                             operatingExpenses = report.operatingExpenses,
                             operatingProfit = report.operatingProfit,
                         )
-                        Spacer(Modifier.height(18.dp))
-                        PosHairlineDivider()
                         Spacer(Modifier.height(14.dp))
+                        PosHairlineDivider()
+                        Spacer(Modifier.height(12.dp))
                         PaymentMixBar(
                             items = periodPaymentMix,
-                            title = "Metode Bayar Periode Ini",
+                            title = "Cara Bayar",
                         )
                     }
                 }
 
-                // Profit & Loss Ledger Table
                 item {
-                    PosSection(showTopDivider = true) {
-                        PosSectionHeader(title = "Rincian Laba & Rugi")
+                    PosSection(contentPadding = PaddingValues(14.dp)) {
+                        PosSectionHeader(title = "Catatan Untung & Rugi")
                         Spacer(Modifier.height(10.dp))
-                        ReportLedgerRow("Penjualan Kotor (${report.txCount} nota, ${report.voidCount} batal)", report.grossSales)
+                        ReportLedgerRow("Semua Jualan (${report.txCount} nota, ${report.voidCount} batal)", report.grossSales)
                         PosHairlineDivider()
-                        ReportLedgerRow("Total Diskon", -report.discounts, valueColor = PosNegative)
+                        ReportLedgerRow("Total Potongan", -report.discounts, valueColor = colors.negative)
                         PosHairlineDivider()
-                        ReportLedgerRow("Penjualan Bersih", report.netSales, bold = true)
+                        ReportLedgerRow("Jualan Bersih", report.netSales, bold = true)
                         PosHairlineDivider()
-                        ReportLedgerRow("Modal Bahan (${report.cogsSourceLabel})", -report.cogsTotal, valueColor = PosNegative)
+                        ReportLedgerRow("Modal Masak (${report.cogsSourceLabel})", -report.cogsTotal, valueColor = colors.negative)
                         PosHairlineDivider()
-                        ReportLedgerRow("Laba Kotor", report.grossProfit, bold = true)
+                        ReportLedgerRow("Untung Awal", report.grossProfit, bold = true)
                         PosHairlineDivider()
-                        ReportLedgerRow("Biaya Operasional", -report.operatingExpenses, valueColor = PosNegative)
-                        PosHairlineDivider()
-                        ReportLedgerRow(
-                            label = if (report.cogsIsEstimated) "Perkiraan Laba Bersih" else "Laba Bersih Usaha",
-                            amount = report.operatingProfit,
-                            bold = true,
-                            valueColor = toneForProfit(report.operatingProfit),
-                        )
+                        ReportLedgerRow("Pengeluaran Warung", -report.operatingExpenses, valueColor = colors.negative)
+                        Spacer(Modifier.height(6.dp))
+                        val profitPositive = report.operatingProfit >= BigDecimal.ZERO
+                        WarungSubtleCard(
+                            containerColor = if (profitPositive) colors.positiveBg else colors.negativeBg,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            ReportLedgerRow(
+                                label = if (report.cogsIsEstimated) "Perkiraan Untung Bersih" else "Untung Bersih Warung",
+                                amount = report.operatingProfit,
+                                bold = true,
+                                valueColor = if (profitPositive) colors.positiveDark else colors.negative,
+                            )
+                        }
                     }
                 }
 
-                // Cash Flow Ledger Table (kept strictly separate from Profit)
                 item {
-                    PosSection(showTopDivider = true) {
+                    PosSection(contentPadding = PaddingValues(14.dp)) {
                         PosSectionHeader(
-                            title = "Arus Kas",
-                            subtitle = "Dipisahkan dari hitungan laba usaha",
+                            title = "Uang Masuk & Keluar",
+                            subtitle = "Catatan keluar masuk uang di luar hitungan untung",
                         )
                         Spacer(Modifier.height(10.dp))
-                        ReportLedgerRow("Total Kas Masuk", report.cashIn, valueColor = PosPositive)
+                        ReportLedgerRow("Uang Masuk", report.cashIn, valueColor = colors.positive)
                         PosHairlineDivider()
-                        ReportLedgerRow("Total Kas Keluar", -report.cashOut, valueColor = PosNegative)
+                        ReportLedgerRow("Uang Keluar", -report.cashOut, valueColor = colors.negative)
                         PosHairlineDivider()
                         ReportLedgerRow(
-                            "Selisih Kas Bersih",
+                            "Sisa Uang",
                             report.netCashFlow,
                             bold = true,
                             valueColor = toneForProfit(report.netCashFlow),
                         )
                         PosHairlineDivider()
-                        ReportLedgerRow("Setoran Modal Usaha", report.ownerEquityIn)
+                        ReportLedgerRow("Tambah Modal", report.ownerEquityIn)
                         PosHairlineDivider()
-                        ReportLedgerRow("Tarik Dana Usaha", report.ownerDrawOut)
+                        ReportLedgerRow("Ambil Uang", report.ownerDrawOut)
                     }
                 }
 
-                // CSV Exports
                 item {
-                    PosSection(
-                        showTopDivider = true,
-                        contentPadding = PaddingValues(top = 16.dp, bottom = 6.dp),
+                    SwiftSection(
+                        header = "Simpan Catatan (CSV)",
+                        modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                     ) {
-                        PosSectionHeader(
-                            title = "Unduh Laporan CSV",
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        ExportActionRow(
-                            label = "Laporan Penjualan (CSV)",
+                        SwiftDisclosureRow(
+                            title = "Catatan Jualan (CSV)",
+                            icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildSalesCsv(state.sales)
-                                csvLauncher.launch("warungku_penjualan_${Formatters.todayJakartaDate()}.csv")
+                                pendingCsvContent = FinancialEngine.buildSalesCsv(ops.sales)
+                                csvLauncher.launch("warung_tiga_siti_jualan_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_sales_csv"),
                         )
-                        PosHairlineDivider(startIndent = 48.dp)
-                        ExportActionRow(
-                            label = "Laporan Stok Bahan (CSV)",
+                        SwiftDivider(leadingInset = 56.dp)
+                        SwiftDisclosureRow(
+                            title = "Catatan Bahan (CSV)",
+                            icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildInventoryCsv(state.ingredients)
-                                csvLauncher.launch("warungku_stok_${Formatters.todayJakartaDate()}.csv")
+                                pendingCsvContent = FinancialEngine.buildInventoryCsv(catalog.ingredients)
+                                csvLauncher.launch("warung_tiga_siti_bahan_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_inventory_csv"),
                         )
-                        PosHairlineDivider(startIndent = 48.dp)
-                        ExportActionRow(
-                            label = "Laba Rugi & Tutup Kas (CSV)",
+                        SwiftDivider(leadingInset = 56.dp)
+                        SwiftDisclosureRow(
+                            title = "Untung Rugi & Hitung Laci (CSV)",
+                            icon = Icons.Outlined.Download,
                             onClick = {
-                                pendingCsvContent = FinancialEngine.buildFinanceSummaryCsv(report, state.expenses, state.cashClosings)
-                                csvLauncher.launch("warungku_keuangan_${Formatters.todayJakartaDate()}.csv")
+                                pendingCsvContent = FinancialEngine.buildFinanceSummaryCsv(report, ops.expenses, ops.cashClosings)
+                                csvLauncher.launch("warung_tiga_siti_uang_${Formatters.todayJakartaDate()}.csv")
                             },
                             modifier = Modifier.testTag("export_finance_csv"),
                         )
@@ -278,15 +291,14 @@ fun ReportsScreen(
                 }
             }
 
-            // Business Profile Settings
-            val settings = state.businessSettings
+            val settings = session.businessSettings
             if (settings != null) {
                 item {
                     var bizName by remember(settings.businessName) { mutableStateOf(settings.businessName) }
                     var bizAddr by remember(settings.businessAddress) { mutableStateOf(settings.businessAddress) }
-                    PosSection(showTopDivider = true) {
+                    PosSection(contentPadding = PaddingValues(14.dp)) {
                         PosSectionHeader(
-                            title = "Profil Warung",
+                            title = "Info Warung",
                             subtitle = "${settings.timezone} • ${settings.currency}",
                         )
                         Spacer(Modifier.height(10.dp))
@@ -309,80 +321,60 @@ fun ReportsScreen(
                         )
                         Spacer(Modifier.height(12.dp))
                         Button(
-                            onClick = { onUpdateBusinessSettings(bizName, bizAddr, settings.autoDeductRecipeStock) },
-                            enabled = bizName.isNotBlank() && !state.actionInFlight,
+                            onClick = {
+                                store.send(
+                                    WarungAction.Reports.UpdateBusinessSettings(
+                                        name = bizName,
+                                        address = bizAddr,
+                                        autoDeductRecipeStock = settings.autoDeductRecipeStock,
+                                    ),
+                                )
+                            },
+                            enabled = bizName.isNotBlank() && !feedback.actionInFlight,
                             shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                             modifier = Modifier
                                 .align(Alignment.End)
                                 .heightIn(min = 48.dp),
-                        ) { Text("Simpan Profil") }
+                        ) { Text("Simpan Info") }
                     }
                 }
             }
 
-            // Data Management Controls
             item {
-                PosSection(showTopDivider = true) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Data Usaha", style = MaterialTheme.typography.titleLarge, color = PosInk)
-                        Text(
-                            text = "Tersimpan Lokal",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = PosPositive,
-                        )
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Seluruh catatan Warung Tiga Siti tersimpan di perangkat ini dan langsung siap dipakai bersama tanpa login atau peran.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = PosMuted,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = { showResetConfirmDialog = true },
-                        enabled = !state.actionInFlight,
-                        border = BorderStroke(1.dp, PosBorderStrong),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = PosInk),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .testTag("reset_preview_data_button"),
-                    ) {
-                        Icon(Icons.Outlined.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Atur Ulang Data Awal")
-                    }
-                }
-            }
-
-            // Audit Trail — Exact title preserved per test contract
-            item {
-                PosSection(
-                    showTopDivider = true,
-                    showBottomDivider = false,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                SwiftSection(
+                    header = "Catatan Warung",
+                    headerTrailing = { StatusBadge(text = "Tersimpan di HP", tone = BadgeTone.SUCCESS) },
+                    footer = "Semua catatan Warung Tiga Siti tersimpan di HP ini dan bisa langsung dipakai bersama tanpa login.",
+                    contentPadding = PaddingValues(layout.cardPadding),
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
                 ) {
-                    Text(
-                        "Audit Log Aktivitas Sensitif (${state.auditLogs.size})",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = PosInk,
+                    SwiftButton(
+                        label = "Kembalikan Catatan Awal",
+                        icon = Icons.Outlined.RestartAlt,
+                        style = SwiftButtonStyle.SECONDARY,
+                        enabled = !feedback.actionInFlight,
+                        fullWidth = true,
+                        onClick = { showResetConfirmDialog = true },
+                        modifier = Modifier.testTag("reset_preview_data_button"),
                     )
                 }
             }
 
-            items(state.auditLogs.take(20), key = { it.id }) { log ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(PosSurface)
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+            item {
+                PosSection(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                    Text(
+                        "Catatan Perubahan Penting (${ops.auditLogs.size})",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = colors.ink,
+                    )
+                }
+            }
+
+            items(ops.auditLogs.take(20), key = { it.id }) { log ->
+                WarungCard(
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                    contentPadding = PaddingValues(layout.cardPaddingCompact),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -392,52 +384,36 @@ fun ReportsScreen(
                         Text(
                             "${Formatters.formatAuditAction(log.action)} • ${Formatters.formatEntityType(log.entityType)}",
                             style = MaterialTheme.typography.titleSmall,
-                            color = PosInk,
+                            color = colors.ink,
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             Formatters.formatDisplayTimestamp(log.createdAt),
                             style = MaterialTheme.typography.labelSmall,
-                            color = PosMuted,
+                            color = colors.muted,
                         )
                     }
                     if (log.newValueSummary.isNotBlank()) {
-                        Spacer(Modifier.height(2.dp))
-                        Text(log.newValueSummary, style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
+                        Spacer(Modifier.height(3.dp))
+                        Text(log.newValueSummary, style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
                     }
                 }
-                PosHairlineDivider(startIndent = 16.dp)
             }
         }
     }
 
     if (showResetConfirmDialog) {
-        AlertDialog(
-            containerColor = PosSurface,
-            shape = MaterialTheme.shapes.large,
-            onDismissRequest = { showResetConfirmDialog = false },
-            title = { Text("Atur Ulang Data Simulasi?", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-            text = {
-                Text(
-                    "Semua transaksi percobaan akan dihapus dan data dikembalikan ke contoh awal.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onResetPreviewData()
-                        showResetConfirmDialog = false
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PosAccent, contentColor = PosSurface),
-                    modifier = Modifier.testTag("confirm_reset_preview_button"),
-                ) { Text("Atur Ulang") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showResetConfirmDialog = false }) { Text("Batal", color = PosInk) }
+        SwiftAlert(
+            title = "Kembalikan Catatan Awal?",
+            message = "Semua catatan baru akan dihapus dan dikembalikan ke contoh awal Warung Tiga Siti.",
+            confirmLabel = "Ya, Kembalikan",
+            isDestructive = true,
+            confirmTag = "confirm_reset_preview_button",
+            onDismiss = { showResetConfirmDialog = false },
+            onConfirm = {
+                store.send(WarungAction.Reports.ResetPreviewData)
+                showResetConfirmDialog = false
             },
         )
     }
@@ -448,7 +424,7 @@ private fun ReportLedgerRow(
     label: String,
     amount: BigDecimal,
     bold: Boolean = false,
-    valueColor: Color = PosInk,
+    valueColor: Color = MaterialTheme.warungColors.ink,
 ) {
     Row(
         modifier = Modifier
@@ -460,7 +436,7 @@ private fun ReportLedgerRow(
         Text(
             text = label,
             style = if (bold) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyMedium,
-            color = PosInk,
+            color = MaterialTheme.warungColors.ink,
             modifier = Modifier
                 .weight(1f)
                 .padding(end = 12.dp),
@@ -475,25 +451,34 @@ private fun ExportActionRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .heightIn(min = 52.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.Outlined.Download,
+            imageVector = Icons.Outlined.Download,
             contentDescription = null,
-            tint = PosInkSecondary,
-            modifier = Modifier.size(20.dp),
+            tint = colors.accent,
+            modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.titleSmall,
-            color = PosInk,
+            color = colors.ink,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            imageVector = Icons.Outlined.ChevronRight,
+            contentDescription = null,
+            tint = colors.muted,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

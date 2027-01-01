@@ -51,18 +51,18 @@ object FinancialEngine {
         payments: List<PaymentSplit>,
     ): ValidationResult {
         if (saleTotal < BigDecimal.ZERO) {
-            return ValidationResult.Invalid("Total transaksi tidak valid.")
+            return ValidationResult.Invalid("Total bayar tidak boleh minus.")
         }
         if (payments.isEmpty()) {
-            return ValidationResult.Invalid("Pilih minimal satu metode pembayaran.")
+            return ValidationResult.Invalid("Pilih minimal satu cara bayar.")
         }
         if (payments.any { it.amount <= BigDecimal.ZERO }) {
-            return ValidationResult.Invalid("Nominal setiap metode bayar harus lebih dari Rp0.")
+            return ValidationResult.Invalid("Jumlah setiap cara bayar harus lebih dari Rp0.")
         }
         val totalPaid = payments.fold(BigDecimal.ZERO) { acc, p -> acc + p.amount }
         if (totalPaid.compareTo(saleTotal) != 0) {
             return ValidationResult.Invalid(
-                "Total bayar (${Formatters.formatRupiah(totalPaid)}) harus sama dengan tagihan (${Formatters.formatRupiah(saleTotal)})."
+                "Total bayar (${Formatters.formatRupiah(totalPaid)}) harus pas dengan tagihan (${Formatters.formatRupiah(saleTotal)})."
             )
         }
         return ValidationResult.Valid
@@ -75,10 +75,10 @@ object FinancialEngine {
         note: String,
     ): ValidationResult {
         if (quantity <= BigDecimal.ZERO) {
-            return ValidationResult.Invalid("Jumlah pergerakan stok harus lebih dari 0.")
+            return ValidationResult.Invalid("Jumlah bahan harus lebih dari 0.")
         }
         if (note.isBlank()) {
-            return ValidationResult.Invalid("Catatan alasan pergerakan stok wajib diisi.")
+            return ValidationResult.Invalid("Isi keterangan kenapa bahan ditambah atau dikurangi.")
         }
         val resulting = if (movementType.isIncoming) {
             currentStock + quantity
@@ -86,7 +86,7 @@ object FinancialEngine {
             currentStock - quantity
         }
         if (resulting < BigDecimal.ZERO) {
-            return ValidationResult.Invalid("Stok akhir tidak boleh negatif (sisa saat ini: $currentStock).")
+            return ValidationResult.Invalid("Sisa bahan tidak boleh minus (sisa sekarang: $currentStock).")
         }
         return ValidationResult.Valid
     }
@@ -116,11 +116,11 @@ object FinancialEngine {
         note: String,
     ): Pair<BigDecimal, ValidationResult> {
         if (actualCash < BigDecimal.ZERO) {
-            return BigDecimal.ZERO to ValidationResult.Invalid("Kas aktual tidak boleh negatif.")
+            return BigDecimal.ZERO to ValidationResult.Invalid("Uang di laci tidak boleh minus.")
         }
         val diff = actualCash - expectedCash
         if (diff.compareTo(BigDecimal.ZERO) != 0 && note.isBlank()) {
-            return diff to ValidationResult.Invalid("Alasan selisih kas wajib diisi.")
+            return diff to ValidationResult.Invalid("Isi alasan kenapa uang di laci beda dari catatan.")
         }
         return diff to ValidationResult.Valid
     }
@@ -153,7 +153,7 @@ object FinancialEngine {
         sb.appendLine("name,base_unit,current_stock,minimum_stock,average_cost,inventory_value,status")
         for (ing in ingredients) {
             val value = ing.currentStock.multiply(ing.averageCost).setScale(2, RoundingMode.HALF_UP)
-            val status = if (ing.isLowStock) "MENIPIS" else "AMAN"
+            val status = if (ing.isLowStock) "HAMPIR HABIS" else "CUKUP"
             sb.appendLine(
                 listOf(
                     ing.name,
@@ -176,24 +176,24 @@ object FinancialEngine {
     ): String {
         val sb = StringBuilder()
         sb.appendLine("section,metric,value,note")
-        sb.appendLine("Laba Rugi,Periode,${Formatters.escapeCsv("${report.startDate} s/d ${report.endDate}")},")
-        sb.appendLine("Laba Rugi,Omzet Kotor,${report.grossSales.toPlainString()},")
-        sb.appendLine("Laba Rugi,Total Diskon,${report.discounts.toPlainString()},")
-        sb.appendLine("Laba Rugi,Omzet Bersih,${report.netSales.toPlainString()},${report.txCount} transaksi")
-        sb.appendLine("Laba Rugi,HPP (${report.cogsSourceLabel}),${report.cogsTotal.toPlainString()},${if (report.cogsIsEstimated) "ESTIMASI" else "TERUKUR"}")
-        sb.appendLine("Laba Rugi,Laba Kotor,${report.grossProfit.toPlainString()},")
-        sb.appendLine("Laba Rugi,Biaya Operasional,${report.operatingExpenses.toPlainString()},")
-        sb.appendLine("Laba Rugi,Estimasi Laba Operasional,${report.operatingProfit.toPlainString()},")
-        sb.appendLine("Arus Kas,Kas Masuk,${report.cashIn.toPlainString()},")
-        sb.appendLine("Arus Kas,Kas Keluar,${report.cashOut.toPlainString()},")
-        sb.appendLine("Arus Kas,Arus Kas Bersih,${report.netCashFlow.toPlainString()},")
-        sb.appendLine("Arus Kas,Tambah Modal Usaha,${report.ownerEquityIn.toPlainString()},Non-omzet")
-        sb.appendLine("Arus Kas,Tarik Dana Usaha,${report.ownerDrawOut.toPlainString()},Non-biaya")
+        sb.appendLine("Untung Rugi,Tanggal,${Formatters.escapeCsv("${report.startDate} s/d ${report.endDate}")},")
+        sb.appendLine("Untung Rugi,Semua Jualan,${report.grossSales.toPlainString()},")
+        sb.appendLine("Untung Rugi,Potongan Harga,${report.discounts.toPlainString()},")
+        sb.appendLine("Untung Rugi,Jualan Bersih,${report.netSales.toPlainString()},${report.txCount} nota")
+        sb.appendLine("Untung Rugi,Modal Masak (${report.cogsSourceLabel}),${report.cogsTotal.toPlainString()},${if (report.cogsIsEstimated) "PERKIRAAN" else "HITUNGAN PASTI"}")
+        sb.appendLine("Untung Rugi,Untung Awal,${report.grossProfit.toPlainString()},")
+        sb.appendLine("Untung Rugi,Pengeluaran Warung,${report.operatingExpenses.toPlainString()},")
+        sb.appendLine("Untung Rugi,Untung Bersih,${report.operatingProfit.toPlainString()},")
+        sb.appendLine("Uang Masuk Keluar,Uang Masuk,${report.cashIn.toPlainString()},")
+        sb.appendLine("Uang Masuk Keluar,Uang Keluar,${report.cashOut.toPlainString()},")
+        sb.appendLine("Uang Masuk Keluar,Sisa Uang,${report.netCashFlow.toPlainString()},")
+        sb.appendLine("Uang Masuk Keluar,Tambah Modal,${report.ownerEquityIn.toPlainString()},Bukan jualan")
+        sb.appendLine("Uang Masuk Keluar,Ambil Uang,${report.ownerDrawOut.toPlainString()},Bukan belanja")
         for (exp in expenses) {
             sb.appendLine("Pengeluaran,${exp.expenseDate},${exp.amount.toPlainString()},${Formatters.escapeCsv("${exp.paymentMethod} (${exp.paymentStatus}) - ${exp.note}")}")
         }
         for (cl in closings) {
-            sb.appendLine("Tutup Kas,${cl.businessDate},${cl.actualCash.toPlainString()},${Formatters.escapeCsv("Ekspektasi:${cl.expectedCash.toPlainString()} Selisih:${cl.difference.toPlainString()} ${cl.note}")}")
+            sb.appendLine("Hitung Laci,${cl.businessDate},${cl.actualCash.toPlainString()},${Formatters.escapeCsv("Catatan:${cl.expectedCash.toPlainString()} Beda:${cl.difference.toPlainString()} ${cl.note}")}")
         }
         return sb.toString()
     }

@@ -3,8 +3,8 @@ package com.example.ui.components
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +30,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -49,56 +52,226 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.core.Formatters
 import com.example.ui.state.ReportPeriod
+import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftSegmentedPicker
 import com.example.ui.theme.HeroMoneyStyle
 import com.example.ui.theme.MoneyLargeStyle
 import com.example.ui.theme.MoneyMediumStyle
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosAccentSoft
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosNegativeBg
-import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosPositiveBg
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosSurface
-import com.example.ui.theme.PosWarning
-import com.example.ui.theme.PosWarningBg
+import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.posSkeleton
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungLayout
+import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
 @Composable
-fun PosSection(
+fun WarungCard(
     modifier: Modifier = Modifier,
-    showTopDivider: Boolean = false,
-    showBottomDivider: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-    containerColor: Color = PosSurface,
+    containerColor: Color = MaterialTheme.warungColors.surface,
+    borderColor: Color = MaterialTheme.warungColors.border,
+    cornerRadius: Dp = 12.dp,
+    elevation: Dp = 0.dp,
+    contentPadding: PaddingValues = PaddingValues(MaterialTheme.warungLayout.cardPadding),
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = modifier
+    val shape = RoundedCornerShape(cornerRadius)
+    val baseModifier = if (onClick != null) {
+        modifier
             .fillMaxWidth()
-            .background(containerColor),
-    ) {
-        if (showTopDivider) {
-            HorizontalDivider(thickness = 1.dp, color = PosBorder)
+            .minimumInteractiveComponentSize()
+    } else {
+        modifier.fillMaxWidth()
+    }
+    val stroke = if (elevation > 0.dp) null else BorderStroke(
+        MaterialTheme.warungStrokes.hairline,
+        borderColor.copy(alpha = 0.6f),
+    )
+
+    if (onClick != null) {
+        Surface(
+            onClick = onClick,
+            shape = shape,
+            color = containerColor,
+            border = stroke,
+            shadowElevation = elevation,
+            modifier = baseModifier,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                content = content,
+            )
         }
+    } else {
+        Surface(
+            shape = shape,
+            color = containerColor,
+            border = stroke,
+            shadowElevation = elevation,
+            modifier = baseModifier,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(contentPadding),
+                content = content,
+            )
+        }
+    }
+}
+
+@Composable
+fun WarungSubtleCard(
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.warungColors.subtleBg.copy(alpha = 0.78f),
+    borderColor: Color? = null,
+    cornerRadius: Dp = 10.dp,
+    contentPadding: PaddingValues = PaddingValues(10.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(cornerRadius),
+        color = containerColor,
+        border = borderColor?.let { BorderStroke(MaterialTheme.warungStrokes.border, it) },
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(contentPadding),
             content = content,
         )
-        if (showBottomDivider) {
-            HorizontalDivider(thickness = 1.dp, color = PosBorder)
+    }
+}
+
+@Composable
+fun HeroBannerCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(MaterialTheme.warungLayout.cardPadding),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = MaterialTheme.warungColors
+    val shape = RoundedCornerShape(14.dp)
+    Surface(
+        shape = shape,
+        color = colors.surface,
+        border = BorderStroke(MaterialTheme.warungStrokes.hairline, colors.border.copy(alpha = 0.65f)),
+        shadowElevation = 0.dp,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(contentPadding),
+            content = content,
+        )
+    }
+}
+
+@Composable
+fun IconBadge(
+    icon: ImageVector,
+    tint: Color = MaterialTheme.warungColors.accent,
+    containerColor: Color = MaterialTheme.warungColors.accentSoft,
+    size: Dp = 36.dp,
+    iconSize: Dp = 18.dp,
+    cornerRadius: Dp = 10.dp,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        color = containerColor,
+        shape = RoundedCornerShape(cornerRadius),
+        modifier = modifier.size(size),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
+}
+
+@Composable
+fun KpiTileCard(
+    label: String,
+    amount: BigDecimal,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    iconTint: Color = MaterialTheme.warungColors.accent,
+    @Suppress("UNUSED_PARAMETER") iconBg: Color = MaterialTheme.warungColors.accentSoft,
+    amountColor: Color = MaterialTheme.warungColors.ink,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = MaterialTheme.warungColors
+    WarungCard(
+        modifier = modifier,
+        contentPadding = PaddingValues(MaterialTheme.warungLayout.cardPaddingCompact),
+        cornerRadius = 12.dp,
+        elevation = 0.dp,
+        onClick = onClick,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.inkSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        RupiahAmountText(
+            amount = amount,
+            color = amountColor,
+            style = MoneyMediumStyle,
+        )
+        if (!subtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+fun PosSection(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(MaterialTheme.warungLayout.cardPadding),
+    containerColor: Color = MaterialTheme.warungColors.surface,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val layout = MaterialTheme.warungLayout
+    WarungCard(
+        modifier = modifier.padding(horizontal = layout.screenHorizontalPadding),
+        containerColor = containerColor,
+        borderColor = MaterialTheme.warungColors.border,
+        cornerRadius = 14.dp,
+        elevation = 0.dp,
+        contentPadding = contentPadding,
+        content = content,
+    )
 }
 
 @Composable
@@ -108,6 +281,7 @@ fun PosSectionHeader(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val colors = MaterialTheme.warungColors
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -117,7 +291,7 @@ fun PosSectionHeader(
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
-                color = PosInk,
+                color = colors.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -126,7 +300,7 @@ fun PosSectionHeader(
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
+                    color = colors.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -145,10 +319,10 @@ fun PosHairlineDivider(
     endIndent: Dp = 0.dp,
     modifier: Modifier = Modifier,
 ) {
-    HorizontalDivider(
-        thickness = 1.dp,
-        color = PosBorder,
-        modifier = modifier.padding(start = startIndent, end = endIndent),
+    SwiftDivider(
+        leadingInset = startIndent,
+        trailingInset = endIndent,
+        modifier = modifier,
     )
 }
 
@@ -160,50 +334,20 @@ fun PosUnderlineTabs(
     modifier: Modifier = Modifier,
     tabTag: ((Int) -> String)? = null,
 ) {
+    val colors = MaterialTheme.warungColors
+    val layout = MaterialTheme.warungLayout
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(PosSurface),
+            .background(colors.surface)
+            .padding(horizontal = layout.screenHorizontalPadding, vertical = 8.dp),
     ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            tabs.forEachIndexed { index, label ->
-                val isSelected = selectedIndex == index
-                val clickMod = Modifier
-                    .weight(1f)
-                    .minimumInteractiveComponentSize()
-                    .heightIn(min = 48.dp)
-                    .clickable { onSelect(index) }
-                    .let { base ->
-                        val tag = tabTag?.invoke(index)
-                        if (tag != null) base.testTag(tag) else base
-                    }
-
-                Box(
-                    modifier = clickMod,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) PosInk else PosMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 12.dp),
-                    )
-                    if (isSelected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(2.dp)
-                                .background(PosInk),
-                        )
-                    }
-                }
-            }
-        }
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+        SwiftSegmentedPicker(
+            options = tabs,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            optionTag = tabTag,
+        )
     }
 }
 
@@ -211,7 +355,7 @@ fun PosUnderlineTabs(
 fun AnimatedRupiahText(
     amount: BigDecimal,
     modifier: Modifier = Modifier,
-    color: Color = PosInk,
+    color: Color = MaterialTheme.warungColors.ink,
     large: Boolean = false,
     hero: Boolean = false,
     style: TextStyle? = null,
@@ -249,7 +393,7 @@ fun AnimatedRupiahText(
 fun RupiahAmountText(
     amount: BigDecimal,
     modifier: Modifier = Modifier,
-    color: Color = PosInk,
+    color: Color = MaterialTheme.warungColors.ink,
     large: Boolean = false,
     style: TextStyle? = null,
 ) {
@@ -271,16 +415,17 @@ fun StatusBadge(
     tone: BadgeTone,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     val (textColor, bgColor) = when (tone) {
-        BadgeTone.SUCCESS -> PosPositive to PosPositiveBg
-        BadgeTone.WARNING -> PosWarning to PosWarningBg
-        BadgeTone.ERROR -> PosNegative to PosNegativeBg
-        BadgeTone.EXECUTIVE -> PosAccent to PosAccentSoft
-        BadgeTone.NEUTRAL -> PosInkSecondary to PosSubtleBg
+        BadgeTone.SUCCESS -> colors.positiveDark to colors.positiveBg
+        BadgeTone.WARNING -> colors.warningDark to colors.warningBg
+        BadgeTone.ERROR -> colors.negative to colors.negativeBg
+        BadgeTone.EXECUTIVE -> colors.accentDark to colors.accentSoft
+        BadgeTone.NEUTRAL -> colors.inkSecondary to colors.subtleBg
     }
     Surface(
         color = bgColor,
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(8.dp),
         modifier = modifier,
     ) {
         Text(
@@ -299,13 +444,16 @@ fun LoadingStateView(
     message: String = "Menyiapkan data...",
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
+    val layout = MaterialTheme.warungLayout
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(PosCanvas),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .background(colors.canvas)
+            .padding(top = layout.itemSpacing),
+        verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
     ) {
-        PosSection(contentPadding = PaddingValues(16.dp)) {
+        WarungCard(modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding)) {
             Box(
                 modifier = Modifier
                     .width(120.dp)
@@ -329,13 +477,13 @@ fun LoadingStateView(
                     .clip(RoundedCornerShape(4.dp))
                     .posSkeleton(),
             )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(layout.itemSpacing)) {
                 repeat(2) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp)
+                            .height(44.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .posSkeleton(),
                     )
@@ -343,18 +491,18 @@ fun LoadingStateView(
             }
         }
 
-        PosSection(showTopDivider = true, contentPadding = PaddingValues(16.dp)) {
+        WarungCard(modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding)) {
             Text(
                 text = message,
                 style = MaterialTheme.typography.labelMedium,
-                color = PosMuted,
+                color = colors.muted,
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
             repeat(4) { idx ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -388,44 +536,50 @@ fun EmptyStateView(
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(PosSurface)
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val colors = MaterialTheme.warungColors
+    val layout = MaterialTheme.warungLayout
+    WarungCard(
+        modifier = modifier.padding(horizontal = layout.screenHorizontalPadding),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = PosMuted,
-            modifier = Modifier.size(28.dp),
-        )
-        Spacer(Modifier.height(10.dp))
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = PosInk,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = description,
-            style = MaterialTheme.typography.bodySmall,
-            color = PosMuted,
-            textAlign = TextAlign.Center,
-        )
-        if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(14.dp))
-            Button(
-                onClick = onAction,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .testTag("empty_state_action"),
-            ) {
-                Text(actionLabel)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            IconBadge(
+                icon = icon,
+                tint = colors.accent,
+                containerColor = colors.accentSoft,
+                size = 44.dp,
+                iconSize = 22.dp,
+                cornerRadius = 12.dp,
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = colors.ink,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = description,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+                textAlign = TextAlign.Center,
+            )
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("empty_state_action"),
+                ) {
+                    Text(actionLabel)
+                }
             }
         }
     }
@@ -437,40 +591,46 @@ fun ErrorStateView(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    PosSection(
-        showTopDivider = true,
-        containerColor = PosNegativeBg,
-        contentPadding = PaddingValues(24.dp),
-        modifier = modifier.padding(top = 12.dp),
+    val colors = MaterialTheme.warungColors
+    val layout = MaterialTheme.warungLayout
+    WarungCard(
+        containerColor = colors.negativeBg,
+        borderColor = colors.negative.copy(alpha = 0.25f),
+        contentPadding = PaddingValues(20.dp),
+        modifier = modifier.padding(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                Icons.Outlined.CloudOff,
-                contentDescription = null,
-                tint = PosNegative,
-                modifier = Modifier.size(30.dp),
+            IconBadge(
+                icon = Icons.Outlined.CloudOff,
+                tint = colors.negative,
+                containerColor = colors.surface,
+                size = 44.dp,
+                iconSize = 22.dp,
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 "Terjadi Kendala Koneksi",
                 style = MaterialTheme.typography.titleMedium,
-                color = PosNegative,
+                color = colors.negative,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 message,
                 style = MaterialTheme.typography.bodySmall,
-                color = PosInkSecondary,
+                color = colors.inkSecondary,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(14.dp))
             Button(
                 onClick = onRetry,
                 shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
                 modifier = Modifier
                     .heightIn(min = 48.dp)
                     .testTag("retry_button"),
@@ -486,54 +646,59 @@ fun ErrorStateView(
 @Composable
 fun PermissionDeniedView(
     title: String = "Akses Terbatas",
-    description: String = "Halaman ini khusus Pemilik. Gunakan menu Ganti Peran untuk beralih ke akun Pemilik.",
+    description: String = "Halaman ini membutuhkan akses pengelola Warung Tiga Siti.",
     onSwitchRole: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = MaterialTheme.warungColors
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(PosCanvas),
+            .background(colors.canvas),
         contentAlignment = Alignment.Center,
     ) {
-        PosSection(
-            showTopDivider = true,
-            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
+        WarungCard(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 28.dp),
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(
-                    Icons.Outlined.Lock,
-                    contentDescription = null,
-                    tint = PosInkSecondary,
-                    modifier = Modifier.size(30.dp),
+                IconBadge(
+                    icon = Icons.Outlined.Lock,
+                    tint = colors.inkSecondary,
+                    containerColor = colors.subtleBg,
+                    size = 44.dp,
+                    iconSize = 22.dp,
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
                     title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = PosInk,
+                    color = colors.ink,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
+                    color = colors.muted,
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(18.dp))
                 Button(
                     onClick = onSwitchRole,
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .testTag("permission_switch_role_button"),
                 ) {
-                    Text("Ganti Peran")
+                    Text("Kembali")
                 }
             }
         }
@@ -556,5 +721,8 @@ fun PeriodFilterRow(
     )
 }
 
-fun toneForProfit(amount: BigDecimal): Color =
-    if (amount >= BigDecimal.ZERO) PosPositive else PosNegative
+@Composable
+fun toneForProfit(amount: BigDecimal): Color {
+    val colors = MaterialTheme.warungColors
+    return if (amount >= BigDecimal.ZERO) colors.positive else colors.negative
+}

@@ -62,14 +62,14 @@ class FinancialEngine {
   }
 
   static Validation validateSplitPayments(Money total, List<PaymentAmount> payments) {
-    if (total < Money.zero) return const Validation.invalid('Total transaksi tidak valid.');
-    if (payments.isEmpty) return const Validation.invalid('Pilih minimal satu metode pembayaran.');
+    if (total < Money.zero) return const Validation.invalid('Total bayar tidak pas.');
+    if (payments.isEmpty) return const Validation.invalid('Pilih minimal satu cara bayar.');
     if (payments.any((payment) => payment.amount <= Money.zero)) {
-      return const Validation.invalid('Nominal setiap metode bayar harus lebih dari Rp0.');
+      return const Validation.invalid('Jumlah setiap cara bayar harus lebih dari Rp0.');
     }
     final paid = payments.fold(Money.zero, (sum, payment) => sum + payment.amount);
     if (paid != total) {
-      return Validation.invalid('Total bayar (${formatRupiah(paid)}) harus sama dengan tagihan (${formatRupiah(total)}).');
+      return Validation.invalid('Total bayar (${formatRupiah(paid)}) harus sama dengan total (${formatRupiah(total)}).');
     }
     return const Validation.valid();
   }
@@ -80,11 +80,11 @@ class FinancialEngine {
     required bool incoming,
     required String note,
   }) {
-    if (quantity <= Quantity.zero) return const Validation.invalid('Jumlah pergerakan stok harus lebih dari 0.');
-    if (note.trim().isEmpty) return const Validation.invalid('Catatan alasan pergerakan stok wajib diisi.');
+    if (quantity <= Quantity.zero) return const Validation.invalid('Jumlah ubah bahan harus lebih dari 0.');
+    if (note.trim().isEmpty) return const Validation.invalid('Alasan ubah bahan wajib diisi.');
     final result = incoming ? current + quantity : current - quantity;
     if (result < Quantity.zero) {
-      return Validation.invalid('Stok akhir tidak boleh negatif (sisa saat ini: ${current.apiValue}).');
+      return Validation.invalid('Sisa bahan tidak boleh minus (sisa saat ini: ${current.apiValue}).');
     }
     return const Validation.valid();
   }
@@ -107,7 +107,7 @@ class FinancialEngine {
 
   static String salesCsv(List<Map<String, Object?>> sales) {
     final rows = <List<Object?>>[
-      ['invoice_number', 'business_date', 'status', 'subtotal', 'discount', 'total', 'note'],
+      ['No. Nota', 'Tanggal', 'Status', 'Jumlah Harga', 'Potongan', 'Total Bayar', 'Catatan'],
       ...sales.map((sale) => [
             sale['invoice_number'],
             sale['business_date'],

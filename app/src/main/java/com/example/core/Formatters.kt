@@ -89,17 +89,17 @@ object Formatters {
     }
 
     fun formatTransactionType(rawType: String): String = when (rawType.lowercase(Locale.ROOT)) {
-        "sale" -> "Penjualan Kasir"
-        "sale_void_reversal" -> "Pengembalian Batal"
+        "sale" -> "Jualan Kasir"
+        "sale_void_reversal" -> "Uang Kembali (Batal)"
         "purchase" -> "Belanja Bahan"
-        "purchase_payable_settlement" -> "Pelunasan Tempo"
-        "expense", "operating_expense" -> "Biaya Operasional"
-        "owner_equity" -> "Setoran Modal"
-        "owner_draw" -> "Tarik Dana Usaha"
-        "transfer_out" -> "Transfer Keluar"
-        "transfer_in" -> "Transfer Masuk"
-        "qris_settlement_out" -> "Pencairan Qris (Keluar)"
-        "qris_settlement_in" -> "Pencairan Qris (Masuk)"
+        "purchase_payable_settlement" -> "Bayar Bon"
+        "expense", "operating_expense" -> "Pengeluaran Warung"
+        "owner_equity" -> "Tambah Modal"
+        "owner_draw" -> "Ambil Uang"
+        "transfer_out" -> "Catatan Uang Keluar"
+        "transfer_in" -> "Catatan Uang Masuk"
+        "qris_settlement_out" -> "Catatan Qris Keluar"
+        "qris_settlement_in" -> "Catatan Qris Masuk"
         else -> rawType.replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
         }
@@ -109,31 +109,31 @@ object Formatters {
         "cash" -> "Uang Cash"
         "qris" -> "Qris"
         "transfer" -> "Transfer"
-        "payable" -> "Tempo"
+        "payable" -> "Bon"
         else -> rawMethod.replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
         }
     }
 
     fun formatAuditAction(rawAction: String): String = when (rawAction.uppercase(Locale.ROOT)) {
-        "VOID_SALE" -> "Pembatalan Transaksi"
-        "CLOSE_CASH_DAY" -> "Tutup Kas Harian"
-        "UPDATE_SETTINGS" -> "Perbarui Profil Usaha"
-        "ADJUST_STOCK" -> "Penyesuaian Stok"
-        "POST_EXPENSE" -> "Pencatatan Biaya"
-        "SETTLE_QRIS" -> "Pencairan Qris"
-        "TRANSFER_CASH" -> "Pindah Saldo"
+        "VOID_SALE" -> "Batalkan Jualan"
+        "CLOSE_CASH_DAY" -> "Hitung Laci Kas"
+        "UPDATE_SETTINGS" -> "Ubah Info Warung"
+        "ADJUST_STOCK" -> "Ubah Catatan Bahan"
+        "POST_EXPENSE" -> "Catat Pengeluaran"
+        "SETTLE_QRIS" -> "Catatan Qris"
+        "TRANSFER_CASH" -> "Catatan Uang"
         else -> rawAction.lowercase(Locale.ROOT).replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()
         }
     }
 
     fun formatEntityType(rawEntity: String): String = when (rawEntity.lowercase(Locale.ROOT)) {
-        "sale", "sales" -> "Transaksi"
-        "cash_closing", "cash_closings" -> "Kas Harian"
-        "business_settings", "settings" -> "Pengaturan"
-        "ingredient", "ingredients", "stock_movements" -> "Stok Bahan"
-        "expense", "expenses" -> "Keuangan"
+        "sale", "sales" -> "Jualan"
+        "cash_closing", "cash_closings" -> "Hitung Laci"
+        "business_settings", "settings" -> "Info Warung"
+        "ingredient", "ingredients", "stock_movements" -> "Catatan Bahan"
+        "expense", "expenses" -> "Uang Keluar"
         "purchase", "purchases" -> "Belanja"
         else -> rawEntity.replace('_', ' ').replaceFirstChar {
             if (it.isLowerCase()) it.titlecase(indonesiaLocale) else it.toString()

@@ -1,9 +1,9 @@
 <resources>
     <string name="app_name">Warung Tiga Siti</string>
-    <string name="app_tagline">Kasir, stok bahan, dan keuangan dalam satu aplikasi.</string>
+    <string name="app_tagline">Catatan jualan, bahan warung, dan uang masuk keluar.</string>
     <string name="nav_dashboard">Beranda</string>
     <string name="nav_pos">Kasir</string>
-    <string name="nav_inventory">Stok</string>
-    <string name="nav_finance">Kas</string>
-    <string name="nav_reports">Laporan</string>
+    <string name="nav_inventory">Bahan</string>
+    <string name="nav_finance">Uang</string>
+    <string name="nav_reports">Catatan</string>
 </resources>

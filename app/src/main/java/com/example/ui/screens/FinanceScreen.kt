@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +32,6 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,56 +66,63 @@ import com.example.core.Formatters
 import com.example.core.ValidationResult
 import com.example.domain.AccountType
 import com.example.domain.AccountingType
-import com.example.domain.UserRole
+import com.example.domain.CashAccountBalance
+import com.example.domain.CashClosing
+import com.example.domain.CashTransaction
+import com.example.domain.ExpenseCategory
+import com.example.domain.ExpenseRecord
 import com.example.ui.components.AnimatedRupiahText
+import com.example.ui.components.BadgeTone
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
+import com.example.ui.components.HeroBannerCard
 import com.example.ui.components.LoadingStateView
-import com.example.ui.components.PermissionDeniedView
 import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.PosSection
 import com.example.ui.components.PosSectionHeader
 import com.example.ui.components.PosUnderlineTabs
 import com.example.ui.components.RupiahAmountText
-import com.example.ui.state.WarungUiState
+import com.example.ui.components.StatusBadge
+import com.example.ui.components.WarungCard
+import com.example.ui.components.WarungSubtleCard
+import com.example.ui.state.WarungAction
+import com.example.ui.state.rememberWarungState
+import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.SwiftButton
+import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftSheet
 import com.example.ui.theme.MoneySmallStyle
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosInkSecondary
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosPositive
-import com.example.ui.theme.PosSurface
-import com.example.ui.theme.PosWarning
+import com.example.ui.theme.warungColors
+import com.example.ui.theme.warungLayout
+import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
 @Composable
-fun FinanceScreen(
-    state: WarungUiState,
-    onPostExpense: (String, BigDecimal, String, String?, String, String?) -> Unit,
-    onTransferCash: (String, String, BigDecimal, String) -> Unit,
-    onSettleQris: (String, String, BigDecimal, BigDecimal, String, String) -> Unit,
-    onCloseCashDay: (BigDecimal, Map<String, BigDecimal>, BigDecimal, String) -> Unit,
-    onRetry: () -> Unit,
-    onRequestSwitchRole: () -> Unit,
-) {
-    if (state.isDataLoading && state.accountBalances.isEmpty()) {
-        LoadingStateView("Menyiapkan saldo kas & mutasi...")
+fun FinanceScreen() {
+    val store = rememberWarungStore()
+    val state = rememberWarungState()
+    val colors = MaterialTheme.warungColors
+
+    val ops = state.operations
+    val catalog = state.catalog
+    val feedback = state.feedback
+
+    if (feedback.isDataLoading && ops.accountBalances.isEmpty()) {
+        LoadingStateView("Membuka catatan uang warung...")
         return
     }
-    if (state.dataError != null && state.accountBalances.isEmpty()) {
-        ErrorStateView(state.dataError, onRetry = onRetry)
+    if (feedback.dataError != null && ops.accountBalances.isEmpty()) {
+        ErrorStateView(feedback.dataError, onRetry = { store.send(WarungAction.System.RefreshAll) })
         return
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Saldo", "Biaya", "Qris", "Tutup Kas")
+    val tabs = listOf("Uang Warung", "Keluar & Modal", "Hitung Laci")
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(PosCanvas),
+            .background(colors.canvas),
     ) {
         PosUnderlineTabs(
             tabs = tabs,
@@ -125,243 +132,184 @@ fun FinanceScreen(
         )
 
         when (selectedTab) {
-            0 -> AccountsAndLedgerTab(state = state, onTransferCash = onTransferCash)
-            1 -> ExpensesAndEquityTab(state = state, onPostExpense = onPostExpense)
-            2 -> QrisSettlementTab(state = state, onSettleQris = onSettleQris)
-            3 -> CashClosingTab(state = state, onCloseCashDay = onCloseCashDay)
+            0 -> AccountsAndLedgerTab(
+                accountBalances = ops.accountBalances,
+                cashTransactions = ops.cashTransactions,
+            )
+            1 -> ExpensesAndEquityTab(
+                expenses = ops.expenses,
+                expenseCategories = catalog.expenseCategories,
+                accountBalances = ops.accountBalances,
+                onPostExpense = { action -> store.send(action) },
+            )
+            2 -> CashClosingTab(
+                accountBalances = ops.accountBalances,
+                cashClosings = ops.cashClosings,
+                actionInFlight = feedback.actionInFlight,
+                onCloseCashDay = { action -> store.send(action) },
+            )
         }
     }
 }
 
 @Composable
 private fun AccountsAndLedgerTab(
-    state: WarungUiState,
-    onTransferCash: (String, String, BigDecimal, String) -> Unit,
+    accountBalances: List<CashAccountBalance>,
+    cashTransactions: List<CashTransaction>,
 ) {
-    var showTransferDialog by remember { mutableStateOf(false) }
-    val totalTreasury = remember(state.accountBalances) {
-        state.accountBalances.fold(BigDecimal.ZERO) { acc, item -> acc + item.currentBalance }
+    val colors = MaterialTheme.warungColors
+    val totalTreasury = remember(accountBalances) {
+        accountBalances.fold(BigDecimal.ZERO) { acc, item -> acc + item.currentBalance }
     }
 
+    val layout = MaterialTheme.warungLayout
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = layout.itemSpacing, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            PosSection(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)) {
+            HeroBannerCard(
+                modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                contentPadding = PaddingValues(layout.cardPadding),
+            ) {
                 Text(
-                    text = "Total Saldo Usaha",
+                    text = "Semua Uang di Warung",
                     style = MaterialTheme.typography.labelMedium,
-                    color = PosInkSecondary,
+                    color = colors.inkSecondary,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
                 AnimatedRupiahText(
                     amount = totalTreasury,
-                    color = PosInk,
+                    color = colors.ink,
                     hero = true,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Gabungan Uang Cash, Qris & Transfer",
+                    text = "Catatan gabungan Uang Cash, Qris & Transfer",
                     style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
+                    color = colors.muted,
                 )
+
                 Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = { showTransferDialog = true },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("open_transfer_cash_button"),
-                ) {
-                    Icon(Icons.Outlined.SwapHoriz, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Pindah Saldo")
-                }
-
-                Spacer(Modifier.height(16.dp))
                 PosHairlineDivider()
-
-                state.accountBalances.forEachIndexed { idx, acc ->
-                    val icon = when (acc.accountType) {
-                        AccountType.CASH -> Icons.Outlined.Payments
-                        AccountType.BANK -> Icons.Outlined.AccountBalance
-                        AccountType.QRIS_CLEARING -> Icons.Outlined.QrCode2
+                Spacer(Modifier.height(4.dp))
+                accountBalances.forEachIndexed { idx, acc ->
+                    val (icon, tint) = when (acc.accountType) {
+                        AccountType.CASH -> Icons.Outlined.Payments to colors.inkSecondary
+                        AccountType.BANK -> Icons.Outlined.AccountBalance to colors.positive
+                        AccountType.QRIS_CLEARING -> Icons.Outlined.QrCode2 to colors.accent
+                    }
+                    val subtitle = when (acc.accountType) {
+                        AccountType.CASH -> "Catatan uang di laci"
+                        AccountType.BANK -> "Catatan uang transfer"
+                        AccountType.QRIS_CLEARING -> "Catatan uang Qris"
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(icon, contentDescription = null, tint = PosInkSecondary, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(14.dp))
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(acc.name, style = MaterialTheme.typography.titleSmall, color = PosInk)
+                            Text(acc.name, style = MaterialTheme.typography.titleSmall, color = colors.ink)
                             Text(
-                                if (acc.accountType == AccountType.QRIS_CLEARING) "Belum cair ke Transfer" else acc.accountType.label,
+                                subtitle,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (acc.accountType == AccountType.QRIS_CLEARING && acc.currentBalance > BigDecimal.ZERO) PosWarning else PosMuted,
+                                color = colors.muted,
                             )
                         }
-                        RupiahAmountText(acc.currentBalance, color = PosInk)
+                        RupiahAmountText(acc.currentBalance, color = colors.ink)
                     }
-                    if (idx < state.accountBalances.lastIndex) {
-                        PosHairlineDivider(startIndent = 34.dp)
-                    }
+                    if (idx < accountBalances.lastIndex) PosHairlineDivider()
                 }
             }
         }
 
         item {
             PosSection(
-                showTopDivider = true,
-                contentPadding = PaddingValues(top = 16.dp, bottom = 4.dp),
+                contentPadding = PaddingValues(layout.cardPadding),
             ) {
                 PosSectionHeader(
-                    title = "Mutasi Kas Terbaru",
-                    subtitle = "Uang masuk & keluar tiap akun",
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    title = "Catatan Uang Masuk & Keluar",
+                    subtitle = "Keluar masuk uang tiap tempat",
                 )
-                Spacer(Modifier.height(6.dp))
-                if (state.cashTransactions.isEmpty()) {
-                    EmptyStateView(
-                        title = "Belum Ada Mutasi",
-                        description = "Semua penjualan, biaya harian, belanja bahan, dan pencairan Qris akan tercatat di sini.",
+                Spacer(Modifier.height(10.dp))
+                if (cashTransactions.isEmpty()) {
+                    Text(
+                        text = "Semua jualan, belanja, pengeluaran warung, dan Qris akan tercatat di sini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                        modifier = Modifier.padding(vertical = 8.dp),
                     )
                 } else {
-                    state.cashTransactions.forEachIndexed { idx, tx ->
+                    cashTransactions.forEachIndexed { idx, tx ->
                         val isPositive = tx.amount >= BigDecimal.ZERO
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(tx.note.ifBlank { Formatters.formatTransactionType(tx.transactionType) }, style = MaterialTheme.typography.titleSmall, color = PosInk)
+                                Text(tx.note.ifBlank { Formatters.formatTransactionType(tx.transactionType) }, style = MaterialTheme.typography.titleSmall, color = colors.ink)
                                 Text(
                                     "${Formatters.formatDisplayDate(tx.transactionDate)} • ${Formatters.formatTransactionType(tx.transactionType)}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = PosMuted,
+                                    color = colors.muted,
                                 )
                             }
-                            Spacer(Modifier.width(12.dp))
+                            Spacer(Modifier.width(10.dp))
                             RupiahAmountText(
                                 amount = tx.amount,
-                                color = if (isPositive) PosPositive else PosNegative,
+                                color = if (isPositive) colors.positive else colors.negative,
                             )
                         }
-                        if (idx < state.cashTransactions.lastIndex) {
-                            PosHairlineDivider(startIndent = 16.dp)
+                        if (idx < cashTransactions.lastIndex) {
+                            PosHairlineDivider()
                         }
                     }
                 }
             }
         }
     }
-
-    if (showTransferDialog) {
-        TransferCashDialog(
-            state = state,
-            onDismiss = { showTransferDialog = false },
-            onConfirm = { fromId, toId, amount, note ->
-                onTransferCash(fromId, toId, amount, note)
-                showTransferDialog = false
-            },
-        )
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun TransferCashDialog(
-    state: WarungUiState,
-    onDismiss: () -> Unit,
-    onConfirm: (String, String, BigDecimal, String) -> Unit,
-) {
-    var fromId by remember { mutableStateOf(state.accountBalances.firstOrNull()?.accountId.orEmpty()) }
-    var toId by remember { mutableStateOf(state.accountBalances.getOrNull(2)?.accountId ?: state.accountBalances.lastOrNull()?.accountId.orEmpty()) }
-    var amountInput by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-
-    val amount = amountInput.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = { Text("Pindah Saldo Antar Akun", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Pindah saldo tidak dihitung sebagai penjualan maupun biaya.", style = MaterialTheme.typography.bodySmall, color = PosMuted)
-                Text("Dari Akun:", style = MaterialTheme.typography.labelMedium, color = PosInk)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    state.accountBalances.forEach { acc ->
-                        FilterChip(selected = fromId == acc.accountId, onClick = { fromId = acc.accountId }, shape = RoundedCornerShape(8.dp), label = { Text(acc.name) })
-                    }
-                }
-                Text("Ke Akun:", style = MaterialTheme.typography.labelMedium, color = PosInk)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    state.accountBalances.forEach { acc ->
-                        FilterChip(selected = toId == acc.accountId, onClick = { toId = acc.accountId }, shape = RoundedCornerShape(8.dp), label = { Text(acc.name) })
-                    }
-                }
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = { amountInput = it.filter { c -> c.isDigit() } },
-                    label = { Text("Nominal (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(fromId, toId, amount, note) },
-                enabled = fromId.isNotBlank() && toId.isNotBlank() && fromId != toId && amount > BigDecimal.ZERO,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-            ) { Text("Pindahkan") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
-    )
 }
 
 @Composable
 private fun ExpensesAndEquityTab(
-    state: WarungUiState,
-    onPostExpense: (String, BigDecimal, String, String?, String, String?) -> Unit,
+    expenses: List<ExpenseRecord>,
+    expenseCategories: List<ExpenseCategory>,
+    accountBalances: List<CashAccountBalance>,
+    onPostExpense: (WarungAction.Finance.PostExpense) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     var showAddDialog by remember { mutableStateOf(false) }
-    val catMap = remember(state.expenseCategories) { state.expenseCategories.associateBy { it.id } }
+    val catMap = remember(expenseCategories) { expenseCategories.associateBy { it.id } }
 
+    val layout = MaterialTheme.warungLayout
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(PosSurface)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(colors.surface)
+                .padding(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
         ) {
             PosSectionHeader(
-                title = "Biaya & Modal",
-                subtitle = "Pengeluaran harian, modal masuk & tarik dana",
+                title = "Uang Keluar & Modal",
+                subtitle = "Pengeluaran harian, tambah modal & ambil uang",
                 trailing = {
                     Button(
                         onClick = { showAddDialog = true },
                         shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                         modifier = Modifier
                             .heightIn(min = 48.dp)
                             .testTag("add_expense_button"),
@@ -373,12 +321,12 @@ private fun ExpensesAndEquityTab(
                 },
             )
         }
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
+        HorizontalDivider(thickness = MaterialTheme.warungStrokes.hairline, color = colors.border)
 
-        if (state.expenses.isEmpty()) {
+        if (expenses.isEmpty()) {
             EmptyStateView(
-                title = "Belum Ada Catatan Biaya",
-                description = "Catat biaya gas, listrik, gaji, modal masuk, atau ambil dana pemilik.",
+                title = "Belum Ada Catatan Uang Keluar",
+                description = "Catat pengeluaran gas, listrik, gaji, tambah modal, atau ambil uang di sini.",
                 icon = Icons.Outlined.Receipt,
                 actionLabel = "Catat Sekarang",
                 onAction = { showAddDialog = true },
@@ -386,45 +334,53 @@ private fun ExpensesAndEquityTab(
             )
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(bottom = 24.dp),
+                contentPadding = PaddingValues(horizontal = layout.screenHorizontalPadding, vertical = layout.itemSpacing),
+                verticalArrangement = Arrangement.spacedBy(layout.itemSpacing),
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(PosSurface),
+                    .background(colors.canvas),
             ) {
-                items(state.expenses, key = { it.id }) { exp ->
+                items(expenses, key = { it.id }) { exp ->
                     val cat = catMap[exp.categoryId]
                     val isEquityIn = cat?.accountingType == AccountingType.OWNER_EQUITY
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(cat?.name ?: "Kategori", style = MaterialTheme.typography.titleSmall, color = PosInk)
-                            Text(
-                                "${Formatters.formatDisplayDate(exp.expenseDate)} • ${exp.note.ifBlank { Formatters.formatPaymentMethodLabel(exp.paymentMethod) }}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PosMuted,
-                            )
-                            Text(
-                                cat?.accountingType?.label ?: "Operasional",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = when (cat?.accountingType) {
-                                    AccountingType.OWNER_EQUITY -> PosPositive
-                                    AccountingType.OWNER_DRAW -> PosWarning
-                                    else -> PosInkSecondary
-                                },
+                    WarungCard(contentPadding = PaddingValues(layout.cardPaddingCompact)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        cat?.name ?: "Kategori",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = colors.ink,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    StatusBadge(
+                                        text = cat?.accountingType?.label ?: "Pengeluaran",
+                                        tone = when (cat?.accountingType) {
+                                            AccountingType.OWNER_EQUITY -> BadgeTone.SUCCESS
+                                            AccountingType.OWNER_DRAW -> BadgeTone.WARNING
+                                            else -> BadgeTone.NEUTRAL
+                                        },
+                                    )
+                                }
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    "${Formatters.formatDisplayDate(exp.expenseDate)} • ${exp.note.ifBlank { Formatters.formatPaymentMethodLabel(exp.paymentMethod) }}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.muted,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            RupiahAmountText(
+                                amount = exp.amount,
+                                color = if (isEquityIn) colors.positive else colors.negative,
                             )
                         }
-                        Spacer(Modifier.width(12.dp))
-                        RupiahAmountText(
-                            amount = exp.amount,
-                            color = if (isEquityIn) PosPositive else PosNegative,
-                        )
                     }
-                    PosHairlineDivider(startIndent = 16.dp)
                 }
             }
         }
@@ -432,10 +388,11 @@ private fun ExpensesAndEquityTab(
 
     if (showAddDialog) {
         NewExpenseDialog(
-            state = state,
+            expenseCategories = expenseCategories,
+            accountBalances = accountBalances,
             onDismiss = { showAddDialog = false },
-            onConfirm = { catId, amount, method, accountId, note, receiptUri ->
-                onPostExpense(catId, amount, method, accountId, note, receiptUri)
+            onConfirm = { action ->
+                onPostExpense(action)
                 showAddDialog = false
             },
         )
@@ -445,15 +402,17 @@ private fun ExpensesAndEquityTab(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun NewExpenseDialog(
-    state: WarungUiState,
+    expenseCategories: List<ExpenseCategory>,
+    accountBalances: List<CashAccountBalance>,
     onDismiss: () -> Unit,
-    onConfirm: (String, BigDecimal, String, String?, String, String?) -> Unit,
+    onConfirm: (WarungAction.Finance.PostExpense) -> Unit,
 ) {
-    var selectedCat by remember { mutableStateOf(state.expenseCategories.firstOrNull()) }
+    val colors = MaterialTheme.warungColors
+    var selectedCat by remember { mutableStateOf(expenseCategories.firstOrNull()) }
     var catExpanded by remember { mutableStateOf(false) }
     var amountInput by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("cash") }
-    var selectedAccId by remember { mutableStateOf(state.accountBalances.firstOrNull()?.accountId.orEmpty()) }
+    var selectedAccId by remember { mutableStateOf(accountBalances.firstOrNull()?.accountId.orEmpty()) }
     var note by remember { mutableStateOf("") }
     var receiptUri by remember { mutableStateOf<String?>(null) }
 
@@ -464,291 +423,121 @@ private fun NewExpenseDialog(
 
     val amount = amountInput.toBigDecimalOrNull() ?: BigDecimal.ZERO
 
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = { Text("Catat Biaya atau Modal", style = MaterialTheme.typography.headlineSmall, color = PosInk) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
-                    OutlinedTextField(
-                        value = selectedCat?.name ?: "Pilih Kategori",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Kategori") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            .fillMaxWidth(),
-                    )
-                    ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                        state.expenseCategories.forEach { cat ->
-                            DropdownMenuItem(
-                                text = { Text("${cat.name} (${cat.accountingType.label})") },
-                                onClick = { selectedCat = cat; catExpanded = false },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = amountInput,
-                    onValueChange = { amountInput = it.filter { c -> c.isDigit() } },
-                    label = { Text("Nominal (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("expense_amount_input"),
-                )
-                Text("Metode Pembayaran:", style = MaterialTheme.typography.labelMedium, color = PosInk)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, shape = RoundedCornerShape(8.dp), label = { Text("Uang Cash") })
-                    FilterChip(selected = paymentMethod == "transfer", onClick = { paymentMethod = "transfer" }, shape = RoundedCornerShape(8.dp), label = { Text("Transfer") })
-                    FilterChip(selected = paymentMethod == "payable", onClick = { paymentMethod = "payable" }, shape = RoundedCornerShape(8.dp), label = { Text("Tempo") })
-                }
-                if (paymentMethod != "payable") {
-                    Text("Akun Kas Terkait:", style = MaterialTheme.typography.labelMedium, color = PosInk)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        state.accountBalances.forEach { acc ->
-                            FilterChip(
-                                selected = selectedAccId == acc.accountId,
-                                onClick = { selectedAccId = acc.accountId },
-                                shape = RoundedCornerShape(8.dp),
-                                label = { Text(acc.name) },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Keterangan") },
-                    singleLine = false,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("expense_note_input"),
-                )
-                OutlinedButton(
-                    onClick = {
-                        photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp), tint = PosInk)
-                    Spacer(Modifier.width(6.dp))
-                    Text(if (receiptUri == null) "Lampirkan Foto Nota (Opsional)" else "Foto Nota Terlampir", color = PosInk)
-                }
-            }
+    SwiftSheet(
+        title = "Catat Uang Keluar / Modal",
+        onDismiss = onDismiss,
+        trailingLabel = "Simpan",
+        trailingEnabled = selectedCat != null && amount > BigDecimal.ZERO,
+        trailingTag = "confirm_expense_button",
+        onTrailingClick = {
+            val cat = selectedCat ?: return@SwiftSheet
+            onConfirm(
+                WarungAction.Finance.PostExpense(
+                    categoryId = cat.id,
+                    amount = amount,
+                    paymentMethod = paymentMethod,
+                    cashAccountId = selectedAccId,
+                    note = note,
+                    receiptUrl = receiptUri,
+                ),
+            )
         },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val cat = selectedCat ?: return@Button
-                    onConfirm(cat.id, amount, paymentMethod, selectedAccId, note, receiptUri)
-                },
-                enabled = selectedCat != null && amount > BigDecimal.ZERO,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                modifier = Modifier.testTag("confirm_expense_button"),
-            ) { Text("Simpan") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal", color = PosInk) } },
-    )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun QrisSettlementTab(
-    state: WarungUiState,
-    onSettleQris: (String, String, BigDecimal, BigDecimal, String, String) -> Unit,
-) {
-    val qrisAccount = state.accountBalances.firstOrNull { it.accountType == AccountType.QRIS_CLEARING }
-    val targetAccounts = state.accountBalances.filter { it.accountType != AccountType.QRIS_CLEARING }
-
-    var destId by remember(targetAccounts) {
-        mutableStateOf(targetAccounts.firstOrNull { it.accountType == AccountType.BANK }?.accountId ?: targetAccounts.firstOrNull()?.accountId.orEmpty())
-    }
-    var grossInput by remember { mutableStateOf("") }
-    var feeInput by remember { mutableStateOf("0") }
-    var refInput by remember { mutableStateOf("") }
-    var noteInput by remember { mutableStateOf("") }
-
-    val gross = grossInput.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val fee = feeInput.toBigDecimalOrNull() ?: BigDecimal.ZERO
-    val net = (gross - fee).max(BigDecimal.ZERO)
-
-    LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
     ) {
-        item {
-            PosSection(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp)) {
-                Text(
-                    "Dana Qris Belum Cair",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = PosInkSecondary,
-                )
-                Spacer(Modifier.height(4.dp))
-                AnimatedRupiahText(
-                    amount = qrisAccount?.currentBalance ?: BigDecimal.ZERO,
-                    color = PosInk,
-                    hero = true,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "Terpisah dari Uang Cash hingga dicairkan ke Transfer.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
-                )
-            }
-        }
-
-        item {
-            PosSection(showTopDivider = true) {
-                Text("Formulir Pencairan Qris", style = MaterialTheme.typography.titleLarge, color = PosInk)
-                Spacer(Modifier.height(10.dp))
-                Text("Tujuan Pencairan (Transfer):", style = MaterialTheme.typography.labelMedium, color = PosInkSecondary)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    targetAccounts.forEach { acc ->
-                        FilterChip(
-                            selected = destId == acc.accountId,
-                            onClick = { destId = acc.accountId },
-                            shape = RoundedCornerShape(8.dp),
-                            label = { Text(acc.name) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = grossInput,
-                        onValueChange = { grossInput = it.filter { c -> c.isDigit() } },
-                        label = { Text("Total Qris (Rp)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("qris_gross_input"),
+        ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
+            OutlinedTextField(
+                value = selectedCat?.name ?: "Pilih Jenis",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Untuk Apa") },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    .fillMaxWidth(),
+            )
+            ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
+                expenseCategories.forEach { cat ->
+                    DropdownMenuItem(
+                        text = { Text("${cat.name} (${cat.accountingType.label})") },
+                        onClick = { selectedCat = cat; catExpanded = false },
                     )
-                    OutlinedTextField(
-                        value = feeInput,
-                        onValueChange = { feeInput = it.filter { c -> c.isDigit() } },
-                        label = { Text("Biaya Admin") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (gross > BigDecimal.ZERO) {
-                    Spacer(Modifier.height(12.dp))
-                    PosHairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Dana Bersih Diterima", style = MaterialTheme.typography.titleSmall, color = PosInk)
-                        RupiahAmountText(net, color = PosPositive)
-                    }
-                    PosHairlineDivider()
-                }
-                Spacer(Modifier.height(10.dp))
-                OutlinedTextField(value = refInput, onValueChange = { refInput = it }, label = { Text("Nomor Referensi (Opsional)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(value = noteInput, onValueChange = { noteInput = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = {
-                        if (qrisAccount != null) {
-                            onSettleQris(qrisAccount.accountId, destId, gross, fee, refInput, noteInput)
-                            grossInput = ""
-                            feeInput = "0"
-                            refInput = ""
-                            noteInput = ""
-                        }
-                    },
-                    enabled = !state.actionInFlight && qrisAccount != null && destId.isNotBlank() && gross > fee && gross > BigDecimal.ZERO,
-                    colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("confirm_qris_settle_button"),
-                ) {
-                    Text("Cairkan ke Transfer", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
-
-        if (state.qrisSettlements.isNotEmpty()) {
-            item {
-                PosSection(
-                    showTopDivider = true,
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 4.dp),
-                ) {
-                    PosSectionHeader(
-                        title = "Riwayat Pencairan Qris",
-                        modifier = Modifier.padding(horizontal = 16.dp),
+        OutlinedTextField(
+            value = amountInput,
+            onValueChange = { amountInput = it.filter { c -> c.isDigit() } },
+            label = { Text("Jumlah Uang (Rp)") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            singleLine = true,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("expense_amount_input"),
+        )
+        Text("Cara Bayar:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, shape = RoundedCornerShape(8.dp), label = { Text("Uang Cash") })
+            FilterChip(selected = paymentMethod == "transfer", onClick = { paymentMethod = "transfer" }, shape = RoundedCornerShape(8.dp), label = { Text("Transfer") })
+            FilterChip(selected = paymentMethod == "payable", onClick = { paymentMethod = "payable" }, shape = RoundedCornerShape(8.dp), label = { Text("Bon") })
+        }
+        if (paymentMethod != "payable") {
+            Text("Ambil / Masuk Uang dari:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                accountBalances.forEach { acc ->
+                    FilterChip(
+                        selected = selectedAccId == acc.accountId,
+                        onClick = { selectedAccId = acc.accountId },
+                        shape = RoundedCornerShape(8.dp),
+                        label = { Text(acc.name) },
                     )
-                    Spacer(Modifier.height(6.dp))
-                    state.qrisSettlements.forEachIndexed { idx, st ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column {
-                                Text(Formatters.formatDisplayDate(st.settlementDate), style = MaterialTheme.typography.titleSmall, color = PosInk)
-                                Text(
-                                    "Total ${Formatters.formatRupiah(st.grossAmount)} • Admin ${Formatters.formatRupiah(st.feeAmount)}",
-                                    style = MoneySmallStyle,
-                                    color = PosMuted,
-                                )
-                            }
-                            RupiahAmountText(st.netAmount, color = PosPositive)
-                        }
-                        if (idx < state.qrisSettlements.lastIndex) PosHairlineDivider(startIndent = 16.dp)
-                    }
                 }
             }
         }
+        OutlinedTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = { Text("Keterangan") },
+            singleLine = false,
+            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("expense_note_input"),
+        )
+        SwiftButton(
+            label = if (receiptUri == null) "Lampirkan Foto Nota (Opsional)" else "Foto Nota Terlampir",
+            icon = Icons.Outlined.AttachFile,
+            style = SwiftButtonStyle.SECONDARY,
+            fullWidth = true,
+            onClick = {
+                photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            },
+        )
     }
 }
 
 @Composable
 private fun CashClosingTab(
-    state: WarungUiState,
-    onCloseCashDay: (BigDecimal, Map<String, BigDecimal>, BigDecimal, String) -> Unit,
+    accountBalances: List<CashAccountBalance>,
+    cashClosings: List<CashClosing>,
+    actionInFlight: Boolean,
+    onCloseCashDay: (WarungAction.Finance.CloseCashDay) -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     val today = remember { Formatters.todayJakartaDate() }
-    val alreadyClosedToday = state.cashClosings.any { it.businessDate == today }
-    val cashAccount = state.accountBalances.firstOrNull { it.accountType == AccountType.CASH }
+    val alreadyClosedToday = cashClosings.any { it.businessDate == today }
+    val cashAccount = accountBalances.firstOrNull { it.accountType == AccountType.CASH }
     val expectedCash = cashAccount?.currentBalance ?: BigDecimal.ZERO
 
-    val actualInputs = remember(state.accountBalances) {
+    val actualInputs = remember(accountBalances) {
         mutableStateMapOf<String, String>().apply {
-            state.accountBalances.forEach { acc ->
+            accountBalances.forEach { acc ->
                 put(acc.accountId, acc.currentBalance.setScale(0).toPlainString())
             }
         }
@@ -759,49 +548,46 @@ private fun CashClosingTab(
     val (diff, validation) = FinancialEngine.calculateCashClosingDifference(expectedCash, actualCashVal, closingNote)
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
     ) {
         item {
-            PosSection {
+            PosSection(contentPadding = PaddingValues(14.dp)) {
                 Text(
-                    "Tutup Kas Harian • ${Formatters.formatDisplayDate(today)}",
+                    "Hitung Laci Kas • ${Formatters.formatDisplayDate(today)}",
                     style = MaterialTheme.typography.titleLarge,
-                    color = PosInk,
+                    color = colors.ink,
                 )
                 Spacer(Modifier.height(6.dp))
                 if (alreadyClosedToday) {
-                    Text(
-                        "Kas hari ini sudah ditutup dan terkunci.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = PosPositive,
-                    )
+                    StatusBadge(text = "Hitungan laci hari ini sudah disimpan", tone = BadgeTone.SUCCESS)
                 } else {
                     Text(
-                        "Hitung uang fisik di laci lalu cocokkan dengan saldo catatan aplikasi.",
+                        "Hitung uang asli di laci lalu cocokkan dengan catatan aplikasi.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = PosMuted,
+                        color = colors.muted,
                     )
                     Spacer(Modifier.height(14.dp))
-                    state.accountBalances.forEach { acc ->
+                    accountBalances.forEach { acc ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(acc.name, style = MaterialTheme.typography.titleSmall, color = PosInk)
+                            Text(acc.name, style = MaterialTheme.typography.titleSmall, color = colors.ink)
                             Text(
-                                "Sistem: ${Formatters.formatRupiah(acc.currentBalance)}",
+                                "Catatan: ${Formatters.formatRupiah(acc.currentBalance)}",
                                 style = MoneySmallStyle,
-                                color = PosMuted,
+                                color = colors.muted,
                             )
                         }
                         Spacer(Modifier.height(4.dp))
                         OutlinedTextField(
                             value = actualInputs[acc.accountId].orEmpty(),
                             onValueChange = { raw -> actualInputs[acc.accountId] = raw.filter { c -> c.isDigit() } },
-                            label = { Text("Uang Fisik ${acc.name} (Rp)") },
+                            label = { Text("Uang Asli ${acc.name} (Rp)") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             shape = RoundedCornerShape(10.dp),
@@ -812,28 +598,26 @@ private fun CashClosingTab(
                         Spacer(Modifier.height(10.dp))
                     }
 
-                    PosHairlineDivider()
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Selisih Uang Cash", style = MaterialTheme.typography.titleMedium, color = PosInk)
-                        RupiahAmountText(
-                            amount = diff,
-                            color = if (diff.compareTo(BigDecimal.ZERO) == 0) PosPositive else PosNegative,
-                        )
+                    WarungSubtleCard(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Beda Uang Cash", style = MaterialTheme.typography.titleMedium, color = colors.ink)
+                            RupiahAmountText(
+                                amount = diff,
+                                color = if (diff.compareTo(BigDecimal.ZERO) == 0) colors.positive else colors.negative,
+                            )
+                        }
                     }
-                    PosHairlineDivider()
                     Spacer(Modifier.height(10.dp))
 
                     OutlinedTextField(
                         value = closingNote,
                         onValueChange = { closingNote = it },
                         label = {
-                            Text(if (diff.compareTo(BigDecimal.ZERO) != 0) "Alasan Selisih Kas (Wajib)" else "Catatan Tutup Kas (Opsional)")
+                            Text(if (diff.compareTo(BigDecimal.ZERO) != 0) "Alasan Kenapa Beda (Wajib)" else "Catatan Hitung Laci (Opsional)")
                         },
                         singleLine = false,
                         shape = RoundedCornerShape(10.dp),
@@ -844,73 +628,72 @@ private fun CashClosingTab(
 
                     if (validation is ValidationResult.Invalid) {
                         Spacer(Modifier.height(6.dp))
-                        Text(validation.reason, color = PosNegative, style = MaterialTheme.typography.bodySmall)
+                        Text(validation.reason, color = colors.negative, style = MaterialTheme.typography.bodySmall)
                     }
 
                     Spacer(Modifier.height(14.dp))
                     Button(
                         onClick = {
-                            val map = state.accountBalances.associate { acc ->
+                            val map = accountBalances.associate { acc ->
                                 acc.accountId to (actualInputs[acc.accountId]?.toBigDecimalOrNull() ?: acc.currentBalance)
                             }
-                            onCloseCashDay(expectedCash, map, actualCashVal, closingNote)
+                            onCloseCashDay(
+                                WarungAction.Finance.CloseCashDay(
+                                    expectedCash = expectedCash,
+                                    actualBalances = map,
+                                    actualCashInput = actualCashVal,
+                                    note = closingNote,
+                                ),
+                            )
                         },
-                        enabled = !state.actionInFlight && validation is ValidationResult.Valid,
-                        colors = ButtonDefaults.buttonColors(containerColor = PosInk, contentColor = PosSurface),
-                        shape = RoundedCornerShape(10.dp),
+                        enabled = !actionInFlight && validation is ValidationResult.Valid,
+                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                             .testTag("confirm_cash_closing_button"),
                     ) {
-                        Text("Simpan Tutup Kas", fontWeight = FontWeight.SemiBold)
+                        Text("Simpan Hitungan Laci", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
         }
 
-        if (state.cashClosings.isNotEmpty()) {
+        if (cashClosings.isNotEmpty()) {
             item {
-                PosSection(
-                    showTopDivider = true,
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 4.dp),
-                ) {
-                    PosSectionHeader(
-                        title = "Riwayat Tutup Kas",
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                    )
+                PosSection(contentPadding = PaddingValues(14.dp)) {
+                    PosSectionHeader(title = "Riwayat Hitung Laci")
                     Spacer(Modifier.height(6.dp))
-                    state.cashClosings.forEachIndexed { idx, cl ->
+                    cashClosings.forEachIndexed { idx, cl ->
                         val hasDiff = cl.difference.compareTo(BigDecimal.ZERO) != 0
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                                .padding(vertical = 10.dp),
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(Formatters.formatDisplayDate(cl.businessDate), style = MaterialTheme.typography.titleSmall, color = PosInk)
-                                Text(
-                                    text = if (hasDiff) "Selisih ${Formatters.formatRupiah(cl.difference)}" else "Cocok",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (hasDiff) PosWarning else PosPositive,
+                                Text(Formatters.formatDisplayDate(cl.businessDate), style = MaterialTheme.typography.titleSmall, color = colors.ink)
+                                StatusBadge(
+                                    text = if (hasDiff) "Beda ${Formatters.formatRupiah(cl.difference)}" else "Pas",
+                                    tone = if (hasDiff) BadgeTone.WARNING else BadgeTone.SUCCESS,
                                 )
                             }
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Sistem ${Formatters.formatRupiah(cl.expectedCash)} • Fisik ${Formatters.formatRupiah(cl.actualCash)}",
+                                "Catatan ${Formatters.formatRupiah(cl.expectedCash)} • Uang Asli ${Formatters.formatRupiah(cl.actualCash)}",
                                 style = MoneySmallStyle,
-                                color = PosMuted,
+                                color = colors.muted,
                             )
                             if (cl.note.isNotBlank()) {
-                                Text("Catatan: ${cl.note}", style = MaterialTheme.typography.bodySmall, color = PosInkSecondary)
+                                Text("Catatan: ${cl.note}", style = MaterialTheme.typography.bodySmall, color = colors.inkSecondary)
                             }
                         }
-                        if (idx < state.cashClosings.lastIndex) PosHairlineDivider(startIndent = 16.dp)
+                        if (idx < cashClosings.lastIndex) PosHairlineDivider()
                     }
                 }
             }

@@ -1,126 +1,143 @@
 package com.example.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.domain.StaffProfile
-import com.example.domain.UserRole
-import com.example.ui.components.BadgeTone
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import com.example.ui.components.LoadingStateView
-import com.example.ui.components.PosHairlineDivider
-import com.example.ui.components.StatusBadge
-import com.example.ui.screens.CloudLoginScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FinanceScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.PosScreen
 import com.example.ui.screens.ReportsScreen
-import com.example.ui.screens.StaffPinScreen
+import com.example.ui.state.LocalWarungStore
+import com.example.ui.state.WarungAction
+import com.example.ui.state.WarungStore
 import com.example.ui.state.WarungViewModel
-import com.example.ui.theme.PosAccent
-import com.example.ui.theme.PosBorder
-import com.example.ui.theme.PosBorderStrong
-import com.example.ui.theme.PosCanvas
-import com.example.ui.theme.PosInk
-import com.example.ui.theme.PosMuted
-import com.example.ui.theme.PosNegative
-import com.example.ui.theme.PosSubtleBg
-import com.example.ui.theme.PosSurface
+import com.example.ui.swiftui.SwiftNavigationHeader
+import com.example.ui.swiftui.SwiftTabItem
+import com.example.ui.swiftui.SwiftTabView
+import com.example.ui.swiftui.SwiftToastOverlay
+import com.example.ui.swiftui.ZStack
+import com.example.ui.theme.warungColors
+import kotlinx.coroutines.delay
+import kotlinx.serialization.Serializable
+
+@Serializable
+sealed interface WarungRoute {
+    @Serializable
+    data object Dashboard : WarungRoute
+
+    @Serializable
+    data object Pos : WarungRoute
+
+    @Serializable
+    data object Inventory : WarungRoute
+
+    @Serializable
+    data object Finance : WarungRoute
+
+    @Serializable
+    data object Reports : WarungRoute
+}
 
 enum class WarungDestination(
+    val route: WarungRoute,
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val tag: String,
 ) {
-    DASHBOARD("Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
-    POS("Kasir", Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "nav_pos"),
-    INVENTORY("Stok", Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "nav_inventory"),
-    FINANCE("Kas", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
-    REPORTS("Laporan", Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports"),
+    DASHBOARD(WarungRoute.Dashboard, "Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
+    POS(WarungRoute.Pos, "Kasir", Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "nav_pos"),
+    INVENTORY(WarungRoute.Inventory, "Bahan", Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "nav_inventory"),
+    FINANCE(WarungRoute.Finance, "Uang", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
+    REPORTS(WarungRoute.Reports, "Catatan", Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports");
+
+    fun toSwiftTabItem(): SwiftTabItem = SwiftTabItem(
+        id = name,
+        label = label,
+        selectedIcon = selectedIcon,
+        unselectedIcon = unselectedIcon,
+        testTag = tag,
+    )
+
+    companion object {
+        fun fromDestination(destination: NavDestination?): WarungDestination {
+            if (destination == null) return DASHBOARD
+            return entries.firstOrNull { destination.hasRoute(it.route::class) } ?: DASHBOARD
+        }
+    }
+}
+
+val LocalWarungNavigator = staticCompositionLocalOf<(WarungDestination) -> Unit> {
+    {}
+}
+
+private fun NavHostController.navigateToTab(destination: WarungDestination) {
+    navigate(destination.route) {
+        popUpTo<WarungRoute.Dashboard> {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
+    }
 }
 
 @Composable
-fun WarungApp(viewModel: WarungViewModel = viewModel()) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
+    val state by store.state.collectAsStateWithLifecycle()
+    val colors = MaterialTheme.warungColors
 
-    if (state.isBootstrapping) {
+    if (state.session.isBootstrapping) {
         Surface(
-            color = PosCanvas,
+            color = colors.canvas,
             modifier = Modifier.fillMaxSize(),
         ) {
             LoadingStateView("Menyiapkan Warung Tiga Siti...")
@@ -128,406 +145,105 @@ fun WarungApp(viewModel: WarungViewModel = viewModel()) {
         return
     }
 
-    val businessName = state.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" } ?: "Warung Tiga Siti"
-    val visibleDestinations = WarungDestination.entries
-    var currentDest by rememberSaveable { mutableStateOf(WarungDestination.DASHBOARD) }
-    val noOpSwitch: () -> Unit = {}
+    val businessName = state.session.businessSettings?.businessName?.ifBlank { "Warung Tiga Siti" } ?: "Warung Tiga Siti"
+    val navController = rememberNavController()
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDest = WarungDestination.fromDestination(navBackStackEntry?.destination)
+    val navigateToTab = remember(navController) {
+        { dest: WarungDestination -> navController.navigateToTab(dest) }
+    }
+    val tabItems = remember { WarungDestination.entries.map { it.toSwiftTabItem() } }
 
-    val snackbarHostState = remember { SnackbarHostState() }
-    LaunchedEffect(state.snackbarMessage) {
-        val msg = state.snackbarMessage
+    LaunchedEffect(state.feedback.snackbarMessage) {
+        val msg = state.feedback.snackbarMessage
         if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg, duration = SnackbarDuration.Short)
-            viewModel.clearSnackbar()
+            delay(2600)
+            store.send(WarungAction.System.ClearSnackbar)
         }
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(PosCanvas),
-    ) {
-        val useRail = maxWidth >= 760.dp
-
-        Scaffold(
-            containerColor = PosCanvas,
-            contentWindowInsets = WindowInsets.navigationBars,
-            topBar = {
-                PosTopBar(
-                    currentDest = currentDest,
-                    businessName = businessName,
-                    onRefresh = viewModel::refreshAllData,
-                )
-            },
-            bottomBar = {
-                if (!useRail && visibleDestinations.size > 1) {
-                    PosBottomBar(
-                        destinations = visibleDestinations,
-                        currentDest = currentDest,
-                        onSelect = { currentDest = it },
-                    )
-                }
-            },
-            snackbarHost = {
-                SnackbarHost(snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = if (state.snackbarIsError) PosNegative else PosInk,
-                        contentColor = PosSurface,
-                        shape = RoundedCornerShape(10.dp),
-                    )
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                if (useRail && visibleDestinations.size > 1) {
-                    PosNavigationRail(
-                        destinations = visibleDestinations,
-                        currentDest = currentDest,
-                        onSelect = { currentDest = it },
-                    )
-                }
-
-                AnimatedContent(
-                    targetState = currentDest,
-                    transitionSpec = {
-                        fadeIn(animationSpec = tween(160)) togetherWith fadeOut(animationSpec = tween(120))
-                    },
-                    label = "pos_module_switch",
-                    modifier = Modifier.fillMaxSize(),
-                ) { dest ->
-                    when (dest) {
-                        WarungDestination.DASHBOARD -> DashboardScreen(
-                            state = state,
-                            onNavigateToPos = { currentDest = WarungDestination.POS },
-                            onNavigateToInventory = { currentDest = WarungDestination.INVENTORY },
-                            onNavigateToFinance = { currentDest = WarungDestination.FINANCE },
-                            onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = noOpSwitch,
-                        )
-
-                        WarungDestination.POS -> PosScreen(
-                            state = state,
-                            onSelectCategory = viewModel::selectMenuCategory,
-                            onAddToCart = viewModel::addToCart,
-                            onUpdateQty = viewModel::updateCartItemQty,
-                            onUpdateOrderDiscount = viewModel::updateOrderDiscount,
-                            onUpdateOrderNote = viewModel::updateOrderNote,
-                            onClearCart = viewModel::clearCart,
-                            onCompleteSale = viewModel::completeSale,
-                            onDismissReceipt = viewModel::dismissReceipt,
-                            onVoidSale = viewModel::voidSale,
-                            onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = noOpSwitch,
-                        )
-
-                        WarungDestination.INVENTORY -> InventoryScreen(
-                            state = state,
-                            onAdjustStock = viewModel::adjustStock,
-                            onSaveIngredient = viewModel::saveIngredient,
-                            onPostPurchase = viewModel::postPurchase,
-                            onSettlePurchasePayable = viewModel::settlePurchasePayable,
-                            onSaveMenu = viewModel::saveMenu,
-                            onCreateMenuCategory = viewModel::createMenuCategory,
-                            onAddRecipeIngredient = viewModel::addRecipeIngredient,
-                            onDeleteRecipeIngredient = viewModel::deleteRecipeIngredient,
-                            onUpdateAutoDeductSetting = viewModel::updateBusinessSettings,
-                            onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = noOpSwitch,
-                        )
-
-                        WarungDestination.FINANCE -> FinanceScreen(
-                            state = state,
-                            onPostExpense = viewModel::postExpense,
-                            onTransferCash = viewModel::transferCash,
-                            onSettleQris = viewModel::settleQris,
-                            onCloseCashDay = viewModel::closeCashDay,
-                            onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = noOpSwitch,
-                        )
-
-                        WarungDestination.REPORTS -> ReportsScreen(
-                            state = state,
-                            onSelectPeriod = viewModel::selectReportPeriod,
-                            onUpdateBusinessSettings = viewModel::updateBusinessSettings,
-                            onExportFeedback = { msg -> viewModel.notifyUser(msg, msg.startsWith("Gagal")) },
-                            onRetry = viewModel::refreshAllData,
-                            onRequestSwitchRole = noOpSwitch,
-                            onResetPreviewData = viewModel::resetPreviewData,
-                            onEnableCloudMode = {},
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PosTopBar(
-    currentDest: WarungDestination,
-    businessName: String,
-    onRefresh: () -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PosSurface)
-            .statusBarsPadding(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = currentDest.label,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = PosInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = businessName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            IconButton(
-                onClick = onRefresh,
-                modifier = Modifier.testTag("topbar_refresh"),
-            ) {
-                Icon(
-                    Icons.Outlined.Refresh,
-                    contentDescription = "Muat ulang data",
-                    tint = PosInk,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
-    }
-}
-
-@Composable
-private fun PosBottomBar(
-    destinations: List<WarungDestination>,
-    currentDest: WarungDestination,
-    onSelect: (WarungDestination) -> Unit,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(PosSurface)
-            .navigationBarsPadding(),
-    ) {
-        HorizontalDivider(thickness = 1.dp, color = PosBorder)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 58.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            destinations.forEach { dest ->
-                val selected = currentDest == dest
-                val tint = if (selected) PosInk else PosMuted
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .heightIn(min = 58.dp)
-                        .clickable { onSelect(dest) }
-                        .testTag(dest.tag),
-                ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .width(28.dp)
-                                .height(2.dp)
-                                .background(PosInk),
-                        )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = dest.label,
-                            tint = tint,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = dest.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PosNavigationRail(
-    destinations: List<WarungDestination>,
-    currentDest: WarungDestination,
-    onSelect: (WarungDestination) -> Unit,
-) {
-    Row(modifier = Modifier.fillMaxHeight()) {
-        Column(
-            modifier = Modifier
-                .width(72.dp)
-                .fillMaxHeight()
-                .background(PosSurface)
-                .padding(vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            destinations.forEach { dest ->
-                val selected = currentDest == dest
-                val tint = if (selected) PosInk else PosMuted
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .heightIn(min = 56.dp)
-                        .background(if (selected) PosSubtleBg else Color.Transparent)
-                        .clickable { onSelect(dest) }
-                        .testTag(dest.tag),
-                ) {
-                    if (selected) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.CenterStart)
-                                .width(2.dp)
-                                .height(28.dp)
-                                .background(PosAccent),
-                        )
-                    }
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                            contentDescription = dest.label,
-                            tint = tint,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = dest.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-        VerticalDivider(thickness = 1.dp, color = PosBorder)
-    }
-}
-
-@Composable
-fun RoleSwitcherDialog(
-    staffList: List<StaffProfile>,
-    activeStaffId: String,
-    onSelectStaff: (StaffProfile) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        containerColor = PosSurface,
-        shape = MaterialTheme.shapes.large,
-        onDismissRequest = onDismiss,
-        title = {
-            Column {
-                Text("Ganti Peran Staf", style = MaterialTheme.typography.headlineSmall, color = PosInk)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "Pilih akun untuk mencoba hak akses tiap peran tanpa PIN.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = PosMuted,
-                )
-            }
-        },
-        text = {
-            Column(modifier = Modifier.testTag("role_switcher_dialog")) {
-                staffList.forEachIndexed { idx, staff ->
-                    val isSelected = staff.id == activeStaffId
-                    val accessNote = when (staff.role) {
-                        UserRole.OWNER -> "Akses penuh semua menu"
-                        UserRole.CASHIER -> "Kasir & riwayat penjualan"
-                        UserRole.INVENTORY -> "Stok bahan, mutasi & belanja"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .minimumInteractiveComponentSize()
-                            .background(if (isSelected) PosSubtleBg else PosSurface)
-                            .clickable { onSelectStaff(staff) }
-                            .padding(horizontal = 8.dp, vertical = 12.dp)
-                            .testTag("quick_role_card_${staff.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                staff.name,
-                                style = MaterialTheme.typography.titleSmall,
-                                color = PosInk,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                accessNote,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = PosMuted,
-                            )
-                        }
-                        Spacer(Modifier.width(8.dp))
-                        StatusBadge(
-                            text = if (isSelected) "Aktif" else staff.role.label,
-                            tone = when {
-                                isSelected -> BadgeTone.EXECUTIVE
-                                staff.role == UserRole.OWNER -> BadgeTone.SUCCESS
-                                staff.role == UserRole.INVENTORY -> BadgeTone.WARNING
-                                else -> BadgeTone.NEUTRAL
-                            },
-                        )
-                    }
-                    if (idx < staffList.lastIndex) {
-                        PosHairlineDivider()
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Tutup", color = PosInk, fontWeight = FontWeight.SemiBold)
-            }
-        },
+    val slideSpring = spring<IntOffset>(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = Spring.StiffnessMediumLow,
     )
+
+    CompositionLocalProvider(
+        LocalWarungStore provides store,
+        LocalWarungNavigator provides navigateToTab,
+    ) {
+        SwiftTabView(
+            tabs = tabItems,
+            selectedId = currentDest.name,
+            onSelect = { tab ->
+                WarungDestination.entries.firstOrNull { it.name == tab.id }?.let(navigateToTab)
+            },
+        ) {
+            ZStack(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                // NavigationStack shell: large iOS header + sliding stack content
+                Column(modifier = Modifier.fillMaxSize()) {
+                    SwiftNavigationHeader(
+                        title = currentDest.label,
+                        subtitle = businessName,
+                        trailing = {
+                            IconButton(
+                                onClick = { store.send(WarungAction.System.RefreshAll) },
+                                modifier = Modifier.testTag("topbar_refresh"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Muat ulang data",
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                            }
+                        },
+                    )
+
+                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = WarungRoute.Dashboard,
+                            enterTransition = {
+                                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                                    slideInHorizontally(animationSpec = slideSpring) { it / 12 }
+                            },
+                            exitTransition = {
+                                fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                                    slideOutHorizontally(animationSpec = slideSpring) { -it / 16 }
+                            },
+                            popEnterTransition = {
+                                fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+                                    slideInHorizontally(animationSpec = slideSpring) { -it / 12 }
+                            },
+                            popExitTransition = {
+                                scaleOut(
+                                    targetScale = 0.94f,
+                                    transformOrigin = TransformOrigin(0.5f, 0.5f),
+                                ) + fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium))
+                            },
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            composable<WarungRoute.Dashboard> { DashboardScreen() }
+                            composable<WarungRoute.Pos> { PosScreen() }
+                            composable<WarungRoute.Inventory> { InventoryScreen() }
+                            composable<WarungRoute.Finance> { FinanceScreen() }
+                            composable<WarungRoute.Reports> { ReportsScreen() }
+                        }
+                    }
+                }
+
+                // Floating iOS capsule toast overlay
+                SwiftToastOverlay(
+                    message = state.feedback.snackbarMessage,
+                    isError = state.feedback.snackbarIsError,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 64.dp),
+                )
+            }
+        }
+    }
 }

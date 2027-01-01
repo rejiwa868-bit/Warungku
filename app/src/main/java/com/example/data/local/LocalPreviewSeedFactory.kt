@@ -39,10 +39,9 @@ object LocalPreviewSeedFactory {
             StoredExpenseCategory("expcat-kemasan", "Kemasan, Kertas Nasi & Plastik", AccountingType.OPERATING_EXPENSE.apiValue, true),
             StoredExpenseCategory("expcat-gaji", "Gaji & Uang Makan Karyawan", AccountingType.OPERATING_EXPENSE.apiValue, true),
             StoredExpenseCategory("expcat-bersih", "Kebersihan & Perlengkapan", AccountingType.OPERATING_EXPENSE.apiValue, true),
-            StoredExpenseCategory("expcat-mdr", "Biaya Admin Qris", AccountingType.OPERATING_EXPENSE.apiValue, true),
-            StoredExpenseCategory("expcat-equity", "Tambah Modal Usaha", AccountingType.OWNER_EQUITY.apiValue, true),
-            StoredExpenseCategory("expcat-draw", "Tarik Dana Usaha", AccountingType.OWNER_DRAW.apiValue, true),
-            StoredExpenseCategory("expcat-payable", "Pelunasan Utang Usaha", AccountingType.PAYABLE_SETTLEMENT.apiValue, true),
+            StoredExpenseCategory("expcat-equity", "Tambah Modal", AccountingType.OWNER_EQUITY.apiValue, true),
+            StoredExpenseCategory("expcat-draw", "Ambil Uang", AccountingType.OWNER_DRAW.apiValue, true),
+            StoredExpenseCategory("expcat-payable", "Bayar Bon Belanja", AccountingType.PAYABLE_SETTLEMENT.apiValue, true),
         )
 
         val menuCategories = listOf(
@@ -165,7 +164,7 @@ object LocalPreviewSeedFactory {
                 cogsTotal = "25500.00",
                 cogsSource = "estimate",
                 status = "completed",
-                note = "Split bayar pelanggan",
+                note = "Bayar 2 cara (Uang Cash + Qris)",
                 createdAt = "${today}T12:05:00",
                 items = listOf(
                     StoredSaleItem("si-7", "menu-ayam-bakar", "Ayam Bakar Kecap", 2, "16000.00", "0.00", "32000.00"),
@@ -226,10 +225,10 @@ object LocalPreviewSeedFactory {
                 id = "po-seed-2",
                 purchaseNumber = "PO-$todayTag-0002",
                 purchaseDate = today,
-                supplierName = "Supplier Ayam Jaya",
+                supplierName = "Langganan Ayam Jaya",
                 totalAmount = "288000.00",
                 paymentStatus = "unpaid",
-                note = "Tempo 3 hari — 40 potong ayam segar",
+                note = "Bon 3 hari — 40 potong ayam segar",
                 createdAt = "${today}T06:45:00",
             ),
             StoredPurchase(
@@ -239,7 +238,7 @@ object LocalPreviewSeedFactory {
                 supplierName = "Pasar Induk Kramat Jati",
                 totalAmount = "375000.00",
                 paymentStatus = "paid",
-                note = "Belanja beras 25 kg lunas kas laci",
+                note = "Belanja beras 25 kg bayar langsung",
                 createdAt = "${yesterday}T06:20:00",
             ),
         )
@@ -267,52 +266,27 @@ object LocalPreviewSeedFactory {
                 note = "Kertas nasi & plastik bungkus",
                 createdAt = "${today}T08:15:00",
             ),
-            StoredExpense(
-                id = "exp-seed-mdr",
-                categoryId = "expcat-mdr",
-                amount = "525.00",
-                paymentMethod = "qris_mdr",
-                paymentStatus = "paid",
-                cashAccountId = null,
-                expenseDate = yesterday,
-                note = "Potongan admin Qris 0.7% kemarin",
-                createdAt = "${yesterday}T20:10:00",
-            ),
         )
 
-        val qrisSettlements = listOf(
-            StoredQrisSettlement(
-                id = "qset-seed-1",
-                sourceAccountId = "acc-qris",
-                destinationAccountId = "acc-bank",
-                grossAmount = "75000.00",
-                feeAmount = "525.00",
-                netAmount = "74475.00",
-                settlementDate = yesterday,
-                referenceNumber = "SETTLE-001",
-                note = "Pencairan Qris harian kemarin",
-            )
-        )
+        val qrisSettlements = emptyList<StoredQrisSettlement>()
 
-        // Ledger cash transactions matching every paid sale/void/purchase/expense/settlement
+        // Ledger cash transactions matching every paid sale/void/purchase/expense
         val cashTransactions = listOf(
-            StoredCashTransaction("ctx-s4-rev", "acc-cash", "sale_void_reversal", "-13000.00", "sale_void", "sale-seed-4", today, "Void INV-$todayTag-0004: Salah input pesanan meja 3", "${today}T12:22:00"),
-            StoredCashTransaction("ctx-s4", "acc-cash", "sale", "13000.00", "sale", "sale-seed-4", today, "Penjualan INV-$todayTag-0004 (Uang Cash)", "${today}T12:20:00"),
-            StoredCashTransaction("ctx-s3b", "acc-qris", "sale", "30000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (Qris)", "${today}T12:05:00"),
-            StoredCashTransaction("ctx-s3a", "acc-cash", "sale", "20000.00", "sale", "sale-seed-3", today, "Penjualan INV-$todayTag-0003 (Uang Cash)", "${today}T12:05:00"),
-            StoredCashTransaction("ctx-s2", "acc-qris", "sale", "30000.00", "sale", "sale-seed-2", today, "Penjualan INV-$todayTag-0002 (Qris)", "${today}T10:30:00"),
-            StoredCashTransaction("ctx-s1", "acc-cash", "sale", "52000.00", "sale", "sale-seed-1", today, "Penjualan INV-$todayTag-0001 (Uang Cash)", "${today}T09:15:00"),
+            StoredCashTransaction("ctx-s4-rev", "acc-cash", "sale_void_reversal", "-13000.00", "sale_void", "sale-seed-4", today, "Batal INV-$todayTag-0004: Salah catat pesanan meja 3", "${today}T12:22:00"),
+            StoredCashTransaction("ctx-s4", "acc-cash", "sale", "13000.00", "sale", "sale-seed-4", today, "Jualan INV-$todayTag-0004 (Uang Cash)", "${today}T12:20:00"),
+            StoredCashTransaction("ctx-s3b", "acc-qris", "sale", "30000.00", "sale", "sale-seed-3", today, "Jualan INV-$todayTag-0003 (Qris)", "${today}T12:05:00"),
+            StoredCashTransaction("ctx-s3a", "acc-cash", "sale", "20000.00", "sale", "sale-seed-3", today, "Jualan INV-$todayTag-0003 (Uang Cash)", "${today}T12:05:00"),
+            StoredCashTransaction("ctx-s2", "acc-qris", "sale", "30000.00", "sale", "sale-seed-2", today, "Jualan INV-$todayTag-0002 (Qris)", "${today}T10:30:00"),
+            StoredCashTransaction("ctx-s1", "acc-cash", "sale", "52000.00", "sale", "sale-seed-1", today, "Jualan INV-$todayTag-0001 (Uang Cash)", "${today}T09:15:00"),
             StoredCashTransaction("ctx-e2", "acc-cash", "expense", "-18000.00", "expense", "exp-seed-2", today, "Kertas nasi & plastik bungkus", "${today}T08:15:00"),
             StoredCashTransaction("ctx-e1", "acc-cash", "expense", "-22000.00", "expense", "exp-seed-1", today, "Isi ulang gas LPG 3kg", "${today}T07:30:00"),
-            StoredCashTransaction("ctx-qset-in", "acc-bank", "qris_settlement_in", "74475.00", "qris_settlement", "qset-seed-1", yesterday, "Pencairan Qris bersih masuk Transfer", "${yesterday}T20:10:00"),
-            StoredCashTransaction("ctx-qset-out", "acc-qris", "qris_settlement_out", "-75000.00", "qris_settlement", "qset-seed-1", yesterday, "Pencairan Qris SETTLE-001", "${yesterday}T20:10:00"),
-            StoredCashTransaction("ctx-s0", "acc-qris", "sale", "75000.00", "sale", "sale-seed-0", yesterday, "Penjualan INV-$yesterdayTag-0012 (Qris)", "${yesterday}T17:40:00"),
-            StoredCashTransaction("ctx-po1", "acc-cash", "purchase", "-375000.00", "purchase", "po-seed-1", yesterday, "Belanja beras 25 kg lunas Uang Cash", "${yesterday}T06:20:00"),
+            StoredCashTransaction("ctx-s0", "acc-qris", "sale", "75000.00", "sale", "sale-seed-0", yesterday, "Jualan INV-$yesterdayTag-0012 (Qris)", "${yesterday}T17:40:00"),
+            StoredCashTransaction("ctx-po1", "acc-cash", "purchase", "-375000.00", "purchase", "po-seed-1", yesterday, "Belanja beras 25 kg pakai Uang Cash", "${yesterday}T06:20:00"),
         )
 
         val stockMovements = listOf(
-            StoredStockMovement("sm-seed-u1", "ing-minyak", "u-stok", StockMovementType.USAGE.apiValue, "-1.5000", "17500.00", "manual_adjustment", note = "Pemakaian menggoreng shift pagi", createdAt = "${today}T08:00:00"),
-            StoredStockMovement("sm-seed-p2", "ing-ayam", "u-stok", StockMovementType.PURCHASE.apiValue, "40.0000", "7200.00", "purchase", "po-seed-2", "Belanja PO-$todayTag-0002 (Supplier Ayam Jaya)", "${today}T06:45:00"),
+            StoredStockMovement("sm-seed-u1", "ing-minyak", "u-stok", StockMovementType.USAGE.apiValue, "-1.5000", "17500.00", "manual_adjustment", note = "Dipakai menggoreng pagi", createdAt = "${today}T08:00:00"),
+            StoredStockMovement("sm-seed-p2", "ing-ayam", "u-stok", StockMovementType.PURCHASE.apiValue, "40.0000", "7200.00", "purchase", "po-seed-2", "Belanja PO-$todayTag-0002 (Langganan Ayam Jaya)", "${today}T06:45:00"),
             StoredStockMovement("sm-seed-p1", "ing-beras", "u-stok", StockMovementType.PURCHASE.apiValue, "25.0000", "15000.00", "purchase", "po-seed-1", "Belanja PO-$yesterdayTag-0001 (Pasar Induk)", "${yesterday}T06:20:00"),
         ) + ingredients.mapIndexed { idx, ing ->
             StoredStockMovement(
@@ -323,12 +297,12 @@ object LocalPreviewSeedFactory {
                 quantity = ing.currentStock,
                 unitCost = ing.averageCost,
                 referenceType = "seed",
-                note = "Stok awal preview warung",
+                note = "Stok awal warung",
                 createdAt = "${yesterday}T05:30:00",
             )
         }
 
-        // Yesterday closed cleanly (500,000 - 375,000 = 125,000); today left open so user can test Tutup Kas
+        // Yesterday closed cleanly (500,000 - 375,000 = 125,000); today left open so user can test Hitung Laci
         val cashClosings = listOf(
             StoredCashClosing(
                 id = "cl-seed-1",
@@ -337,7 +311,7 @@ object LocalPreviewSeedFactory {
                 expectedCash = "125000.00",
                 actualCash = "125000.00",
                 difference = "0.00",
-                note = "Kas laci sesuai catatan kemarin",
+                note = "Uang di laci pas dengan catatan kemarin",
                 closedAt = "${yesterday}T21:15:00",
             )
         )
@@ -348,14 +322,14 @@ object LocalPreviewSeedFactory {
                 action = "VOID_SALE",
                 entityType = "sales",
                 createdAt = "${today}T12:22:00",
-                newValueSummary = "Invoice: INV-$todayTag-0004, Nominal: Rp13.000, Alasan: Salah input pesanan meja 3",
+                newValueSummary = "Nomor Nota: INV-$todayTag-0004, Jumlah: Rp13.000, Alasan: Salah catat pesanan meja 3",
             ),
             StoredAuditLog(
                 id = "aud-seed-2",
                 action = "CLOSE_CASH_DAY",
                 entityType = "cash_closings",
                 createdAt = "${yesterday}T21:15:00",
-                newValueSummary = "Tanggal: $yesterday, Ekspektasi: Rp125.000, Aktual: Rp125.000, Selisih: Rp0",
+                newValueSummary = "Tanggal: $yesterday, Catatan: Rp125.000, Uang Asli: Rp125.000, Beda: Rp0",
             ),
         )
 
