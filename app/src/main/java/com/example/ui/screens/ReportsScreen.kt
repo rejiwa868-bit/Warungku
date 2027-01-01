@@ -5,6 +5,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -75,11 +77,16 @@ import com.example.ui.swiftui.HStack
 import com.example.ui.swiftui.SwiftAlert
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftChip
 import com.example.ui.swiftui.SwiftDisclosureRow
 import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftSearchField
 import com.example.ui.swiftui.SwiftSection
+import com.example.ui.swiftui.SwiftSegmentedPicker
 import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.swiftui.VStack
+import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LocalThemeController
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungLayout
 import com.example.core.CateringEngine
@@ -139,7 +146,29 @@ fun ReportsScreen() {
     val periodPaymentMix = remember(ops.sales, report?.startDate, report?.endDate) {
         computePaymentMix(ops.sales, startDate = report?.startDate, endDate = report?.endDate)
     }
-    val recentAuditLogs = remember(ops.auditLogs) { ops.auditLogs.take(20) }
+    var auditQuery by remember { mutableStateOf("") }
+    var auditCategory by remember { mutableStateOf("Semua") }
+    val auditCategories = remember { listOf("Semua", "Penjualan", "Catering", "Stok", "Keuangan", "Menu") }
+    val recentAuditLogs = remember(ops.auditLogs, auditQuery, auditCategory) {
+        val q = auditQuery.trim().lowercase()
+        ops.auditLogs.filter { log ->
+            val entity = log.entityType.lowercase()
+            val action = log.action.lowercase()
+            val matchesCat = when (auditCategory) {
+                "Penjualan" -> entity.contains("sale") || action.contains("sale")
+                "Catering" -> entity.contains("catering") || entity.contains("customer") || entity.contains("delivery") || entity.contains("production") || action.contains("catering")
+                "Stok" -> entity.contains("ingredient") || entity.contains("stock") || entity.contains("purchase")
+                "Keuangan" -> entity.contains("expense") || entity.contains("cash") || entity.contains("closing") || entity.contains("settlement")
+                "Menu" -> entity.contains("menu") || entity.contains("recipe") || entity.contains("package")
+                else -> true
+            }
+            val matchesQuery = q.isEmpty() ||
+                log.action.lowercase().contains(q) ||
+                log.entityType.lowercase().contains(q) ||
+                log.newValueSummary.lowercase().contains(q)
+            matchesCat && matchesQuery
+        }.take(50)
+    }
 
     Column(
         modifier = Modifier
@@ -512,6 +541,25 @@ fun ReportsScreen() {
             }
 
             item {
+                val themeController = LocalThemeController.current
+                SwiftSection(
+                    header = "Tampilan Aplikasi",
+                    footer = "Tema otomatis tersimpan di HP ini. Anda juga bisa menggantinya cepat lewat ikon bulan/matahari di header atas.",
+                    contentPadding = PaddingValues(layout.cardPadding),
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                ) {
+                    SwiftSegmentedPicker(
+                        options = AppThemeMode.entries.map { it.label },
+                        selectedIndex = AppThemeMode.entries.indexOf(themeController.mode).coerceAtLeast(0),
+                        onSelect = { idx ->
+                            AppThemeMode.entries.getOrNull(idx)?.let(themeController.onModeChange)
+                        },
+                        optionTag = { idx -> "reports_theme_mode_$idx" },
+                    )
+                }
+            }
+
+            item {
                 SwiftSection(
                     header = "Catatan Warung",
                     headerTrailing = { StatusBadge(text = "Tersimpan di HP", tone = BadgeTone.SUCCESS) },
@@ -532,12 +580,34 @@ fun ReportsScreen() {
             }
 
             item {
-                PosSection(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
+                Column(
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     Text(
-                        "Catatan Perubahan Penting (${ops.auditLogs.size})",
-                        style = MaterialTheme.typography.titleLarge,
+                        "Catatan Perubahan Penting (${recentAuditLogs.size}/${ops.auditLogs.size})",
+                        style = MaterialTheme.typography.titleMedium,
                         color = colors.ink,
                     )
+                    SwiftSearchField(
+                        value = auditQuery,
+                        onValueChange = { auditQuery = it },
+                        placeholder = "Cari riwayat aktivitas...",
+                        modifier = Modifier.fillMaxWidth().testTag("audit_search_input"),
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        auditCategories.forEach { cat ->
+                            SwiftChip(
+                                label = cat,
+                                selected = auditCategory == cat,
+                                onClick = { auditCategory = cat },
+                                modifier = Modifier.testTag("audit_filter_${cat.lowercase()}"),
+                            )
+                        }
+                    }
                 }
             }
 

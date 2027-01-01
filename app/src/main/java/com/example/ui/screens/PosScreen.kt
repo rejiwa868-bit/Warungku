@@ -108,6 +108,7 @@ import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.swiftui.SwiftChip
 import com.example.ui.swiftui.SwiftDivider
 import com.example.ui.swiftui.SwiftSearchField
+import com.example.ui.swiftui.SwiftSegmentedPicker
 import com.example.ui.swiftui.SwiftSheet
 import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.swiftui.SwiftToggle
@@ -295,6 +296,7 @@ fun PosScreen() {
                                         showCheckoutSheet = false
                                     }
                                 },
+                                scrollable = false,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -614,6 +616,7 @@ private fun PosCheckoutPanel(
     actionInFlight: Boolean,
     onAction: (WarungAction.Pos) -> Unit,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = true,
 ) {
     val colors = MaterialTheme.warungColors
     val totals = remember(pos.cartItems, pos.orderDiscount) {
@@ -667,8 +670,15 @@ private fun PosCheckoutPanel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .then(
+                if (scrollable) {
+                    Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                } else {
+                    Modifier.padding(vertical = 2.dp)
+                },
+            ),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -756,6 +766,22 @@ private fun PosCheckoutPanel(
             }
         }
 
+        Spacer(Modifier.height(10.dp))
+
+        val serviceOptions = remember { listOf("Dine-in", "Takeaway", "Delivery") }
+        var selectedServiceIdx by remember { mutableIntStateOf(0) }
+        Text(
+            text = "Tipe Layanan",
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.muted,
+        )
+        Spacer(Modifier.height(4.dp))
+        SwiftSegmentedPicker(
+            options = serviceOptions,
+            selectedIndex = selectedServiceIdx,
+            onSelect = { selectedServiceIdx = it },
+            optionTag = { idx -> "pos_service_$idx" },
+        )
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -895,7 +921,14 @@ private fun PosCheckoutPanel(
             style = SwiftButtonStyle.PRIMARY,
             enabled = !actionInFlight && splitValidation is ValidationResult.Valid,
             fullWidth = true,
-            onClick = { onAction(WarungAction.Pos.CompleteSale(paymentSplits)) },
+            onClick = {
+                val chosenService = serviceOptions[selectedServiceIdx]
+                val cleanNote = noteBinding.value.trim()
+                    .removePrefix("[Dine-in]").removePrefix("[Takeaway]").removePrefix("[Delivery]").trim()
+                val taggedNote = if (cleanNote.isEmpty()) "[$chosenService]" else "[$chosenService] $cleanNote"
+                onAction(WarungAction.Pos.UpdateOrderNote(taggedNote))
+                onAction(WarungAction.Pos.CompleteSale(paymentSplits))
+            },
             modifier = Modifier.testTag("pos_confirm_sale_button"),
         )
         Spacer(Modifier.height(8.dp))

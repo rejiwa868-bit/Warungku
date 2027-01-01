@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,8 @@ import com.example.domain.MenuItem
 import com.example.ui.state.CatalogSlice
 import com.example.ui.state.CateringSlice
 import com.example.ui.state.WarungAction
+import com.example.ui.swiftui.BentoCard
+import com.example.ui.swiftui.BentoTone
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.swiftui.SwiftChip
@@ -58,6 +62,7 @@ import com.example.ui.swiftui.SwiftDivider
 import com.example.ui.swiftui.SwiftListRow
 import com.example.ui.swiftui.SwiftSearchField
 import com.example.ui.swiftui.SwiftSection
+import com.example.ui.swiftui.SwiftSegmentedPicker
 import com.example.ui.swiftui.SwiftSheet
 import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.theme.warungColors
@@ -74,6 +79,7 @@ fun CateringOrdersTab(
     val colors = MaterialTheme.warungColors
     var query by rememberSaveable { mutableStateOf("") }
     var statusFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewMode by rememberSaveable { mutableIntStateOf(0) } // 0=Daftar, 1=Kanban
 
     val paymentsByOrder = remember(catering.payments) {
         catering.payments.groupBy { it.cateringOrderId }
@@ -135,6 +141,116 @@ fun CateringOrdersTab(
             }
         }
 
+        SwiftSegmentedPicker(
+            options = listOf("Daftar Pesanan", "Papan Kanban"),
+            selectedIndex = viewMode,
+            onSelect = { viewMode = it },
+            optionTag = { idx -> "catering_orders_view_$idx" },
+        )
+
+        if (viewMode == 1) {
+            val kanbanColumns = remember {
+                listOf(
+                    "Draft & Penawaran" to setOf(CateringOrderStatus.DRAFT, CateringOrderStatus.QUOTATION, CateringOrderStatus.WAITING_CONFIRMATION),
+                    "Terkonfirmasi" to setOf(CateringOrderStatus.CONFIRMED, CateringOrderStatus.SCHEDULED),
+                    "Produksi" to setOf(CateringOrderStatus.IN_PRODUCTION),
+                    "Siap & Kirim" to setOf(CateringOrderStatus.READY, CateringOrderStatus.DELIVERING),
+                    "Selesai" to setOf(CateringOrderStatus.COMPLETED),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(bottom = 16.dp)
+                    .testTag("catering_kanban_board"),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                kanbanColumns.forEach { (title, statuses) ->
+                    val colOrders = filteredOrders.filter { it.orderStatus in statuses }
+                    Column(
+                        modifier = Modifier
+                            .width(248.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BentoCard(
+                            tone = if (colOrders.isNotEmpty()) BentoTone.ACCENT else BentoTone.NEUTRAL,
+                            cornerRadius = 14.dp,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.ink,
+                                )
+                                CateringBadge("${colOrders.size}", colors.accentSoft, colors.accentDark)
+                            }
+                        }
+                        if (colOrders.isEmpty()) {
+                            BentoCard(
+                                tone = BentoTone.NEUTRAL,
+                                cornerRadius = 14.dp,
+                                contentPadding = PaddingValues(12.dp),
+                            ) {
+                                Text("Belum ada pesanan", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                            }
+                        } else {
+                            colOrders.forEach { order ->
+                                val paySum = CateringEngine.calculatePaymentSummary(
+                                    order.grandTotal, paymentsByOrder[order.id].orEmpty(), order.eventDate, orderStatus = order.orderStatus,
+                                )
+                                BentoCard(
+                                    tone = BentoTone.NEUTRAL,
+                                    cornerRadius = 16.dp,
+                                    contentPadding = PaddingValues(12.dp),
+                                    onClick = { onOpenOrder(order) },
+                                ) {
+                                    Text(
+                                        order.orderNumber,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.accent,
+                                    )
+                                    Text(
+                                        order.eventName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.ink,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        "${Formatters.formatDisplayDate(order.eventDate)} • ${order.totalPortions} porsi",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.muted,
+                                    )
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        Formatters.formatRupiah(order.grandTotal),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = colors.ink,
+                                    )
+                                    Text(
+                                        if (paySum.remaining > BigDecimal.ZERO) "Sisa ${Formatters.formatRupiah(paySum.remaining)}" else "Lunas",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (paySum.remaining > BigDecimal.ZERO) colors.warningDark else colors.positiveDark,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth().testTag("catering_orders_list"),
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -215,6 +331,7 @@ fun CateringOrdersTab(
                 }
             }
         }
+        }
     }
 }
 
@@ -285,8 +402,7 @@ fun CreateCateringOrderSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (customers.isEmpty()) {

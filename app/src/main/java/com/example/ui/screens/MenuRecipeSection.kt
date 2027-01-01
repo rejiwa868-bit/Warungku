@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.HideImage
@@ -275,41 +276,93 @@ fun MenuRecipeSection() {
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
-                    horizontalArrangement = Arrangement.End,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    SwiftButton(
-                        label = "Takaran (${recipes.size})",
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
-                        style = SwiftButtonStyle.SECONDARY,
-                        onClick = { recipeMenu = menu },
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    IconButton(
-                        onClick = {
-                            editingMenu = menu
-                            showMenuDialog = true
-                        },
-                        modifier = Modifier.testTag("edit_menu_${menu.id}"),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Icon(
-                            Icons.Outlined.Edit,
-                            contentDescription = "Ubah menu ${menu.name}",
-                            tint = colors.inkSecondary,
-                            modifier = Modifier.size(18.dp),
+                        SwiftToggle(
+                            checked = menu.isActive,
+                            onCheckedChange = { nextActive ->
+                                store.send(
+                                    WarungAction.Inventory.SaveMenu(
+                                        existingId = menu.id,
+                                        categoryId = menu.categoryId,
+                                        name = menu.name,
+                                        price = menu.price,
+                                        costEstimate = menu.costEstimate,
+                                        isActive = nextActive,
+                                        imageUrl = menu.imageUrl,
+                                    ),
+                                )
+                            },
+                            modifier = Modifier.testTag("toggle_menu_${menu.id}"),
+                        )
+                        Text(
+                            text = if (menu.isActive) "Tersedia" else "Habis",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (menu.isActive) colors.positiveDark else colors.muted,
                         )
                     }
-                    IconButton(
-                        onClick = { deleteTargetMenu = menu },
-                        modifier = Modifier.testTag("delete_menu_${menu.id}"),
-                    ) {
-                        Icon(
-                            Icons.Outlined.DeleteOutline,
-                            contentDescription = "Hapus menu ${menu.name}",
-                            tint = colors.negative,
-                            modifier = Modifier.size(18.dp),
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SwiftButton(
+                            label = "Takaran (${recipes.size})",
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            style = SwiftButtonStyle.SECONDARY,
+                            onClick = { recipeMenu = menu },
                         )
+                        Spacer(Modifier.width(2.dp))
+                        IconButton(
+                            onClick = {
+                                store.send(
+                                    WarungAction.Inventory.SaveMenu(
+                                        existingId = null,
+                                        categoryId = menu.categoryId,
+                                        name = "${menu.name} (Salinan)",
+                                        price = menu.price,
+                                        costEstimate = menu.costEstimate,
+                                        isActive = menu.isActive,
+                                        imageUrl = menu.imageUrl,
+                                    ),
+                                )
+                            },
+                            modifier = Modifier.testTag("duplicate_menu_${menu.id}"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.ContentCopy,
+                                contentDescription = "Duplikasi menu ${menu.name}",
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                editingMenu = menu
+                                showMenuDialog = true
+                            },
+                            modifier = Modifier.testTag("edit_menu_${menu.id}"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.Edit,
+                                contentDescription = "Ubah menu ${menu.name}",
+                                tint = colors.inkSecondary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        IconButton(
+                            onClick = { deleteTargetMenu = menu },
+                            modifier = Modifier.testTag("delete_menu_${menu.id}"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Hapus menu ${menu.name}",
+                                tint = colors.negative,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
             }

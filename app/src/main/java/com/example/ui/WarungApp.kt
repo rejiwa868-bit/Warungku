@@ -21,9 +21,11 @@ import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.PointOfSale
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
@@ -68,6 +70,8 @@ import com.example.ui.swiftui.SwiftTabItem
 import com.example.ui.swiftui.SwiftTabView
 import com.example.ui.swiftui.SwiftToastOverlay
 import com.example.ui.swiftui.ZStack
+import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.LocalThemeController
 import com.example.ui.theme.warungColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -242,6 +246,21 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                             )
                         },
                         trailing = {
+                            val themeController = LocalThemeController.current
+                            IconButton(
+                                onClick = {
+                                    val next = if (themeController.isDarkResolved) AppThemeMode.LIGHT else AppThemeMode.DARK
+                                    themeController.onModeChange(next)
+                                },
+                                modifier = Modifier.testTag("topbar_theme_toggle"),
+                            ) {
+                                Icon(
+                                    imageVector = if (themeController.isDarkResolved) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                    contentDescription = if (themeController.isDarkResolved) "Beralih ke mode terang" else "Beralih ke mode gelap",
+                                    tint = colors.accent,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
                             IconButton(
                                 onClick = onRefreshClick,
                                 modifier = Modifier.testTag("topbar_refresh"),

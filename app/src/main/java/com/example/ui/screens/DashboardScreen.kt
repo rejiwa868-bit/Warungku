@@ -75,6 +75,7 @@ import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.BentoActionTile
+import com.example.ui.swiftui.BentoCard
 import com.example.ui.swiftui.BentoEqualRow
 import com.example.ui.swiftui.BentoGridRow
 import com.example.ui.swiftui.BentoStatTile
@@ -419,6 +420,100 @@ fun DashboardScreen() {
                         )
                     },
                 )
+            }
+        }
+
+        item(key = "dash_warung_vs_catering", contentType = "revenue_compare") {
+            val monthCombo = catering.combinedReports[ReportPeriod.MONTH]
+            val warungMonthRev = monthCombo?.warungNetSales ?: netSales
+            val cateringMonthRev = monthCombo?.cateringRecognizedRevenue ?: BigDecimal.ZERO
+            val totalMonthRev = (warungMonthRev + cateringMonthRev).coerceAtLeast(BigDecimal.ZERO)
+            val warungPct = if (totalMonthRev > BigDecimal.ZERO) {
+                (warungMonthRev.toFloat() / totalMonthRev.toFloat()).coerceIn(0f, 1f)
+            } else 0.5f
+            val cateringPct = if (totalMonthRev > BigDecimal.ZERO) (1f - warungPct) else 0.5f
+            val warungPctInt = if (totalMonthRev > BigDecimal.ZERO) (warungPct * 100f).toInt() else 0
+            val cateringPctInt = if (totalMonthRev > BigDecimal.ZERO) (100 - warungPctInt) else 0
+
+            BentoCard(
+                modifier = Modifier
+                    .padding(horizontal = layout.screenHorizontalPadding)
+                    .testTag("dash_revenue_compare_card"),
+                tone = BentoTone.NEUTRAL,
+                contentPadding = PaddingValues(layout.cardPadding),
+            ) {
+                Text(
+                    text = "Perbandingan Pendapatan Bulan Ini",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.ink,
+                )
+                Text(
+                    text = "Kontribusi Warung Makan vs Catering",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.muted,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(colors.subtleBg),
+                ) {
+                    if (totalMonthRev > BigDecimal.ZERO) {
+                        if (warungPct > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(warungPct.coerceAtLeast(0.02f))
+                                    .height(10.dp)
+                                    .background(colors.accent),
+                            )
+                        }
+                        if (cateringPct > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .weight(cateringPct.coerceAtLeast(0.02f))
+                                    .height(10.dp)
+                                    .background(colors.info),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(colors.accent))
+                            Text("Warung ($warungPctInt%)", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        }
+                        Text(
+                            Formatters.formatRupiah(warungMonthRev),
+                            style = MoneySmallStyle,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Box(Modifier.size(8.dp).clip(RoundedCornerShape(3.dp)).background(colors.info))
+                            Text("Catering ($cateringPctInt%)", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                        }
+                        Text(
+                            Formatters.formatRupiah(cateringMonthRev),
+                            style = MoneySmallStyle,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.info,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
 

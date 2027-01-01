@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -74,6 +77,7 @@ import com.example.ui.components.WarungCard
 import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.BentoCard
 import com.example.ui.swiftui.BentoEqualRow
 import com.example.ui.swiftui.BentoStatTile
 import com.example.ui.swiftui.BentoTone
@@ -273,6 +277,83 @@ private fun IngredientsStockTab(
                         icon = Icons.Outlined.ShoppingBag,
                         tone = BentoTone.INFO,
                     )
+                }
+                val lowStockList = ingredients.filter { it.isLowStock }
+                if (lowStockList.isNotEmpty()) {
+                    item(key = "inv_auto_shopping_list") {
+                        val context = LocalContext.current
+                        val recommendedItems = lowStockList.map { ing ->
+                            val targetQty = (ing.minimumStock * BigDecimal(2)).max(ing.minimumStock + BigDecimal.ONE)
+                            val buyQty = (targetQty - ing.currentStock).max(BigDecimal.ONE)
+                            val estCost = buyQty * ing.averageCost
+                            Triple(ing, buyQty, estCost)
+                        }
+                        val totalEstBuy = recommendedItems.fold(BigDecimal.ZERO) { acc, t -> acc + t.third }
+                        BentoCard(
+                            tone = BentoTone.WARNING,
+                            contentPadding = PaddingValues(14.dp),
+                            modifier = Modifier.testTag("inv_shopping_list_card"),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Rekomendasi Daftar Belanja",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.ink,
+                                    )
+                                    Text(
+                                        text = "${recommendedItems.size} bahan kurang • Est. ${Formatters.formatRupiah(totalEstBuy)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.warningDark,
+                                    )
+                                }
+                                SwiftButton(
+                                    label = "Kirim WA",
+                                    icon = Icons.Outlined.Share,
+                                    style = SwiftButtonStyle.TINTED,
+                                    onClick = {
+                                        val shareText = buildString {
+                                            appendLine("Daftar Belanja Warung Tiga Siti (${Formatters.formatDisplayDate(Formatters.todayJakartaDate())})")
+                                            appendLine()
+                                            recommendedItems.forEach { (ing, buyQty, estCost) ->
+                                                appendLine("• ${ing.name}: beli ${Formatters.formatStock(buyQty, ing.baseUnit)} (est. ${Formatters.formatRupiah(estCost)})")
+                                            }
+                                            appendLine()
+                                            append("Estimasi Total: ${Formatters.formatRupiah(totalEstBuy)}")
+                                        }
+                                        val intent = Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, shareText)
+                                        }
+                                        context.startActivity(Intent.createChooser(intent, "Bagikan daftar belanja"))
+                                    },
+                                    modifier = Modifier.testTag("inv_share_shopping_list_btn"),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            recommendedItems.take(4).forEach { (ing, buyQty, _) ->
+                                Text(
+                                    text = "• ${ing.name}: stok ${Formatters.formatStock(ing.currentStock, ing.baseUnit)} → saran beli ${Formatters.formatStock(buyQty, ing.baseUnit)}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = colors.inkSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (recommendedItems.size > 4) {
+                                Text(
+                                    text = "+${recommendedItems.size - 4} bahan lainnya dalam daftar kirim",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = colors.muted,
+                                )
+                            }
+                        }
+                    }
                 }
                 items(filtered, key = { it.id }, contentType = { "ingredient_card" }) { ing ->
                     WarungCard(
