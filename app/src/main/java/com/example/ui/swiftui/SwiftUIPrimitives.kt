@@ -192,16 +192,28 @@ fun SwiftSection(
                 }
             }
         }
-        Surface(
+    val sectionBrush = remember(containerColor, colors.warmWash, colors.surface) {
+        if (containerColor == colors.surface) {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(colors.surface, colors.warmWash),
+            )
+        } else {
+            androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(containerColor, containerColor),
+            )
+        }
+    }
+    Surface(
             shape = RoundedCornerShape(cornerRadius),
-            color = containerColor,
-            border = BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.55f)),
+            color = Color.Transparent,
+            border = BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.62f)),
             shadowElevation = 0.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(sectionBrush)
                     .padding(contentPadding),
                 content = content,
             )
@@ -338,6 +350,7 @@ fun SwiftSegmentedPicker(
 ) {
     val colors = MaterialTheme.warungColors
     val strokes = MaterialTheme.warungStrokes
+    val haptics = rememberSwiftHaptics()
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
     BoxWithConstraints(
@@ -387,7 +400,10 @@ fun SwiftSegmentedPicker(
                         .weight(1f)
                         .heightIn(min = 42.dp)
                         .clip(segBgShape)
-                        .clickable { onSelect(idx) }
+                        .clickable {
+                            if (idx != safeIndex) haptics.selection()
+                            onSelect(idx)
+                        }
                         .let { base -> if (tag != null) base.testTag(tag) else base }
                         .padding(horizontal = if (useCompactSegments) 3.dp else 6.dp),
                 ) {
@@ -769,6 +785,7 @@ fun SwiftAlert(
 fun SwiftNavigationHeader(
     title: String,
     subtitle: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable RowScope.() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -784,9 +801,13 @@ fun SwiftNavigationHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = layout.headerHorizontalPadding, end = (layout.headerHorizontalPadding - 8.dp).coerceAtLeast(4.dp), top = 8.dp, bottom = 10.dp),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(10.dp))
+            }
             Column(modifier = Modifier.weight(1f)) {
                 val uppercaseSubtitle = remember(subtitle) { subtitle?.uppercase() }
                 if (!uppercaseSubtitle.isNullOrBlank()) {
@@ -832,6 +853,7 @@ data class SwiftTabItem(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String,
+    val badgeCount: Int = 0,
 )
 
 @Composable
@@ -844,6 +866,7 @@ fun SwiftTabView(
 ) {
     val colors = MaterialTheme.warungColors
     val strokes = MaterialTheme.warungStrokes
+    val haptics = rememberSwiftHaptics()
 
     BoxWithConstraints(
         modifier = modifier
@@ -878,16 +901,27 @@ fun SwiftTabView(
                                 .heightIn(min = 56.dp)
                                 .clip(railItemShape)
                                 .background(if (selected) colors.accentSoft else Color.Transparent)
-                                .clickable { onSelect(tab) }
+                                .clickable {
+                                    if (!selected) haptics.selection()
+                                    onSelect(tab)
+                                }
                                 .testTag(tab.testTag)
                                 .padding(vertical = 6.dp, horizontal = 4.dp),
                         ) {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label,
-                                tint = if (selected) colors.accent else colors.muted,
-                                modifier = Modifier.size(22.dp),
-                            )
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) colors.accent else colors.muted,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                if (tab.badgeCount > 0) {
+                                    SwiftBadgeDot(
+                                        count = tab.badgeCount,
+                                        modifier = Modifier.offset(x = 9.dp, y = (-5).dp),
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(3.dp))
                             Text(
                                 text = tab.label,
@@ -921,6 +955,7 @@ fun SwiftTabView(
                         .heightIn(min = layout.tabBarMinHeight),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    val isCompact6 = tabs.size >= 6
                     tabs.forEach { tab ->
                         val selected = tab.id == selectedId
                         Column(
@@ -929,20 +964,35 @@ fun SwiftTabView(
                             modifier = Modifier
                                 .weight(1f)
                                 .heightIn(min = layout.tabBarMinHeight)
-                                .clickable { onSelect(tab) }
+                                .clickable {
+                                    if (!selected) haptics.selection()
+                                    onSelect(tab)
+                                }
                                 .testTag(tab.testTag)
-                                .padding(horizontal = 2.dp, vertical = 6.dp),
+                                .padding(horizontal = if (isCompact6) 1.dp else 2.dp, vertical = 6.dp),
                         ) {
-                            Icon(
-                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                contentDescription = tab.label,
-                                tint = if (selected) colors.accent else colors.muted,
-                                modifier = Modifier.size(23.dp),
-                            )
-                            Spacer(Modifier.height(3.dp))
+                            Box(contentAlignment = Alignment.TopEnd) {
+                                Icon(
+                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                    contentDescription = tab.label,
+                                    tint = if (selected) colors.accent else colors.muted,
+                                    modifier = Modifier.size(if (isCompact6) 20.dp else 23.dp),
+                                )
+                                if (tab.badgeCount > 0) {
+                                    SwiftBadgeDot(
+                                        count = tab.badgeCount,
+                                        modifier = Modifier.offset(x = 8.dp, y = (-5).dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(if (isCompact6) 2.dp else 3.dp))
                             Text(
                                 text = tab.label,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = if (isCompact6) {
+                                    MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = (-0.1).sp)
+                                } else {
+                                    MaterialTheme.typography.labelSmall
+                                },
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                 color = if (selected) colors.accent else colors.muted,
                                 maxLines = 1,

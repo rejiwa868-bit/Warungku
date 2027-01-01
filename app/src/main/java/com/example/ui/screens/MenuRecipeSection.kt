@@ -30,20 +30,9 @@ import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.HideImage
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -82,7 +71,12 @@ import com.example.ui.swiftui.SwiftAlert
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftPickerRow
+import com.example.ui.swiftui.SwiftPickerSheet
+import com.example.ui.swiftui.SwiftSection
 import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.swiftui.SwiftTextField
+import com.example.ui.swiftui.SwiftToggle
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungLayout
@@ -143,7 +137,7 @@ fun MenuRecipeSection() {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Switch(
+                    SwiftToggle(
                         checked = settings?.autoDeductRecipeStock ?: false,
                         onCheckedChange = { checked ->
                             if (settings != null) {
@@ -156,10 +150,6 @@ fun MenuRecipeSection() {
                                 )
                             }
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = colors.onAccent,
-                            checkedTrackColor = colors.accent,
-                        ),
                     )
                 }
             }
@@ -179,31 +169,24 @@ fun MenuRecipeSection() {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedButton(
+                    SwiftButton(
+                        label = "+ Kategori",
+                        style = SwiftButtonStyle.SECONDARY,
                         onClick = { showCategoryDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.borderStrong),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.ink),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                    ) { Text("+ Kategori") }
-                    Button(
+                        modifier = Modifier.weight(1f),
+                    )
+                    SwiftButton(
+                        label = "Tambah Menu",
+                        icon = Icons.Outlined.Add,
+                        style = SwiftButtonStyle.PRIMARY,
                         onClick = {
                             editingMenu = null
                             showMenuDialog = true
                         },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 48.dp)
                             .testTag("add_menu_button"),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Tambah Menu")
-                    }
+                    )
                 }
             }
         }
@@ -296,17 +279,12 @@ fun MenuRecipeSection() {
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedButton(
+                    SwiftButton(
+                        label = "Takaran (${recipes.size})",
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        style = SwiftButtonStyle.SECONDARY,
                         onClick = { recipeMenu = menu },
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.borderStrong),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.ink),
-                        modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                        Icon(Icons.AutoMirrored.Outlined.MenuBook, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Takaran (${recipes.size})")
-                    }
+                    )
                     Spacer(Modifier.width(4.dp))
                     IconButton(
                         onClick = {
@@ -395,13 +373,11 @@ fun MenuRecipeSection() {
                 showCategoryDialog = false
             },
         ) {
-            OutlinedTextField(
+            SwiftTextField(
                 value = catName,
                 onValueChange = { catName = it },
-                label = { Text("Nama Kategori") },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
+                label = "Nama Kategori",
+                placeholder = "Misal: Lauk Utama",
             )
         }
     }
@@ -423,7 +399,6 @@ fun MenuRecipeSection() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MenuUpsertDialog(
     existing: MenuItem?,
@@ -546,53 +521,34 @@ private fun MenuUpsertDialog(
         }
         SwiftDivider()
 
-        ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
-            OutlinedTextField(
-                value = selectedCatName,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Kategori") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
+        SwiftSection {
+            SwiftPickerRow(
+                label = "Kategori",
+                selectedValue = selectedCatName,
+                onClick = { catExpanded = true },
             )
-            ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                categories.forEach { c ->
-                    DropdownMenuItem(text = { Text(c.name) }, onClick = { catId = c.id; catExpanded = false })
-                }
-            }
         }
-        OutlinedTextField(
+        SwiftTextField(
             value = name,
             onValueChange = { name = it },
-            label = { Text("Nama Menu") },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("menu_name_input"),
+            label = "Nama Menu",
+            placeholder = "Misal: Nasi Goreng",
+            inputTag = "menu_name_input",
         )
-        OutlinedTextField(
+        SwiftTextField(
             value = price,
             onValueChange = { price = it.filter { c -> c.isDigit() } },
-            label = { Text("Harga Jual (Rp)") },
+            label = "Harga Jual (Rp)",
+            placeholder = "0",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("menu_price_input"),
+            inputTag = "menu_price_input",
         )
-        OutlinedTextField(
+        SwiftTextField(
             value = costEst,
             onValueChange = { costEst = it.filter { c -> c.isDigit() } },
-            label = { Text("Perkiraan Modal per Porsi (Rp)") },
+            label = "Perkiraan Modal per Porsi (Rp)",
+            placeholder = "0",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -600,13 +556,9 @@ private fun MenuUpsertDialog(
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Tampilkan di Kasir", color = colors.ink)
-            Switch(
+            SwiftToggle(
                 checked = isActive,
                 onCheckedChange = { isActive = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = colors.onAccent,
-                    checkedTrackColor = colors.accent,
-                ),
             )
         }
         if (onRequestDelete != null) {
@@ -622,9 +574,19 @@ private fun MenuUpsertDialog(
             )
         }
     }
+
+    if (catExpanded) {
+        SwiftPickerSheet(
+            title = "Pilih Kategori Menu",
+            options = categories,
+            selectedOption = categories.firstOrNull { it.id == catId },
+            labelOf = { it.name },
+            onSelect = { catId = it.id },
+            onDismiss = { catExpanded = false },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RecipeEditorDialog(
     menu: MenuItem,
@@ -679,31 +641,19 @@ private fun RecipeEditorDialog(
         }
         SwiftDivider()
         Text("Tambah Takaran Bahan", style = MaterialTheme.typography.labelLarge, color = colors.ink)
-        ExposedDropdownMenuBox(expanded = ingExpanded, onExpandedChange = { ingExpanded = it }) {
-            OutlinedTextField(
-                value = selectedIng?.let { "${it.name} (${it.baseUnit})" } ?: "Pilih Bahan",
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ingExpanded) },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
+        SwiftSection {
+            SwiftPickerRow(
+                label = "Bahan",
+                selectedValue = selectedIng?.let { "${it.name} (${it.baseUnit})" } ?: "Pilih Bahan",
+                onClick = { ingExpanded = true },
             )
-            ExposedDropdownMenu(expanded = ingExpanded, onDismissRequest = { ingExpanded = false }) {
-                ingredients.forEach { ing ->
-                    DropdownMenuItem(text = { Text("${ing.name} (${ing.baseUnit})") }, onClick = { selectedIng = ing; ingExpanded = false })
-                }
-            }
         }
-        OutlinedTextField(
+        SwiftTextField(
             value = qtyInput,
             onValueChange = { qtyInput = it },
-            label = { Text("Takaran per porsi (${selectedIng?.baseUnit ?: ""})") },
+            label = "Takaran per porsi (${selectedIng?.baseUnit ?: ""})",
+            placeholder = "0.1",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
         )
         SwiftButton(
             label = "+ Tambah Takaran",
@@ -714,6 +664,17 @@ private fun RecipeEditorDialog(
                 val qty = qtyInput.replace(',', '.').toBigDecimalOrNull() ?: return@SwiftButton
                 if (qty > BigDecimal.ZERO) onAddIngredient(ing.id, qty)
             },
+        )
+    }
+
+    if (ingExpanded) {
+        SwiftPickerSheet(
+            title = "Pilih Bahan",
+            options = ingredients,
+            selectedOption = selectedIng,
+            labelOf = { "${it.name} (${it.baseUnit})" },
+            onSelect = { selectedIng = it },
+            onDismiss = { ingExpanded = false },
         )
     }
 }

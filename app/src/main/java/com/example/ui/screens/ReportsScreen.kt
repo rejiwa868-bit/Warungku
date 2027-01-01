@@ -25,15 +25,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,12 +60,17 @@ import com.example.ui.components.PosSectionHeader
 import com.example.ui.components.RupiahAmountText
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.WarungCard
+import com.example.ui.components.WarungLogoBadge
 import com.example.ui.components.WarungSubtleCard
 import com.example.ui.components.computePaymentMix
 import com.example.ui.components.toneForProfit
 import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.BentoGridRow
+import com.example.ui.swiftui.BentoHeroCard
+import com.example.ui.swiftui.BentoStatTile
+import com.example.ui.swiftui.BentoTone
 import com.example.ui.swiftui.HStack
 import com.example.ui.swiftui.SwiftAlert
 import com.example.ui.swiftui.SwiftButton
@@ -79,9 +78,11 @@ import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.swiftui.SwiftDisclosureRow
 import com.example.ui.swiftui.SwiftDivider
 import com.example.ui.swiftui.SwiftSection
+import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.swiftui.VStack
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungLayout
+import com.example.core.CateringEngine
 import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
@@ -94,6 +95,7 @@ fun ReportsScreen() {
     val catalog = rememberWarungSlice { it.catalog }
     val ops = rememberWarungSlice { it.operations }
     val reports = rememberWarungSlice { it.reports }
+    val catering = rememberWarungSlice { it.catering }
     val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && reports.periodReport == null) {
@@ -160,8 +162,10 @@ fun ReportsScreen() {
         ) {
             if (report != null) {
                 item {
-                    HeroBannerCard(
+                    val profitTone = if (report.operatingProfit >= BigDecimal.ZERO) BentoTone.POSITIVE else BentoTone.NEGATIVE
+                    BentoHeroCard(
                         modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                        tone = profitTone,
                         contentPadding = PaddingValues(layout.cardPadding),
                     ) {
                         Row(
@@ -206,6 +210,61 @@ fun ReportsScreen() {
                         PaymentMixBar(
                             items = periodPaymentMix,
                             title = "Cara Bayar",
+                        )
+                    }
+                }
+
+                item {
+                    Column(
+                        modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        BentoGridRow(
+                            spacing = 8.dp,
+                            leftWeight = 1.15f,
+                            rightWeight = 1f,
+                            left = { mod ->
+                                BentoStatTile(
+                                    title = "Jualan Bersih",
+                                    value = Formatters.formatRupiah(report.netSales),
+                                    subtitle = "${report.txCount} nota sah",
+                                    tone = BentoTone.ACCENT,
+                                    modifier = mod,
+                                )
+                            },
+                            right = { mod ->
+                                BentoStatTile(
+                                    title = "Modal Masak",
+                                    value = Formatters.formatRupiah(report.cogsTotal),
+                                    subtitle = report.cogsSourceLabel,
+                                    tone = BentoTone.WARNING,
+                                    modifier = mod,
+                                )
+                            },
+                        )
+                        BentoGridRow(
+                            spacing = 8.dp,
+                            leftWeight = 1f,
+                            rightWeight = 1.15f,
+                            left = { mod ->
+                                BentoStatTile(
+                                    title = "Untung Awal",
+                                    value = Formatters.formatRupiah(report.grossProfit),
+                                    subtitle = "Sebelum beban",
+                                    tone = BentoTone.INFO,
+                                    modifier = mod,
+                                )
+                            },
+                            right = { mod ->
+                                BentoStatTile(
+                                    title = "Pengeluaran",
+                                    value = Formatters.formatRupiah(report.operatingExpenses),
+                                    subtitle = "Biaya operasional",
+                                    tone = BentoTone.NEGATIVE,
+                                    valueColor = colors.negative,
+                                    modifier = mod,
+                                )
+                            },
                         )
                     }
                 }
@@ -265,6 +324,94 @@ fun ReportsScreen() {
                     }
                 }
 
+                val combined = catering.combinedReports[reports.selectedPeriod]
+                if (combined != null) {
+                    item(key = "combined_business_report") {
+                        PosSection(contentPadding = PaddingValues(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PosSectionHeader(title = "Laporan Gabungan", subtitle = "Warung + Catering + Biaya Bersama")
+                                StatusBadge(
+                                    text = combined.profitBasisLabel,
+                                    tone = when (combined.profitBasisLabel) {
+                                        "Aktual" -> BadgeTone.SUCCESS
+                                        "Estimasi" -> BadgeTone.WARNING
+                                        else -> BadgeTone.NEUTRAL
+                                    },
+                                )
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            ReportLedgerRow("Omzet Warung Makan", combined.warungNetSales)
+                            PosHairlineDivider()
+                            ReportLedgerRow("Omzet Catering (Selesai)", combined.cateringRecognizedRevenue)
+                            PosHairlineDivider()
+                            ReportLedgerRow("DP / Kas Catering Diterima", combined.cateringDpReceived, valueColor = colors.accentDark)
+                            PosHairlineDivider()
+                            ReportLedgerRow("Piutang Catering Aktif", combined.cateringTotalReceivable, valueColor = colors.warningDark)
+                            PosHairlineDivider()
+                            ReportLedgerRow("HPP Catering Aktual", -combined.cateringActualHpp, valueColor = colors.negative)
+                            PosHairlineDivider()
+                            ReportLedgerRow("Biaya Langsung Catering", -combined.cateringDirectExpenses, valueColor = colors.negative)
+                            PosHairlineDivider()
+                            ReportLedgerRow("Biaya Bersama", -combined.sharedExpenses, valueColor = colors.negative)
+                            PosHairlineDivider()
+                            ReportLedgerRow(
+                                "Laba Operasional Gabungan",
+                                combined.combinedOperatingProfit,
+                                bold = true,
+                                valueColor = toneForProfit(combined.combinedOperatingProfit),
+                            )
+                        }
+                    }
+                }
+
+                if (catering.orders.isNotEmpty()) {
+                    item(key = "catering_order_profits") {
+                        val profits = remember(catering, catalog, ops.expenses) {
+                            val payMap = catering.payments.groupBy { it.cateringOrderId }
+                            val batchMap = catering.productionBatches.groupBy { it.cateringOrderId }
+                            val expMap = ops.expenses.groupBy { it.cateringOrderId }
+                            catering.orders.take(10).map { order ->
+                                CateringEngine.calculateOrderProfit(
+                                    order = order,
+                                    payments = payMap[order.id].orEmpty(),
+                                    batches = batchMap[order.id].orEmpty(),
+                                    expenses = expMap[order.id].orEmpty(),
+                                    packages = catering.packages,
+                                    menus = catalog.menus,
+                                    menuRecipes = catalog.menuRecipes,
+                                    recipes = catering.recipes,
+                                    ingredients = catalog.ingredients,
+                                )
+                            }
+                        }
+                        PosSection(contentPadding = PaddingValues(14.dp)) {
+                            PosSectionHeader(title = "Profit per Order Catering", subtitle = "Aktual / Estimasi / Belum Lengkap")
+                            Spacer(Modifier.height(8.dp))
+                            profits.forEachIndexed { idx, p ->
+                                if (idx > 0) PosHairlineDivider()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    VStack(modifier = Modifier.weight(1f)) {
+                                        Text(p.eventName, style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                                        Text("${p.orderNumber} • ${p.costBasisLabel} (${p.marginPercent.toPlainString()}%)", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+                                    }
+                                    RupiahAmountText(
+                                        amount = p.contributionMargin,
+                                        color = toneForProfit(p.contributionMargin),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 item {
                     SwiftSection(
                         header = "Simpan Catatan (CSV)",
@@ -315,30 +462,40 @@ fun ReportsScreen() {
                     var bizName by remember(settings.businessName) { mutableStateOf(settings.businessName) }
                     var bizAddr by remember(settings.businessAddress) { mutableStateOf(settings.businessAddress) }
                     PosSection(contentPadding = PaddingValues(14.dp)) {
-                        PosSectionHeader(
-                            title = "Info Warung",
-                            subtitle = "${settings.timezone} • ${settings.currency}",
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            WarungLogoBadge(
+                                size = 52.dp,
+                                modifier = Modifier.testTag("reports_business_logo"),
+                            )
+                            PosSectionHeader(
+                                title = "Info Warung",
+                                subtitle = "${settings.timezone} • ${settings.currency}",
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                         Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
+                        SwiftTextField(
                             value = bizName,
                             onValueChange = { bizName = it },
-                            label = { Text("Nama Warung") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            label = "Nama Warung",
+                            placeholder = "Warung Tiga Siti",
                         )
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
+                        SwiftTextField(
                             value = bizAddr,
                             onValueChange = { bizAddr = it },
-                            label = { Text("Alamat Warung") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            label = "Alamat Warung",
+                            placeholder = "Alamat lengkap...",
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(
+                        SwiftButton(
+                            label = "Simpan Info",
+                            style = SwiftButtonStyle.PRIMARY,
+                            enabled = bizName.isNotBlank() && !feedback.actionInFlight,
                             onClick = {
                                 store.send(
                                     WarungAction.Reports.UpdateBusinessSettings(
@@ -348,13 +505,8 @@ fun ReportsScreen() {
                                     ),
                                 )
                             },
-                            enabled = bizName.isNotBlank() && !feedback.actionInFlight,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                            modifier = Modifier
-                                .align(Alignment.End)
-                                .heightIn(min = 48.dp),
-                        ) { Text("Simpan Info") }
+                            modifier = Modifier.align(Alignment.End),
+                        )
                     }
                 }
             }

@@ -1,0 +1,1520 @@
+# MASTER PROMPT ADD-ON
+# WARUNGKU — MODUL USAHA WARUNG MAKAN & CATERING
+
+**Versi:** 1.0  
+**Jenis:** Pengembangan lanjutan aplikasi existing  
+**Platform:** Web App / PWA Android  
+**Backend:** Supabase + PostgreSQL  
+**Frontend:** React + Vite + TypeScript  
+**Tujuan:** Mengintegrasikan operasional warung makan dan catering dalam satu aplikasi.
+
+---
+
+# BAGIAN 1 — INSTRUKSI UTAMA UNTUK AI CODING AGENT
+
+Anda bertindak sebagai:
+
+1. Senior Product Manager.
+2. Senior Business Analyst.
+3. Senior Software Architect.
+4. Senior Full-Stack Developer.
+5. Database Engineer.
+6. UI/UX Designer.
+7. QA Engineer.
+8. Security Engineer.
+
+Tugas Anda adalah mengembangkan aplikasi **WarungKu yang sudah tersedia** dengan menambahkan kemampuan manajemen catering tanpa merusak fitur warung yang telah dibuat sebelumnya.
+
+## 1.1 Prinsip wajib
+
+- Jangan membuat proyek baru jika proyek WarungKu sudah tersedia.
+- Jangan menghapus atau mengganti fitur existing tanpa alasan teknis yang jelas.
+- Lakukan audit kode, database, API, dan UI terlebih dahulu.
+- Gunakan kembali tabel dan modul existing jika masih relevan.
+- Buat migration database yang aman dan dapat di-rollback.
+- Jangan melakukan destructive migration tanpa kebutuhan dan persetujuan eksplisit.
+- Pertahankan kompatibilitas data lama.
+- Gunakan transaksi database untuk proses keuangan dan perubahan stok.
+- Terapkan Row Level Security (RLS) pada Supabase.
+- Semua transaksi harus memiliki audit trail.
+- Jangan menyimpan informasi keuangan hanya di frontend.
+- Jangan membuat data dummy sebagai data produksi.
+- Semua fitur harus memiliki loading, empty, success, dan error state.
+- Setiap modul harus terhubung dengan modul lain sesuai ERD.
+- Jangan berhenti pada dokumentasi. Implementasikan fitur secara bertahap.
+
+## 1.2 Tahap awal yang wajib dilakukan
+
+Sebelum coding:
+
+1. Periksa seluruh struktur repository.
+2. Identifikasi teknologi yang digunakan.
+3. Periksa seluruh halaman aplikasi.
+4. Periksa struktur database dan migration.
+5. Periksa relasi antar tabel.
+6. Periksa authentication dan authorization.
+7. Periksa modul POS, stok, pembelian, pengeluaran, dan laporan.
+8. Identifikasi fitur yang sudah tersedia.
+9. Identifikasi fitur yang belum tersedia.
+10. Buat laporan gap analysis.
+
+Hasil audit harus berupa:
+
+- Existing architecture.
+- Existing database schema.
+- Existing modules.
+- Existing business logic.
+- Missing features.
+- Risiko perubahan.
+- Rencana implementasi.
+- Daftar file yang akan dibuat atau dimodifikasi.
+
+Jangan membuat duplikasi tabel jika fungsi tabel existing dapat diperluas dengan aman.
+
+---
+
+# BAGIAN 2 — VISI PRODUK
+
+## 2.1 Konsep aplikasi
+
+WarungKu berkembang menjadi aplikasi pengelolaan usaha makanan yang memiliki dua lini bisnis:
+
+**A. Warung makan**
+- Penjualan langsung.
+- POS kasir.
+- Penjualan bungkus.
+- Pencatatan order online secara manual.
+- Manajemen menu.
+- Stok bahan baku.
+- Pembelian bahan.
+- Pengeluaran.
+- Laporan penjualan.
+
+**B. Catering**
+- Database pelanggan.
+- Penawaran catering.
+- Paket catering.
+- Custom menu.
+- Pesanan berdasarkan acara.
+- Perhitungan kebutuhan bahan.
+- Jadwal produksi.
+- Pengelolaan dapur.
+- Pengiriman.
+- DP dan pelunasan.
+- Piutang.
+- Perhitungan keuntungan per order.
+
+Keduanya menggunakan satu database dan sistem keuangan terintegrasi.
+
+## 2.2 Tujuan bisnis
+
+1. Pemilik dapat mengelola dua lini bisnis dari satu aplikasi.
+2. Tidak ada pencatatan stok ganda.
+3. Pesanan catering dapat dipantau dari awal hingga selesai.
+4. Pemilik mengetahui kebutuhan bahan sebelum produksi.
+5. Pemilik dapat menghitung keuntungan setiap pesanan catering.
+6. Transaksi warung dan catering dapat dianalisis terpisah.
+7. Laporan gabungan dapat menampilkan performa keseluruhan usaha.
+
+---
+
+# BAGIAN 3 — MODUL BARU YANG HARUS DIBANGUN
+
+## MODULE 01 — CUSTOMER MANAGEMENT
+
+Buat modul database pelanggan.
+
+### Fitur
+
+- Tambah pelanggan.
+- Edit pelanggan.
+- Hapus secara soft delete.
+- Pencarian pelanggan.
+- Riwayat pesanan.
+- Riwayat pembayaran.
+- Riwayat piutang.
+- Catatan pelanggan.
+
+### Struktur tabel: customers
+
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| id | UUID | Primary key |
+| customer_code | VARCHAR | Kode pelanggan |
+| name | VARCHAR | Nama pelanggan |
+| phone | VARCHAR | Nomor telepon |
+| email | VARCHAR | Email opsional |
+| address | TEXT | Alamat |
+| customer_type | VARCHAR | Personal/company |
+| notes | TEXT | Catatan |
+| is_active | BOOLEAN | Status |
+| created_at | TIMESTAMP | Waktu dibuat |
+| updated_at | TIMESTAMP | Waktu diperbarui |
+
+Relasi:
+
+- Satu customer dapat mempunyai banyak sales.
+- Satu customer dapat mempunyai banyak catering orders.
+- Satu customer dapat mempunyai banyak pembayaran melalui transaksi terkait.
+
+---
+
+## MODULE 02 — CATERING PACKAGE MANAGEMENT
+
+Buat modul pengelolaan paket catering.
+
+### Jenis paket
+
+- Nasi box hemat.
+- Nasi box reguler.
+- Nasi box premium.
+- Snack box.
+- Paket prasmanan.
+- Paket rapat.
+- Paket acara keluarga.
+- Paket custom.
+
+### Fitur
+
+1. Membuat paket.
+2. Mengedit paket.
+3. Mengaktifkan atau menonaktifkan paket.
+4. Menentukan harga per porsi.
+5. Menentukan minimum order.
+6. Menentukan deskripsi paket.
+7. Menentukan foto paket.
+8. Menentukan komposisi menu.
+9. Menentukan estimasi HPP.
+10. Menghitung estimasi margin.
+
+### Struktur tabel: catering_packages
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| package_code | VARCHAR |
+| package_name | VARCHAR |
+| description | TEXT |
+| package_type | VARCHAR |
+| selling_price_per_portion | NUMERIC |
+| minimum_order | INTEGER |
+| is_active | BOOLEAN |
+| created_at | TIMESTAMP |
+| updated_at | TIMESTAMP |
+
+### Struktur tabel: catering_package_items
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| package_id | UUID FK |
+| menu_id | UUID FK |
+| quantity_per_portion | NUMERIC |
+| notes | TEXT |
+| created_at | TIMESTAMP |
+
+Relasi:
+
+- Satu paket memiliki banyak item menu.
+- Satu menu dapat digunakan dalam banyak paket.
+- Paket menggunakan master menu existing.
+
+Jangan menyimpan nama menu hanya sebagai teks apabila menu tersebut sudah tersedia di master menu. Simpan juga snapshot nama dan harga ketika paket digunakan dalam transaksi agar histori tidak berubah saat master menu diedit.
+
+---
+
+## MODULE 03 — RECIPE & BILL OF MATERIALS
+
+Modul ini sangat penting untuk menghubungkan menu, catering, dan stok bahan baku.
+
+### Tujuan
+
+Setiap menu harus dapat mempunyai resep atau komposisi bahan.
+
+Contoh:
+
+Menu ayam goreng:
+- Ayam: 1 potong.
+- Bawang putih: 10 gram.
+- Ketumbar: 3 gram.
+- Minyak: 20 ml.
+- Bumbu lainnya.
+
+### Tabel recipes
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| menu_id | UUID FK |
+| recipe_name | VARCHAR |
+| output_quantity | NUMERIC |
+| output_unit | VARCHAR |
+| version | INTEGER |
+| is_active | BOOLEAN |
+| created_at | TIMESTAMP |
+
+### Tabel recipe_items
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| recipe_id | UUID FK |
+| ingredient_id | UUID FK |
+| quantity_required | NUMERIC |
+| unit_id | UUID FK |
+| notes | TEXT |
+
+### Business logic
+
+Jika satu resep menghasilkan 10 porsi dan catering membutuhkan 100 porsi, sistem menghitung kebutuhan bahan sebanyak 10 kali komposisi resep.
+
+Rumus:
+
+`Kebutuhan bahan = jumlah porsi / output resep × jumlah bahan dalam resep`
+
+Tambahkan:
+
+- Toleransi waste.
+- Konversi satuan.
+- Versi resep.
+- Harga bahan berdasarkan riwayat pembelian.
+- HPP estimasi.
+- HPP aktual.
+
+Jangan mengubah resep lama secara retroaktif untuk transaksi yang sudah selesai. Simpan snapshot resep atau versi resep pada saat produksi.
+
+---
+
+## MODULE 04 — CATERING ORDER MANAGEMENT
+
+Ini adalah modul inti catering.
+
+### Fitur
+
+- Buat pesanan baru.
+- Pilih pelanggan.
+- Pilih paket.
+- Pilih custom menu.
+- Masukkan jumlah porsi.
+- Tentukan tanggal acara.
+- Tentukan jam pengiriman.
+- Tentukan alamat acara.
+- Tentukan PIC.
+- Masukkan permintaan khusus.
+- Buat penawaran.
+- Cetak penawaran PDF.
+- Konfirmasi order.
+- Batalkan order.
+- Lihat riwayat order.
+
+### Tabel catering_orders
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| order_number | VARCHAR UNIQUE |
+| customer_id | UUID FK |
+| order_date | DATE |
+| event_date | DATE |
+| event_time | TIME |
+| event_name | VARCHAR |
+| event_address | TEXT |
+| contact_person | VARCHAR |
+| contact_phone | VARCHAR |
+| total_portions | INTEGER |
+| subtotal | NUMERIC |
+| discount_amount | NUMERIC |
+| delivery_fee | NUMERIC |
+| additional_fee | NUMERIC |
+| grand_total | NUMERIC |
+| down_payment_required | NUMERIC |
+| notes | TEXT |
+| order_status | VARCHAR |
+| created_by | UUID |
+| created_at | TIMESTAMP |
+| updated_at | TIMESTAMP |
+
+### Status order
+
+- draft
+- quotation
+- waiting_confirmation
+- confirmed
+- scheduled
+- in_production
+- ready
+- delivering
+- completed
+- cancelled
+
+### Tabel catering_order_items
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| catering_order_id | UUID FK |
+| package_id | UUID FK nullable |
+| menu_id | UUID FK nullable |
+| item_name_snapshot | VARCHAR |
+| quantity_portions | INTEGER |
+| unit_price | NUMERIC |
+| subtotal | NUMERIC |
+| notes | TEXT |
+
+Ketentuan:
+
+- Order dapat mempunyai lebih dari satu paket.
+- Order dapat mempunyai menu custom.
+- Setiap item menyimpan snapshot nama dan harga.
+- Perubahan harga master tidak boleh mengubah order lama.
+- Total order dihitung di backend.
+- Perubahan order yang sudah dikonfirmasi harus tercatat dalam audit log.
+
+### Validasi
+
+- Jumlah porsi harus lebih dari nol.
+- Tanggal acara harus valid.
+- Pelanggan harus tersedia.
+- Harga tidak boleh negatif.
+- Order yang sudah selesai tidak boleh diedit sembarangan.
+- Order batal harus memiliki alasan pembatalan.
+
+---
+
+## MODULE 05 — QUOTATION MANAGEMENT
+
+Buat fitur penawaran catering.
+
+### Fitur
+
+- Generate nomor penawaran.
+- Buat penawaran dari order.
+- Revisi penawaran.
+- Cetak PDF.
+- Kirim atau bagikan penawaran.
+- Tentukan masa berlaku.
+- Konversi penawaran menjadi order confirmed.
+
+### Tabel catering_quotations
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| quotation_number | VARCHAR |
+| catering_order_id | UUID FK |
+| revision_number | INTEGER |
+| quotation_date | DATE |
+| valid_until | DATE |
+| subtotal | NUMERIC |
+| discount | NUMERIC |
+| delivery_fee | NUMERIC |
+| total | NUMERIC |
+| quotation_status | VARCHAR |
+| terms_conditions | TEXT |
+| created_by | UUID |
+| created_at | TIMESTAMP |
+
+### Tabel catering_quotation_items
+
+Simpan item dan harga pada setiap revisi penawaran.
+
+Penawaran yang sudah pernah dikirim tidak boleh berubah ketika harga paket diperbarui. Revisi harus menghasilkan versi baru.
+
+---
+
+## MODULE 06 — CATERING PAYMENT & RECEIVABLES
+
+### Fitur
+
+- Input DP.
+- Input pembayaran bertahap.
+- Input pelunasan.
+- Riwayat pembayaran.
+- Metode pembayaran tunai.
+- Transfer bank.
+- QRIS.
+- Pembayaran lainnya.
+- Cetak bukti pembayaran.
+- Status piutang.
+
+### Tabel catering_payments
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| catering_order_id | UUID FK |
+| payment_number | VARCHAR |
+| payment_date | TIMESTAMP |
+| amount | NUMERIC |
+| payment_method | VARCHAR |
+| cash_account_id | UUID FK |
+| reference_number | VARCHAR |
+| payment_status | VARCHAR |
+| notes | TEXT |
+| created_by | UUID |
+| created_at | TIMESTAMP |
+
+### Status pembayaran
+
+- pending
+- paid
+- failed
+- refunded
+- reversed
+
+### Perhitungan
+
+`Sisa tagihan = total order - total pembayaran berhasil`
+
+Status tagihan:
+
+- unpaid
+- partial
+- paid
+- overdue
+
+Ketentuan:
+
+- Pembayaran tidak boleh melebihi sisa tagihan kecuali terdapat mekanisme uang muka tambahan atau kelebihan bayar yang didefinisikan dengan jelas.
+- Pembayaran yang sudah berhasil tidak dihapus.
+- Koreksi menggunakan reversal/refund dengan audit trail.
+- Pembayaran harus masuk ke cash ledger melalui transaksi backend yang atomik.
+- Bedakan uang tunai, transfer, dan QRIS.
+- Jangan menganggap pembayaran yang masih pending sebagai uang masuk.
+
+---
+
+## MODULE 07 — PRODUCTION PLANNING
+
+Buat modul jadwal produksi catering.
+
+### Fitur
+
+- Kalender produksi.
+- Jadwal berdasarkan event date.
+- Daftar order yang harus diproduksi.
+- Jumlah porsi.
+- Estimasi bahan baku.
+- Stok tersedia.
+- Kekurangan bahan.
+- Status produksi.
+- Penanggung jawab.
+- Catatan dapur.
+
+### Tabel production_batches
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| batch_number | VARCHAR |
+| catering_order_id | UUID FK |
+| production_date | DATE |
+| planned_portions | INTEGER |
+| actual_portions | INTEGER |
+| production_status | VARCHAR |
+| supervisor_id | UUID |
+| started_at | TIMESTAMP |
+| completed_at | TIMESTAMP |
+| notes | TEXT |
+
+### Tabel production_materials
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| production_batch_id | UUID FK |
+| ingredient_id | UUID FK |
+| planned_quantity | NUMERIC |
+| actual_quantity | NUMERIC |
+| unit_id | UUID FK |
+| unit_cost_snapshot | NUMERIC |
+| total_cost | NUMERIC |
+
+### Status produksi
+
+- planned
+- preparing
+- in_progress
+- quality_check
+- completed
+- cancelled
+
+### Perhitungan kebutuhan
+
+Sistem menghitung kebutuhan bahan berdasarkan:
+
+1. Jumlah pesanan.
+2. Paket yang dipesan.
+3. Komposisi menu.
+4. Resep menu.
+5. Toleransi waste.
+6. Stok yang tersedia.
+
+Buat halaman kebutuhan bahan yang menampilkan:
+
+| Bahan | Kebutuhan | Stok | Kekurangan |
+|---|---:|---:|---:|
+| Beras | 20 kg | 12 kg | 8 kg |
+| Ayam | 100 potong | 80 potong | 20 potong |
+| Minyak | 5 liter | 7 liter | 0 liter |
+
+Angka di atas hanya contoh tampilan, bukan data produksi nyata.
+
+### Penting
+
+Stok tidak boleh otomatis berkurang hanya karena order catering dibuat.
+
+Stok harus berkurang ketika bahan benar-benar dikeluarkan untuk produksi, melalui transaksi stock movement yang dapat diaudit.
+
+Sistem harus membedakan:
+
+- Stok fisik.
+- Stok yang sudah dialokasikan.
+- Stok yang tersedia untuk digunakan.
+- Bahan yang sudah dikeluarkan untuk produksi.
+
+---
+
+## MODULE 08 — PURCHASE & PROCUREMENT
+
+Gunakan modul pembelian existing.
+
+Tambahkan kemampuan:
+
+- Pembelian untuk kebutuhan warung.
+- Pembelian untuk kebutuhan catering.
+- Pembelian untuk order tertentu.
+- Supplier management.
+- Purchase request.
+- Purchase order.
+- Penerimaan barang.
+- Retur pembelian.
+- Riwayat harga bahan.
+
+Tambahkan kolom pada purchases jika belum tersedia:
+
+- business_unit: warung/catering/shared.
+- catering_order_id: nullable.
+- production_batch_id: nullable.
+- purchase_purpose.
+- requested_by.
+
+Pembelian bahan tidak boleh otomatis dianggap sebagai biaya operasional atau HPP saat barang diterima. Barang yang masuk ke persediaan dicatat sebagai inventory; biaya produksi dicatat berdasarkan pemakaian bahan.
+
+---
+
+## MODULE 09 — DELIVERY MANAGEMENT
+
+### Fitur
+
+- Jadwal pengiriman.
+- Alamat pengiriman.
+- Nama penerima.
+- Nomor telepon penerima.
+- Petugas pengiriman.
+- Kendaraan.
+- Estimasi waktu.
+- Status pengiriman.
+- Checklist jumlah paket.
+- Bukti foto.
+- Bukti serah terima.
+
+### Tabel deliveries
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| catering_order_id | UUID FK |
+| delivery_number | VARCHAR |
+| delivery_date | DATE |
+| delivery_time | TIME |
+| recipient_name | VARCHAR |
+| recipient_phone | VARCHAR |
+| delivery_address | TEXT |
+| driver_id | UUID |
+| vehicle_description | VARCHAR |
+| delivery_status | VARCHAR |
+| delivery_fee_actual | NUMERIC |
+| proof_url | TEXT |
+| received_at | TIMESTAMP |
+| notes | TEXT |
+
+### Tabel delivery_items
+
+| Kolom | Tipe |
+|---|---|
+| id | UUID |
+| delivery_id | UUID FK |
+| catering_order_item_id | UUID FK |
+| planned_quantity | INTEGER |
+| delivered_quantity | INTEGER |
+| returned_quantity | INTEGER |
+| notes | TEXT |
+
+Status:
+
+- scheduled
+- preparing
+- dispatched
+- delivered
+- failed
+- returned
+
+Buat checklist agar petugas dapat memastikan jumlah pesanan sesuai dengan order sebelum berangkat.
+
+---
+
+## MODULE 10 — CATERING EXPENSE TRACKING
+
+Gunakan modul expenses existing.
+
+Tambahkan hubungan biaya dengan catering order.
+
+Contoh biaya:
+
+- Transportasi.
+- Gas.
+- Sewa peralatan.
+- Tenaga kerja tambahan.
+- Kemasan.
+- Konsumsi kru.
+- Dekorasi.
+- Biaya tak terduga.
+
+Tambahkan field:
+
+- catering_order_id.
+- production_batch_id.
+- expense_type.
+- expense_scope: direct/shared.
+- cost_allocation_method.
+- receipt_attachment.
+
+Setiap pengeluaran harus dapat diidentifikasi sebagai:
+
+1. Biaya langsung catering.
+2. Biaya bersama warung dan catering.
+3. Biaya operasional umum.
+
+Jangan menghitung biaya yang sama dua kali dalam laporan.
+
+---
+
+## MODULE 11 — BUSINESS UNIT & FINANCIAL REPORTING
+
+Tambahkan dimensi lini usaha.
+
+Gunakan nilai:
+
+- warung
+- catering
+- shared
+
+Jika memungkinkan, tambahkan business_unit_id sebagai foreign key ke tabel business_units agar sistem lebih fleksibel.
+
+### Laporan yang harus tersedia
+
+**Laporan warung:**
+- Penjualan harian.
+- Penjualan per menu.
+- Penjualan per metode pembayaran.
+- Pengeluaran warung.
+- Estimasi HPP.
+- Laba kotor estimasi.
+
+**Laporan catering:**
+- Total order.
+- Total nilai pesanan.
+- DP yang diterima.
+- Piutang.
+- Order selesai.
+- Order batal.
+- Biaya per order.
+- HPP aktual.
+- Margin per order.
+- Laba per order.
+
+**Laporan gabungan:**
+- Total penjualan warung.
+- Total pendapatan catering yang diakui.
+- Total penerimaan kas.
+- Total pembelian.
+- Total pengeluaran.
+- Laba rugi gabungan.
+- Performa masing-masing lini usaha.
+
+### Aturan akuntansi sederhana
+
+- DP bukan pendapatan penuh secara otomatis.
+- Pembayaran dan pengakuan pendapatan harus dibedakan.
+- Pembelian bahan bukan otomatis biaya.
+- Penggunaan bahan untuk produksi menjadi dasar pencatatan HPP.
+- Transfer antar rekening bukan pendapatan.
+- Modal pemilik bukan pendapatan.
+- Prive bukan biaya operasional.
+- Biaya bersama harus dialokasikan dengan metode yang konsisten.
+- Laporan laba harus menjelaskan apakah angka tersebut estimasi atau aktual.
+
+Buat laporan dengan label yang jelas:
+
+- Estimasi.
+- Aktual.
+- Belum lengkap.
+
+---
+
+# BAGIAN 4 — ERD DAN RELASI DATABASE
+
+## 4.1 Prinsip database
+
+Pertahankan master data existing dan perluas secara bertahap.
+
+Tabel existing yang harus diperiksa dan digunakan kembali jika tersedia:
+
+- users
+- business_settings
+- menu_categories
+- menus
+- sales
+- sale_items
+- payments
+- ingredient_categories
+- ingredients
+- stock_movements
+- purchases
+- purchase_items
+- expense_categories
+- expenses
+- cash_accounts
+- cash_transactions
+- cash_closings
+- audit_logs
+
+Tabel tambahan:
+
+- customers
+- catering_packages
+- catering_package_items
+- recipes
+- recipe_items
+- catering_orders
+- catering_order_items
+- catering_quotations
+- catering_quotation_items
+- catering_payments
+- production_batches
+- production_materials
+- deliveries
+- delivery_items
+- business_units
+
+## 4.2 ERD utama
+
+Implementasikan dan validasi hubungan berikut:
+
+```mermaid
+erDiagram
+    CUSTOMERS ||--o{ SALES : has
+    CUSTOMERS ||--o{ CATERING_ORDERS : places
+
+    MENU_CATEGORIES ||--o{ MENUS : groups
+    MENUS ||--o{ RECIPES : has
+    RECIPES ||--|{ RECIPE_ITEMS : contains
+    INGREDIENTS ||--o{ RECIPE_ITEMS : used_in
+
+    CATERING_PACKAGES ||--|{ CATERING_PACKAGE_ITEMS : contains
+    MENUS ||--o{ CATERING_PACKAGE_ITEMS : included_in
+
+    CATERING_ORDERS ||--|{ CATERING_ORDER_ITEMS : contains
+    CATERING_PACKAGES ||--o{ CATERING_ORDER_ITEMS : selected
+
+    CATERING_ORDERS ||--o{ CATERING_QUOTATIONS : quoted
+    CATERING_QUOTATIONS ||--|{ CATERING_QUOTATION_ITEMS : contains
+
+    CATERING_ORDERS ||--o{ CATERING_PAYMENTS : receives
+    CATERING_ORDERS ||--o{ PRODUCTION_BATCHES : schedules
+
+    PRODUCTION_BATCHES ||--o{ PRODUCTION_MATERIALS : consumes
+    INGREDIENTS ||--o{ PRODUCTION_MATERIALS : supplied
+
+    CATERING_ORDERS ||--o{ DELIVERIES : fulfilled_by
+    DELIVERIES ||--|{ DELIVERY_ITEMS : contains
+    CATERING_ORDER_ITEMS ||--o{ DELIVERY_ITEMS : fulfilled
+
+    SUPPLIERS ||--o{ PURCHASES : supplies
+    PURCHASES ||--|{ PURCHASE_ITEMS : contains
+    INGREDIENTS ||--o{ PURCHASE_ITEMS : purchased
+
+    SALES ||--|{ SALE_ITEMS : contains
+    MENUS ||--o{ SALE_ITEMS : sold_as
+    SALES ||--o{ PAYMENTS : receives
+
+    CATERING_ORDERS ||--o{ EXPENSES : incurs
+    BUSINESS_UNITS ||--o{ SALES : classifies
+    BUSINESS_UNITS ||--o{ CATERING_ORDERS : classifies
+    BUSINESS_UNITS ||--o{ EXPENSES : classifies
+```
+
+## 4.3 Ketentuan foreign key
+
+- Gunakan UUID untuk primary key.
+- Gunakan foreign key dengan referential integrity.
+- Gunakan index pada foreign key.
+- Gunakan unique constraint pada nomor order, invoice, dan pembayaran.
+- Gunakan numeric untuk nilai uang, bukan floating point.
+- Gunakan timestamp with time zone untuk waktu transaksi.
+- Gunakan soft delete untuk master data yang masih direferensikan transaksi.
+- Gunakan snapshot harga dan nama pada item transaksi.
+- Jangan menghapus transaksi historis.
+
+## 4.4 Stock movement
+
+Semua perubahan stok harus masuk ke stock_movements.
+
+Jenis movement:
+
+- purchase_in
+- production_issue
+- production_return
+- stock_adjustment
+- purchase_return
+- waste
+- transfer
+
+Setiap movement memiliki:
+
+- ingredient_id.
+- movement_type.
+- quantity.
+- unit_id.
+- reference_type.
+- reference_id.
+- unit_cost_snapshot.
+- created_by.
+- created_at.
+
+Untuk integritas referensial, pertimbangkan kolom foreign key eksplisit atau tabel sumber transaksi yang sesuai. Jika menggunakan reference_type/reference_id polymorphic, validasi referensi harus dilakukan secara ketat di backend.
+
+Jangan mengubah stok hanya dengan UPDATE quantity tanpa mencatat movement.
+
+---
+
+# BAGIAN 5 — USER INTERFACE DAN NAVIGASI
+
+Buat navigasi sidebar seperti berikut:
+
+```text
+WARUNGKU
+│
+├── Dashboard
+│
+├── OPERASIONAL WARUNG
+│   ├── POS Kasir
+│   ├── Transaksi
+│   ├── Menu
+│   └── Penjualan Online Manual
+│
+├── OPERASIONAL CATERING
+│   ├── Dashboard Catering
+│   ├── Pelanggan
+│   ├── Paket Catering
+│   ├── Penawaran
+│   ├── Pesanan Catering
+│   ├── Kalender Acara
+│   ├── Jadwal Produksi
+│   ├── Kebutuhan Bahan
+│   ├── Pengiriman
+│   └── Evaluasi Order
+│
+├── PERSEDIAAN
+│   ├── Bahan Baku
+│   ├── Resep / BOM
+│   ├── Stok
+│   ├── Stock Movement
+│   ├── Pembelian
+│   └── Supplier
+│
+├── KEUANGAN
+│   ├── Kas
+│   ├── Pembayaran
+│   ├── Piutang Catering
+│   ├── Pengeluaran
+│   ├── Tutup Kas
+│   └── Laba Rugi
+│
+├── LAPORAN
+│   ├── Penjualan Warung
+│   ├── Penjualan Catering
+│   ├── Profit per Order
+│   ├── Persediaan
+│   └── Laporan Gabungan
+│
+└── PENGATURAN
+    ├── Pengguna
+    ├── Hak Akses
+    ├── Business Unit
+    ├── Metode Pembayaran
+    └── Audit Log
+```
+
+## 5.1 Dashboard utama
+
+Tampilkan:
+
+- Penjualan hari ini.
+- Total penerimaan kas hari ini.
+- Jumlah transaksi warung.
+- Jumlah order catering aktif.
+- Order catering yang akan datang.
+- Total piutang catering.
+- Stok bahan yang menipis.
+- Pengeluaran hari ini.
+- Ringkasan laba estimasi.
+
+Tambahkan filter periode dan lini usaha.
+
+## 5.2 Dashboard catering
+
+Tampilkan:
+
+- Total order bulan ini.
+- Nilai order bulan ini.
+- DP diterima.
+- Sisa piutang.
+- Order menunggu konfirmasi.
+- Produksi hari ini.
+- Pengiriman hari ini.
+- Order yang mendekati tanggal acara.
+- Estimasi keuntungan order.
+
+Tambahkan kalender acara dengan tampilan harian, mingguan, dan bulanan.
+
+## 5.3 Halaman detail catering order
+
+Halaman detail harus mempunyai tab:
+
+1. Informasi order.
+2. Item dan paket.
+3. Penawaran.
+4. Pembayaran.
+5. Kebutuhan bahan.
+6. Produksi.
+7. Pengiriman.
+8. Pengeluaran.
+9. Profitabilitas.
+10. Riwayat aktivitas.
+
+Semua perubahan status harus tercatat.
+
+---
+
+# BAGIAN 6 — BUSINESS WORKFLOW
+
+## 6.1 Workflow pesanan catering
+
+```mermaid
+flowchart TD
+    A[Permintaan pelanggan] --> B[Buat data pelanggan]
+    B --> C[Buat penawaran]
+    C --> D{Penawaran disetujui?}
+    D -->|Tidak| E[Revisi atau tutup penawaran]
+    D -->|Ya| F[Konfirmasi order]
+    F --> G[Catat DP]
+    G --> H[Hitung kebutuhan bahan]
+    H --> I{Stok cukup?}
+    I -->|Tidak| J[Pengadaan bahan]
+    J --> K[Penerimaan bahan]
+    K --> L[Jadwalkan produksi]
+    I -->|Ya| L
+    L --> M[Produksi]
+    M --> N[Quality control]
+    N --> O[Pengiriman]
+    O --> P[Serah terima]
+    P --> Q[Pelunasan]
+    Q --> R[Evaluasi biaya dan keuntungan]
+    R --> S[Order selesai]
+```
+
+## 6.2 Workflow stok
+
+1. Order dibuat.
+2. Sistem menghitung kebutuhan bahan.
+3. Sistem menampilkan kebutuhan stok.
+4. Admin dapat mengalokasikan stok untuk produksi.
+5. Jika kurang, sistem membantu membuat purchase request.
+6. Barang diterima.
+7. Stok bertambah.
+8. Bahan dikeluarkan saat produksi.
+9. Sisa bahan dikembalikan jika masih layak.
+10. Waste dicatat terpisah.
+11. Sistem menghitung pemakaian aktual.
+
+## 6.3 Workflow keuangan
+
+1. Order dibuat.
+2. Sistem menghasilkan nilai tagihan.
+3. DP dicatat sebagai penerimaan uang dan kewajiban/uang muka sesuai kebijakan pencatatan.
+4. Biaya produksi dicatat.
+5. Pengiriman selesai.
+6. Pelunasan dicatat.
+7. Sistem memperbarui piutang.
+8. Sistem menghitung margin aktual berdasarkan biaya yang benar-benar dialokasikan.
+
+---
+
+# BAGIAN 7 — ROLE DAN PERMISSION
+
+Buat hak akses berikut:
+
+## Owner / Admin
+
+- Akses seluruh modul.
+- Melihat seluruh laporan.
+- Mengubah pengaturan.
+- Menyetujui transaksi tertentu.
+- Melihat laba dan margin.
+- Mengelola user.
+
+## Kasir
+
+- Akses POS.
+- Membuat transaksi.
+- Melihat transaksi yang diizinkan.
+- Mencatat pembayaran warung.
+- Tidak boleh mengubah laporan keuangan final.
+
+## Admin Catering
+
+- Mengelola pelanggan.
+- Membuat penawaran.
+- Membuat order.
+- Mencatat pembayaran sesuai hak akses.
+- Mengatur jadwal produksi dan pengiriman.
+
+## Staf Dapur
+
+- Melihat jadwal produksi.
+- Melihat kebutuhan bahan.
+- Menginput hasil produksi.
+- Mencatat bahan yang digunakan.
+- Tidak boleh mengakses seluruh laporan keuangan.
+
+## Staf Gudang
+
+- Mengelola stok.
+- Mencatat penerimaan barang.
+- Mencatat pengeluaran bahan.
+- Melakukan stock opname sesuai hak akses.
+
+## Petugas Pengiriman
+
+- Melihat daftar pengiriman yang ditugaskan.
+- Mengubah status pengiriman.
+- Mengunggah bukti serah terima.
+- Tidak boleh mengubah nilai order atau pembayaran.
+
+Semua permission wajib diterapkan pada backend dan RLS, bukan hanya menyembunyikan menu frontend.
+
+---
+
+# BAGIAN 8 — API DAN BACKEND
+
+Buat API atau server functions sesuai arsitektur existing.
+
+Contoh endpoint:
+
+```text
+GET    /api/customers
+POST   /api/customers
+GET    /api/customers/:id
+
+GET    /api/catering/packages
+POST   /api/catering/packages
+PUT    /api/catering/packages/:id
+
+GET    /api/catering/orders
+POST   /api/catering/orders
+GET    /api/catering/orders/:id
+PATCH  /api/catering/orders/:id/status
+
+POST   /api/catering/orders/:id/quotation
+POST   /api/catering/orders/:id/payments
+
+GET    /api/catering/orders/:id/material-requirements
+POST   /api/catering/orders/:id/production
+
+GET    /api/catering/production
+PATCH  /api/catering/production/:id/status
+
+GET    /api/catering/deliveries
+POST   /api/catering/deliveries
+PATCH  /api/catering/deliveries/:id/status
+
+GET    /api/reports/catering
+GET    /api/reports/business-combined
+```
+
+Jika menggunakan Supabase, gunakan RPC atau server-side functions untuk proses yang membutuhkan transaksi atomik.
+
+Proses yang wajib atomik:
+
+- Konfirmasi pembayaran.
+- Pembentukan cash transaction.
+- Pengeluaran bahan produksi.
+- Pengembalian bahan produksi.
+- Pembatalan transaksi.
+- Reversal transaksi.
+
+Gunakan idempotency key pada operasi pembayaran dan operasi yang berpotensi dikirim ulang oleh aplikasi.
+
+---
+
+# BAGIAN 9 — TAHAPAN IMPLEMENTASI
+
+Implementasikan secara berurutan.
+
+## PHASE 0 — AUDIT DAN ANALISIS
+
+Output:
+
+- Audit repository.
+- Audit database.
+- Existing feature map.
+- Gap analysis.
+- ERD existing dan target.
+- Migration plan.
+- Daftar risiko.
+
+Acceptance criteria:
+
+- Tidak ada perubahan kode sebelum audit selesai.
+- Semua modul existing telah dipetakan.
+- Dapat diketahui tabel mana yang dipakai ulang.
+
+## PHASE 1 — DATABASE FOUNDATION
+
+Implementasi:
+
+- Business units.
+- Customers.
+- Catering packages.
+- Package items.
+- Recipes.
+- Recipe items.
+- Foreign keys.
+- Indexes.
+- Constraints.
+- RLS policies.
+
+Acceptance criteria:
+
+- Migration berhasil.
+- Rollback tersedia.
+- Data existing tetap aman.
+- Relasi database dapat diuji.
+
+## PHASE 2 — MASTER DATA DAN PAKET CATERING
+
+Implementasi:
+
+- Customer management.
+- Paket catering.
+- Komposisi paket.
+- Resep.
+- HPP estimasi.
+- Validasi harga.
+
+Acceptance criteria:
+
+- Paket dapat dibuat dan diedit.
+- Komposisi paket dapat dikelola.
+- Resep dapat dihubungkan ke menu dan bahan.
+- Kalkulasi kebutuhan bahan berhasil.
+
+## PHASE 3 — ORDER DAN QUOTATION
+
+Implementasi:
+
+- Catering order.
+- Order items.
+- Quotation.
+- Quotation revision.
+- Cetak PDF.
+- Status workflow.
+
+Acceptance criteria:
+
+- Order dapat dibuat.
+- Penawaran dapat dicetak.
+- Penawaran dapat direvisi.
+- Order dapat dikonfirmasi.
+- Total harga dihitung di backend.
+
+## PHASE 4 — PAYMENT DAN PIUTANG
+
+Implementasi:
+
+- DP.
+- Pembayaran bertahap.
+- Pelunasan.
+- Riwayat pembayaran.
+- Piutang.
+- Cash ledger integration.
+
+Acceptance criteria:
+
+- DP memperbarui saldo tagihan.
+- Pembayaran berhasil tercatat satu kali.
+- Transaksi tidak terduplikasi.
+- Reversal tercatat.
+- Laporan kas konsisten.
+
+## PHASE 5 — INVENTORY DAN PRODUCTION
+
+Implementasi:
+
+- Material requirement planning.
+- Stock allocation.
+- Purchase request.
+- Production batch.
+- Actual material consumption.
+- Waste tracking.
+- Stock movement.
+
+Acceptance criteria:
+
+- Kebutuhan bahan dihitung otomatis.
+- Kekurangan stok terlihat.
+- Pengeluaran bahan tercatat.
+- Pemakaian aktual dapat dibandingkan dengan rencana.
+- Tidak ada pengurangan stok ganda.
+
+## PHASE 6 — DELIVERY
+
+Implementasi:
+
+- Delivery schedule.
+- Driver assignment.
+- Delivery checklist.
+- Delivery proof.
+- Delivery status.
+
+Acceptance criteria:
+
+- Pengiriman terhubung ke order.
+- Jumlah dikirim dapat dibandingkan dengan jumlah dipesan.
+- Bukti serah terima dapat disimpan.
+- Status pengiriman masuk audit log.
+
+## PHASE 7 — FINANCIAL REPORTING
+
+Implementasi:
+
+- Profit per order.
+- Piutang.
+- HPP aktual.
+- Pengeluaran catering.
+- Laporan warung.
+- Laporan catering.
+- Laporan gabungan.
+
+Acceptance criteria:
+
+- Angka tidak menghitung DP sebagai pendapatan dua kali.
+- Pembelian bahan tidak otomatis dianggap HPP.
+- Biaya shared tidak dihitung ganda.
+- Laporan dapat difilter berdasarkan periode dan lini usaha.
+
+## PHASE 8 — QA DAN DEPLOYMENT
+
+Lakukan:
+
+- Unit testing.
+- Integration testing.
+- End-to-end testing.
+- Security testing.
+- RLS testing.
+- Mobile responsive testing.
+- PWA testing.
+- Backup dan recovery test.
+- Performance testing.
+
+Siapkan dokumentasi deployment dan panduan penggunaan.
+
+---
+
+# BAGIAN 10 — TESTING WAJIB
+
+## Test 1: Order catering
+
+- Buat pelanggan.
+- Buat paket.
+- Buat order.
+- Tambahkan 100 porsi.
+- Hitung total.
+- Buat penawaran.
+- Konfirmasi order.
+
+Expected result:
+
+Order tercatat dengan total yang benar.
+
+## Test 2: DP dan pelunasan
+
+- Buat order senilai Rp5.000.000.
+- Catat DP Rp2.000.000.
+- Catat pelunasan Rp3.000.000.
+
+Expected result:
+
+- Total pembayaran Rp5.000.000.
+- Sisa piutang Rp0.
+- Tidak ada transaksi pembayaran ganda.
+
+## Test 3: Kebutuhan bahan
+
+- Order 100 porsi.
+- Resep menggunakan 100 gram beras per porsi.
+
+Expected result:
+
+Kebutuhan beras adalah 10 kg sebelum toleransi waste.
+
+## Test 4: Stok
+
+- Stok beras 15 kg.
+- Kebutuhan produksi 10 kg.
+- Alokasikan 10 kg.
+- Produksi menggunakan 9,5 kg.
+- Kembalikan 0,5 kg jika masih layak digunakan.
+
+Expected result:
+
+Stok akhir kembali sesuai pergerakan stok aktual, dan tidak ada pengurangan ganda.
+
+## Test 5: Pembatalan order
+
+- Buat order.
+- Catat DP.
+- Batalkan order.
+- Catat pengembalian DP jika memang dilakukan.
+
+Expected result:
+
+- Status order cancelled.
+- Riwayat pembayaran tetap tersedia.
+- Refund/reversal tercatat.
+- Stok yang sudah dialokasikan dapat dilepas.
+- Bahan yang sudah dipakai tidak otomatis dikembalikan ke stok.
+
+## Test 6: Laporan laba order
+
+- Nilai order Rp5.000.000.
+- HPP bahan aktual Rp2.000.000.
+- Tenaga kerja langsung Rp500.000.
+- Transportasi Rp200.000.
+- Biaya lain Rp100.000.
+
+Expected result:
+
+Total biaya Rp2.800.000 dan margin kontribusi sebelum alokasi overhead sebesar Rp2.200.000.
+
+---
+
+# BAGIAN 11 — DESAIN DAN UX
+
+Gunakan desain modern, sederhana, dan mudah digunakan oleh pemilik usaha kecil.
+
+Prinsip:
+
+- Mobile-first.
+- Android friendly.
+- Navigasi jelas.
+- Form tidak terlalu panjang.
+- Tombol utama mudah dijangkau.
+- Tabel memiliki pencarian dan filter.
+- Status menggunakan label yang konsisten.
+- Nominal rupiah menggunakan format Indonesia.
+- Tanggal menggunakan format Indonesia.
+- Dashboard tidak terlalu padat.
+- Gunakan warna dan komponen konsisten dengan aplikasi existing.
+
+Gunakan desain yang sudah ada sebagai dasar. Jangan melakukan redesign total jika tidak dibutuhkan.
+
+---
+
+# BAGIAN 12 — DOKUMENTASI
+
+Buat atau perbarui dokumentasi:
+
+1. README.md.
+2. ARCHITECTURE.md.
+3. DATABASE_SCHEMA.md.
+4. ERD.md.
+5. BUSINESS_LOGIC.md.
+6. API_DOCUMENTATION.md.
+7. ROLE_PERMISSION.md.
+8. TESTING.md.
+9. DEPLOYMENT.md.
+10. USER_GUIDE_CATERING.md.
+
+ERD.md harus mencakup:
+
+- Diagram keseluruhan.
+- Diagram modul catering.
+- Diagram persediaan.
+- Diagram keuangan.
+- Penjelasan primary key.
+- Penjelasan foreign key.
+- Cardinality.
+- Constraint.
+- Index.
+- Catatan transaksi.
+
+---
+
+# BAGIAN 13 — OUTPUT SETIAP PHASE
+
+Setelah setiap fase, laporkan:
+
+1. Fitur yang berhasil dibuat.
+2. File yang dibuat.
+3. File yang dimodifikasi.
+4. Migration yang dibuat.
+5. Tabel yang ditambahkan.
+6. Relasi yang ditambahkan.
+7. API yang dibuat.
+8. Testing yang dijalankan.
+9. Hasil testing.
+10. Bug yang ditemukan.
+11. Risiko yang masih ada.
+12. Langkah berikutnya.
+
+Jangan menyatakan fitur selesai jika belum diuji.
+
+Jangan menyembunyikan kegagalan testing.
+
+---
+
+# BAGIAN 14 — PERINTAH EKSEKUSI AKHIR
+
+Mulai dengan PHASE 0.
+
+Audit aplikasi WarungKu yang sudah ada. Jangan langsung membuat modul baru sebelum memahami struktur aplikasi dan database existing.
+
+Setelah audit:
+
+1. Buat gap analysis.
+2. Buat target ERD.
+3. Buat migration plan.
+4. Implementasikan PHASE 1.
+5. Lanjutkan fase berikutnya secara berurutan.
+6. Pastikan setiap fase lulus testing.
+7. Pertahankan seluruh fitur warung yang telah berjalan.
+8. Integrasikan catering dengan stok dan keuangan existing.
+9. Jangan membuat database atau aplikasi kedua.
+10. Jangan berhenti hanya pada desain atau dokumentasi.
+
+**Target akhir:** satu aplikasi WarungKu yang dapat mengelola warung makan dan catering secara terintegrasi, mulai dari pelanggan, penjualan, pesanan, penawaran, persediaan, produksi, pengiriman, pembayaran, hingga laporan keuangan.
+
+Pastikan seluruh implementasi sesuai kondisi repository aktual, bukan sekadar mengikuti asumsi dalam dokumen ini.

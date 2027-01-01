@@ -21,6 +21,16 @@ data class LocalStoreSnapshot(
     val qrisSettlements: List<StoredQrisSettlement>,
     val cashClosings: List<StoredCashClosing>,
     val auditLogs: List<StoredAuditLog>,
+    val businessUnits: List<StoredBusinessUnit> = emptyList(),
+    val customers: List<StoredCustomer> = emptyList(),
+    val cateringPackages: List<StoredCateringPackage> = emptyList(),
+    val recipes: List<StoredRecipe> = emptyList(),
+    val cateringOrders: List<StoredCateringOrder> = emptyList(),
+    val cateringQuotations: List<StoredCateringQuotation> = emptyList(),
+    val cateringPayments: List<StoredCateringPayment> = emptyList(),
+    val productionBatches: List<StoredProductionBatch> = emptyList(),
+    val deliveries: List<StoredDelivery> = emptyList(),
+    val cateringPackageSeedVersion: Int = 0,
 )
 
 @JsonClass(generateAdapter = true)
@@ -123,6 +133,9 @@ data class StoredSale(
     val voidReason: String? = null,
     val items: List<StoredSaleItem>,
     val payments: List<StoredPayment>,
+    val customerId: String? = null,
+    val businessUnit: String = "warung",
+    val salesChannel: String = "dine_in",
 )
 
 @JsonClass(generateAdapter = true)
@@ -169,6 +182,10 @@ data class StoredPurchase(
     val paymentStatus: String,
     val note: String,
     val createdAt: String,
+    val businessUnit: String = "warung",
+    val cateringOrderId: String? = null,
+    val productionBatchId: String? = null,
+    val purchasePurpose: String = "general",
 )
 
 @JsonClass(generateAdapter = true)
@@ -183,6 +200,11 @@ data class StoredExpense(
     val note: String,
     val receiptUrl: String? = null,
     val createdAt: String,
+    val businessUnit: String = "warung",
+    val cateringOrderId: String? = null,
+    val productionBatchId: String? = null,
+    val expenseScope: String = "general",
+    val expenseType: String = "operational",
 )
 
 @JsonClass(generateAdapter = true)

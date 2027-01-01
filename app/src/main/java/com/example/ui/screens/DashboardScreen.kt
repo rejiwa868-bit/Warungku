@@ -33,12 +33,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -67,6 +66,7 @@ import com.example.ui.components.SalesByPeriodChart
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.StockLevelBar
 import com.example.ui.components.WarungCard
+import com.example.ui.components.WarungLogoBadge
 import com.example.ui.components.computePaymentMix
 import com.example.ui.components.computeSalesByPeriod
 import com.example.ui.components.toneForProfit
@@ -74,12 +74,19 @@ import com.example.ui.state.ReportPeriod
 import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.BentoActionTile
+import com.example.ui.swiftui.BentoEqualRow
+import com.example.ui.swiftui.BentoGridRow
+import com.example.ui.swiftui.BentoStatTile
+import com.example.ui.swiftui.BentoTone
 import com.example.ui.swiftui.HStack
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungLayout
+import com.example.core.CateringEngine
+import com.example.domain.CateringOrderStatus
 import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
@@ -93,6 +100,7 @@ fun DashboardScreen() {
     val catalog = rememberWarungSlice { it.catalog }
     val ops = rememberWarungSlice { it.operations }
     val reports = rememberWarungSlice { it.reports }
+    val catering = rememberWarungSlice { it.catering }
     val isDataLoading = rememberWarungSlice { it.feedback.isDataLoading }
     val dataError = rememberWarungSlice { it.feedback.dataError }
 
@@ -166,20 +174,28 @@ fun DashboardScreen() {
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Storefront,
-                            contentDescription = null,
-                            tint = colors.accent,
-                            modifier = Modifier.size(16.dp),
+                        WarungLogoBadge(
+                            size = 42.dp,
+                            modifier = Modifier.testTag("dash_hero_logo"),
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = "${session.businessSettings?.businessName ?: "Warung Tiga Siti"} • $todayLabel",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.inkSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = session.businessSettings?.businessName ?: "Warung Tiga Siti",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "Makanan Khas Banjarmasin • $todayLabel",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     if (session.isPreviewMode) {
                         Spacer(Modifier.width(8.dp))
@@ -283,6 +299,129 @@ fun DashboardScreen() {
             }
         }
 
+        item(key = "dash_bento_actions", contentType = "bento_actions") {
+            BentoEqualRow(
+                modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                spacing = 8.dp,
+            ) {
+                BentoActionTile(
+                    label = "Kasir",
+                    subtitle = "Catat jual",
+                    icon = Icons.Outlined.PointOfSale,
+                    tone = BentoTone.ACCENT,
+                    onClick = { navigateTo(WarungDestination.POS) },
+                    modifier = Modifier.weight(1f).testTag("dash_bento_pos"),
+                )
+                BentoActionTile(
+                    label = "Catering",
+                    subtitle = "12 paket",
+                    icon = Icons.Outlined.Storefront,
+                    tone = BentoTone.INFO,
+                    onClick = { navigateTo(WarungDestination.CATERING) },
+                    modifier = Modifier.weight(1f).testTag("dash_bento_catering"),
+                )
+                BentoActionTile(
+                    label = "Bahan",
+                    subtitle = if (lowStockItems.isNotEmpty()) "${lowStockItems.size} menipis" else "Stok aman",
+                    icon = Icons.Outlined.WarningAmber,
+                    tone = if (lowStockItems.isNotEmpty()) BentoTone.WARNING else BentoTone.POSITIVE,
+                    onClick = { navigateTo(WarungDestination.INVENTORY) },
+                    modifier = Modifier.weight(1f).testTag("dash_bento_inventory"),
+                )
+                BentoActionTile(
+                    label = "Uang",
+                    subtitle = "Kas & bon",
+                    icon = Icons.Outlined.Payments,
+                    tone = BentoTone.NEUTRAL,
+                    onClick = { navigateTo(WarungDestination.FINANCE) },
+                    modifier = Modifier.weight(1f).testTag("dash_bento_finance"),
+                )
+            }
+        }
+
+        item(key = "dash_catering_summary", contentType = "catering_summary") {
+            val cateringSummary = remember(catering.orders, catering.payments, today) {
+                val active = catering.orders.filter { it.orderStatus.isActiveOrder }
+                val payByOrder = catering.payments.groupBy { it.cateringOrderId }
+                var receivable = BigDecimal.ZERO
+                for (o in catering.orders) {
+                    if (o.orderStatus != CateringOrderStatus.CANCELLED) {
+                        receivable += CateringEngine.calculatePaymentSummary(
+                            o.grandTotal, payByOrder[o.id].orEmpty(), o.eventDate, today, o.orderStatus,
+                        ).remaining
+                    }
+                }
+                val nearest = active.filter { it.eventDate >= today }.minByOrNull { it.eventDate }
+                Triple(active.size, receivable, nearest)
+            }
+            Column(
+                modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Ringkasan Catering",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.ink,
+                        )
+                        Text(
+                            text = if (cateringSummary.third != null) {
+                                "Terdekat: ${cateringSummary.third!!.eventName} (${Formatters.formatDisplayDate(cateringSummary.third!!.eventDate)})"
+                            } else {
+                                "Belum ada acara mendatang"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    SwiftButton(
+                        label = "Buka Catering",
+                        style = SwiftButtonStyle.TINTED,
+                        onClick = { navigateTo(WarungDestination.CATERING) },
+                        modifier = Modifier.testTag("dash_goto_catering"),
+                    )
+                }
+                BentoGridRow(
+                    spacing = 10.dp,
+                    leftWeight = 1f,
+                    rightWeight = 1.25f,
+                    left = { mod ->
+                        BentoStatTile(
+                            title = "Order Aktif",
+                            value = "${cateringSummary.first}",
+                            subtitle = "Pesanan berjalan",
+                            icon = Icons.Outlined.ReceiptLong,
+                            tone = BentoTone.ACCENT,
+                            valueColor = colors.accentDark,
+                            onClick = { navigateTo(WarungDestination.CATERING) },
+                            modifier = mod,
+                        )
+                    },
+                    right = { mod ->
+                        val hasReceivable = cateringSummary.second > BigDecimal.ZERO
+                        BentoStatTile(
+                            title = "Piutang Catering",
+                            value = Formatters.formatRupiah(cateringSummary.second),
+                            subtitle = if (hasReceivable) "Perlu penagihan" else "Semua lunas",
+                            icon = Icons.Outlined.AccountBalance,
+                            tone = if (hasReceivable) BentoTone.WARNING else BentoTone.POSITIVE,
+                            valueColor = if (hasReceivable) colors.warningDark else colors.positiveDark,
+                            onClick = { navigateTo(WarungDestination.CATERING) },
+                            modifier = mod,
+                        )
+                    },
+                )
+            }
+        }
+
         if (reports.periodReports.isNotEmpty()) {
             item(key = "dash_period_summary", contentType = "period_summary") {
                 WarungCard(
@@ -379,12 +518,16 @@ fun DashboardScreen() {
                             color = colors.muted,
                         )
                     }
-                    TextButton(
-                        onClick = { navigateTo(WarungDestination.FINANCE) },
-                        modifier = Modifier.minimumInteractiveComponentSize(),
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { navigateTo(WarungDestination.FINANCE) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
                     ) {
-                        Text("Atur", color = colors.accent, style = MaterialTheme.typography.labelLarge)
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                        Text("Atur", color = colors.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Buka Uang", tint = colors.accent, modifier = Modifier.size(16.dp))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -527,12 +670,16 @@ fun DashboardScreen() {
                                 )
                             }
                         }
-                        TextButton(
-                            onClick = { navigateTo(WarungDestination.INVENTORY) },
-                            modifier = Modifier.minimumInteractiveComponentSize(),
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { navigateTo(WarungDestination.INVENTORY) }
+                                .padding(horizontal = 8.dp, vertical = 6.dp),
                         ) {
-                            Text("Bahan", color = colors.accent, style = MaterialTheme.typography.labelLarge)
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = colors.accent, modifier = Modifier.size(16.dp))
+                            Text("Bahan", color = colors.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Buka Bahan", tint = colors.accent, modifier = Modifier.size(16.dp))
                         }
                     }
 

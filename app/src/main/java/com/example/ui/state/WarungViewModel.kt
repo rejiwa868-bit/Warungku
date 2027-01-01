@@ -11,10 +11,21 @@ import com.example.data.local.LocalInteractiveWarungStore
 import com.example.data.local.SessionStore
 import com.example.data.repository.WarungDataSource
 import com.example.data.repository.WarungRepository
+import com.example.domain.BusinessUnit
+import com.example.domain.CateringOrder
+import com.example.domain.CateringPackage
+import com.example.domain.CateringPayment
+import com.example.domain.CateringQuotation
+import com.example.domain.CombinedBusinessReport
+import com.example.domain.Customer
+import com.example.domain.Delivery
+import com.example.domain.ExpenseScope
 import com.example.domain.Ingredient
 import com.example.domain.MenuItem
 import com.example.domain.PaymentSplit
+import com.example.domain.ProductionBatch
 import com.example.domain.PurchaseItemDraft
+import com.example.domain.Recipe
 import com.example.domain.StaffProfile
 import com.example.domain.StockMovementType
 import com.example.domain.UserRole
@@ -122,6 +133,9 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
                     action.cashAccountId,
                     action.items,
                     action.note,
+                    action.businessUnit,
+                    action.cateringOrderId,
+                    action.purchasePurpose,
                 )
             is WarungAction.Inventory.SettlePurchasePayable ->
                 settlePurchasePayable(action.purchaseId, action.cashAccountId)
@@ -149,6 +163,9 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
                     action.cashAccountId,
                     action.note,
                     action.receiptUrl,
+                    action.businessUnit,
+                    action.cateringOrderId,
+                    action.expenseScope,
                 )
             is WarungAction.Finance.CloseCashDay ->
                 closeCashDay(
@@ -162,6 +179,8 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
             is WarungAction.Reports.UpdateBusinessSettings ->
                 updateBusinessSettings(action.name, action.address, action.autoDeductRecipeStock)
             WarungAction.Reports.ResetPreviewData -> resetPreviewData()
+
+            is WarungAction.Catering -> handleCateringAction(action)
 
             WarungAction.System.RefreshAll -> refreshAllData()
             is WarungAction.System.NotifyUser -> updateSnackbar(action.message, action.isError)
@@ -185,8 +204,10 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
 
     private fun LocalInteractiveWarungStore.LocalStoreBundle.toRefreshBundle(): RefreshBundle {
         val mappedReports = HashMap<ReportPeriod, com.example.domain.FinancialReport>(periodReports.size)
+        val mappedCombined = HashMap<ReportPeriod, CombinedBusinessReport>(combinedReports.size)
         for (period in ReportPeriod.entries) {
             periodReports[period.name]?.let { mappedReports[period] = it }
+            combinedReports[period.name]?.let { mappedCombined[period] = it }
         }
         return RefreshBundle(
             settings = settings,
@@ -206,6 +227,15 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
             closings = closings,
             auditLogs = auditLogs,
             periodReports = mappedReports,
+            customers = customers,
+            cateringPackages = cateringPackages,
+            advancedRecipes = advancedRecipes,
+            cateringOrders = cateringOrders,
+            cateringQuotations = cateringQuotations,
+            cateringPayments = cateringPayments,
+            productionBatches = productionBatches,
+            deliveries = deliveries,
+            combinedReports = mappedCombined,
         )
     }
 
@@ -241,6 +271,17 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
                 periodReports = bundle.periodReports,
                 customStartDate = selStart,
                 customEndDate = selEnd,
+            ),
+            catering = st.catering.copy(
+                customers = bundle.customers,
+                packages = bundle.cateringPackages,
+                recipes = bundle.advancedRecipes,
+                orders = bundle.cateringOrders,
+                quotations = bundle.cateringQuotations,
+                payments = bundle.cateringPayments,
+                productionBatches = bundle.productionBatches,
+                deliveries = bundle.deliveries,
+                combinedReports = bundle.combinedReports,
             ),
             feedback = st.feedback.copy(
                 isDataLoading = false,
@@ -577,24 +618,43 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
         cashAccountId: String?,
         items: List<PurchaseItemDraft>,
         note: String,
+        businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+        cateringOrderId: String? = null,
+        purchasePurpose: String = "general",
     ) {
         val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
         if (items.isEmpty()) return showError("Tambahkan minimal satu bahan belanja.")
         if (paymentStatus == "paid" && cashAccountId.isNullOrBlank()) {
             return showError("Pilih pakai uang mana untuk bayar belanja.")
         }
+        val isLocal = _state.value.session.isPreviewMode
         launchMutation(
             errorFallback = "Gagal menyimpan belanja.",
             block = {
-                activeDataSource().postPurchase(
-                    userId = staff.id,
-                    supplierName = supplierName,
-                    purchaseDate = Formatters.todayJakartaDate(),
-                    paymentStatus = paymentStatus,
-                    cashAccountId = cashAccountId,
-                    items = items,
-                    note = note,
-                )
+                if (isLocal) {
+                    localStore.postPurchaseWithUnit(
+                        userId = staff.id,
+                        supplierName = supplierName,
+                        purchaseDate = Formatters.todayJakartaDate(),
+                        paymentStatus = paymentStatus,
+                        cashAccountId = cashAccountId,
+                        items = items,
+                        note = note,
+                        businessUnit = businessUnit,
+                        cateringOrderId = cateringOrderId,
+                        purchasePurpose = purchasePurpose,
+                    )
+                } else {
+                    activeDataSource().postPurchase(
+                        userId = staff.id,
+                        supplierName = supplierName,
+                        purchaseDate = Formatters.todayJakartaDate(),
+                        paymentStatus = paymentStatus,
+                        cashAccountId = cashAccountId,
+                        items = items,
+                        note = note,
+                    )
+                }
             },
             onSuccess = { latest, _ -> latest to "Belanja disimpan & sisa bahan bertambah." },
         )
@@ -685,25 +745,45 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
         cashAccountId: String?,
         note: String,
         receiptUrl: String?,
+        businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+        cateringOrderId: String? = null,
+        expenseScope: ExpenseScope = ExpenseScope.GENERAL,
     ) {
         val staff = _state.value.session.activeStaff ?: return showError("Data warung belum siap.")
         if (amount <= BigDecimal.ZERO) return showError("Jumlah uang harus lebih dari Rp0.")
         if (paymentMethod != "payable" && cashAccountId.isNullOrBlank()) {
             return showError("Pilih sumber uangnya.")
         }
+        val isLocal = _state.value.session.isPreviewMode
         launchMutation(
             errorFallback = "Gagal menyimpan catatan uang.",
             block = {
-                activeDataSource().postExpense(
-                    userId = staff.id,
-                    categoryId = categoryId,
-                    amount = amount,
-                    paymentMethod = paymentMethod,
-                    cashAccountId = cashAccountId,
-                    expenseDate = Formatters.todayJakartaDate(),
-                    note = note,
-                    receiptUrl = receiptUrl,
-                )
+                if (isLocal) {
+                    localStore.postExpenseWithUnit(
+                        userId = staff.id,
+                        categoryId = categoryId,
+                        amount = amount,
+                        paymentMethod = paymentMethod,
+                        cashAccountId = cashAccountId,
+                        expenseDate = Formatters.todayJakartaDate(),
+                        note = note,
+                        receiptUrl = receiptUrl,
+                        businessUnit = businessUnit,
+                        cateringOrderId = cateringOrderId,
+                        expenseScope = expenseScope,
+                    )
+                } else {
+                    activeDataSource().postExpense(
+                        userId = staff.id,
+                        categoryId = categoryId,
+                        amount = amount,
+                        paymentMethod = paymentMethod,
+                        cashAccountId = cashAccountId,
+                        expenseDate = Formatters.todayJakartaDate(),
+                        note = note,
+                        receiptUrl = receiptUrl,
+                    )
+                }
             },
             onSuccess = { latest, _ -> latest to "Catatan uang disimpan." },
         )
@@ -818,6 +898,153 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
         }
     }
 
+    private fun handleCateringAction(action: WarungAction.Catering) {
+        when (action) {
+            is WarungAction.Catering.SaveCustomer -> launchMutation(
+                errorFallback = "Gagal menyimpan pelanggan.",
+                block = {
+                    localStore.saveCustomer(
+                        action.existingId, action.name, action.phone, action.email,
+                        action.address, action.customerType, action.notes,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Data pelanggan disimpan." },
+            )
+            is WarungAction.Catering.ArchiveCustomer -> launchMutation(
+                errorFallback = "Gagal mengarsipkan pelanggan.",
+                block = { localStore.softDeleteCustomer(action.customerId) },
+                onSuccess = { latest, _ -> latest to "Pelanggan ${action.customerName} diarsipkan." },
+            )
+            is WarungAction.Catering.SavePackage -> launchMutation(
+                errorFallback = "Gagal menyimpan paket catering.",
+                block = {
+                    localStore.saveCateringPackage(
+                        action.existingId, action.packageName, action.description,
+                        action.packageType, action.sellingPricePerPortion, action.minimumOrder, action.items,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Paket catering disimpan." },
+            )
+            is WarungAction.Catering.TogglePackageActive -> launchMutation(
+                errorFallback = "Gagal mengubah status paket.",
+                block = { localStore.toggleCateringPackageActive(action.packageId, action.isActive) },
+                onSuccess = { latest, _ ->
+                    latest to if (action.isActive) "Paket diaktifkan." else "Paket dinonaktifkan."
+                },
+            )
+            is WarungAction.Catering.UpdateAllPackagesMinimumOrder -> launchMutation(
+                errorFallback = "Gagal mengubah minimum order semua paket.",
+                block = { localStore.updateAllPackagesMinimumOrder(action.minimumOrder) },
+                onSuccess = { latest, _ ->
+                    latest to "Minimum order semua paket diatur ke ${action.minimumOrder} porsi."
+                },
+            )
+            is WarungAction.Catering.SaveRecipe -> launchMutation(
+                errorFallback = "Gagal menyimpan resep BOM.",
+                block = {
+                    localStore.saveRecipe(
+                        action.menuId, action.recipeName, action.outputQuantity, action.outputUnit, action.items,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Resep versi baru disimpan." },
+            )
+            is WarungAction.Catering.CreateOrder -> launchMutation(
+                errorFallback = "Gagal membuat pesanan catering.",
+                block = {
+                    localStore.createCateringOrder(
+                        action.customerId, action.eventDate, action.eventTime, action.eventName,
+                        action.eventAddress, action.contactPerson, action.contactPhone, action.items,
+                        action.discountAmount, action.deliveryFee, action.additionalFee,
+                        action.downPaymentRequired, action.notes, action.initialStatus,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Pesanan catering berhasil dibuat." },
+            )
+            is WarungAction.Catering.TransitionOrderStatus -> launchMutation(
+                errorFallback = "Gagal mengubah status pesanan.",
+                block = { localStore.transitionCateringOrderStatus(action.orderId, action.newStatus, action.reason) },
+                onSuccess = { latest, _ -> latest to "Status pesanan diperbarui ke ${action.newStatus.label}." },
+            )
+            is WarungAction.Catering.CreateOrReviseQuotation -> launchMutation(
+                errorFallback = "Gagal membuat penawaran.",
+                block = { localStore.createOrReviseQuotation(action.orderId, action.validUntil, action.termsConditions) },
+                onSuccess = { latest, _ -> latest to "Penawaran harga berhasil dibuat." },
+            )
+            is WarungAction.Catering.AcceptQuotation -> launchMutation(
+                errorFallback = "Gagal menyetujui penawaran.",
+                block = { localStore.acceptQuotation(action.quotationId) },
+                onSuccess = { latest, _ -> latest to "Penawaran disetujui & pesanan terkonfirmasi." },
+            )
+            is WarungAction.Catering.RecordPayment -> launchMutation(
+                errorFallback = "Gagal mencatat pembayaran catering.",
+                block = {
+                    localStore.recordCateringPayment(
+                        action.orderId, action.idempotencyKey, action.amount, action.paymentMethod,
+                        action.cashAccountId, action.paymentDate, action.referenceNumber, action.notes,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Pembayaran catering dicatat ke buku kas." },
+            )
+            is WarungAction.Catering.ReverseOrRefundPayment -> launchMutation(
+                errorFallback = "Gagal memproses refund / pembatalan.",
+                block = { localStore.reverseOrRefundCateringPayment(action.paymentId, action.asRefund, action.reason) },
+                onSuccess = { latest, _ ->
+                    latest to if (action.asRefund) "Refund dicatat & saldo kas disesuaikan." else "Pembayaran dibatalkan."
+                },
+            )
+            is WarungAction.Catering.SyncProductionBatch -> launchMutation(
+                errorFallback = "Gagal membuat batch produksi.",
+                block = { localStore.createOrSyncProductionBatch(action.orderId, action.productionDate, action.notes) },
+                onSuccess = { latest, _ -> latest to "Batch produksi & kebutuhan bahan diperbarui." },
+            )
+            is WarungAction.Catering.AllocateBatchMaterials -> launchMutation(
+                errorFallback = "Gagal mengalokasikan bahan.",
+                block = { localStore.allocateBatchMaterials(action.batchId) },
+                onSuccess = { latest, _ -> latest to "Stok bahan berhasil dialokasikan (stok fisik belum berkurang)." },
+            )
+            is WarungAction.Catering.IssueProductionMaterial -> launchMutation(
+                errorFallback = "Gagal mengeluarkan bahan produksi.",
+                block = { localStore.issueProductionMaterial(action.batchId, action.ingredientId, action.quantity, action.note) },
+                onSuccess = { latest, _ -> latest to "Bahan dikeluarkan ke dapur produksi." },
+            )
+            is WarungAction.Catering.ReturnProductionMaterial -> launchMutation(
+                errorFallback = "Gagal mengembalikan sisa bahan.",
+                block = { localStore.returnProductionMaterial(action.batchId, action.ingredientId, action.quantity, action.note) },
+                onSuccess = { latest, _ -> latest to "Sisa bahan dikembalikan ke stok gudang." },
+            )
+            is WarungAction.Catering.RecordProductionWaste -> launchMutation(
+                errorFallback = "Gagal mencatat waste produksi.",
+                block = { localStore.recordProductionWaste(action.batchId, action.ingredientId, action.quantity, action.note) },
+                onSuccess = { latest, _ -> latest to "Waste / susut bahan produksi dicatat." },
+            )
+            is WarungAction.Catering.UpdateProductionStatus -> launchMutation(
+                errorFallback = "Gagal mengubah status produksi.",
+                block = { localStore.updateProductionStatus(action.batchId, action.newStatus, action.actualPortions, action.notes) },
+                onSuccess = { latest, _ -> latest to "Status produksi diperbarui ke ${action.newStatus.label}." },
+            )
+            is WarungAction.Catering.SaveDelivery -> launchMutation(
+                errorFallback = "Gagal menyimpan jadwal pengiriman.",
+                block = {
+                    localStore.saveDelivery(
+                        action.existingId, action.orderId, action.deliveryDate, action.deliveryTime,
+                        action.recipientName, action.recipientPhone, action.deliveryAddress,
+                        action.driverName, action.vehicleDescription, action.deliveryFeeActual, action.notes,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Jadwal pengiriman catering disimpan." },
+            )
+            is WarungAction.Catering.UpdateDeliveryStatus -> launchMutation(
+                errorFallback = "Gagal memperbarui status pengiriman.",
+                block = {
+                    localStore.updateDeliveryStatus(
+                        action.deliveryId, action.newStatus, action.proofUrl, action.deliveredCounts, action.notes,
+                    )
+                },
+                onSuccess = { latest, _ -> latest to "Status pengiriman diperbarui ke ${action.newStatus.label}." },
+            )
+        }
+    }
+
     private data class RefreshBundle(
         val settings: com.example.domain.BusinessSettings?,
         val balances: List<com.example.domain.CashAccountBalance>,
@@ -836,5 +1063,14 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
         val closings: List<com.example.domain.CashClosing>,
         val auditLogs: List<com.example.domain.AuditLogEntry>,
         val periodReports: Map<ReportPeriod, com.example.domain.FinancialReport>,
+        val customers: List<Customer> = emptyList(),
+        val cateringPackages: List<CateringPackage> = emptyList(),
+        val advancedRecipes: List<Recipe> = emptyList(),
+        val cateringOrders: List<CateringOrder> = emptyList(),
+        val cateringQuotations: List<CateringQuotation> = emptyList(),
+        val cateringPayments: List<CateringPayment> = emptyList(),
+        val productionBatches: List<ProductionBatch> = emptyList(),
+        val deliveries: List<Delivery> = emptyList(),
+        val combinedReports: Map<ReportPeriod, CombinedBusinessReport> = emptyMap(),
     )
 }

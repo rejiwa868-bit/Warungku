@@ -71,6 +71,17 @@ class WarungRobolectricTest {
         }
         composeRule.onNodeWithTag("pos_tab_new").assertIsDisplayed()
 
+        // Navigate to dedicated Catering tab and verify overview & master segments
+        composeRule.onNodeWithTag("nav_catering").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("catering_overview_list").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("catering_tab_4").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithTag("add_customer_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("add_customer_btn").assertIsDisplayed()
+
         // Navigate to Catatan (Reports) and verify reset data control is reachable
         composeRule.onNodeWithTag("nav_reports").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {

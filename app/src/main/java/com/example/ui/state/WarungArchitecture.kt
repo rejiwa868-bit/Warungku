@@ -31,6 +31,26 @@ import com.example.domain.SaleRecord
 import com.example.domain.StaffProfile
 import com.example.domain.StockMovement
 import com.example.domain.StockMovementType
+import com.example.domain.BusinessUnit
+import com.example.domain.CateringOrder
+import com.example.domain.CateringOrderItem
+import com.example.domain.CateringOrderStatus
+import com.example.domain.CateringPackage
+import com.example.domain.CateringPackageItem
+import com.example.domain.CateringPackageType
+import com.example.domain.CateringPayment
+import com.example.domain.CateringQuotation
+import com.example.domain.CombinedBusinessReport
+import com.example.domain.Customer
+import com.example.domain.CustomerType
+import com.example.domain.Delivery
+import com.example.domain.DeliveryStatus
+import com.example.domain.ExpenseScope
+import com.example.domain.PaymentMethod
+import com.example.domain.ProductionBatch
+import com.example.domain.ProductionStatus
+import com.example.domain.Recipe
+import com.example.domain.RecipeItemDetail
 import kotlinx.coroutines.flow.StateFlow
 import java.math.BigDecimal
 import java.util.UUID
@@ -144,6 +164,19 @@ data class FeedbackSlice(
     val snackbarIsError: Boolean = false,
 )
 
+@Immutable
+data class CateringSlice(
+    val customers: List<Customer> = emptyList(),
+    val packages: List<CateringPackage> = emptyList(),
+    val recipes: List<Recipe> = emptyList(),
+    val orders: List<CateringOrder> = emptyList(),
+    val quotations: List<CateringQuotation> = emptyList(),
+    val payments: List<CateringPayment> = emptyList(),
+    val productionBatches: List<ProductionBatch> = emptyList(),
+    val deliveries: List<Delivery> = emptyList(),
+    val combinedReports: Map<ReportPeriod, CombinedBusinessReport> = emptyMap(),
+)
+
 /**
  * Single Source of Truth terstruktur dengan irisan domain @Immutable bergaya SwiftUI.
  */
@@ -154,6 +187,7 @@ data class WarungAppState(
     val operations: OperationsSlice = OperationsSlice(),
     val reports: ReportSlice = ReportSlice(),
     val pos: PosCartSlice = PosCartSlice(),
+    val catering: CateringSlice = CateringSlice(),
     val feedback: FeedbackSlice = FeedbackSlice(),
 )
 
@@ -204,6 +238,9 @@ sealed interface WarungAction {
             val cashAccountId: String?,
             val items: List<PurchaseItemDraft>,
             val note: String,
+            val businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+            val cateringOrderId: String? = null,
+            val purchasePurpose: String = "general",
         ) : Inventory
 
         data class SettlePurchasePayable(
@@ -245,6 +282,9 @@ sealed interface WarungAction {
             val cashAccountId: String?,
             val note: String,
             val receiptUrl: String?,
+            val businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+            val cateringOrderId: String? = null,
+            val expenseScope: ExpenseScope = ExpenseScope.GENERAL,
         ) : Finance
 
         data class CloseCashDay(
@@ -264,6 +304,148 @@ sealed interface WarungAction {
         ) : Reports
 
         data object ResetPreviewData : Reports
+    }
+
+    sealed interface Catering : WarungAction {
+        data class SaveCustomer(
+            val existingId: String?,
+            val name: String,
+            val phone: String,
+            val email: String = "",
+            val address: String = "",
+            val customerType: CustomerType = CustomerType.PERSONAL,
+            val notes: String = "",
+        ) : Catering
+
+        data class ArchiveCustomer(val customerId: String, val customerName: String) : Catering
+
+        data class SavePackage(
+            val existingId: String?,
+            val packageName: String,
+            val description: String = "",
+            val packageType: CateringPackageType = CateringPackageType.NASI_BOX_REGULER,
+            val sellingPricePerPortion: BigDecimal,
+            val minimumOrder: Int = 10,
+            val items: List<CateringPackageItem>,
+        ) : Catering
+
+        data class TogglePackageActive(val packageId: String, val isActive: Boolean) : Catering
+
+        data class UpdateAllPackagesMinimumOrder(val minimumOrder: Int) : Catering
+
+        data class SaveRecipe(
+            val menuId: String,
+            val recipeName: String,
+            val outputQuantity: BigDecimal,
+            val outputUnit: String = "porsi",
+            val items: List<RecipeItemDetail>,
+        ) : Catering
+
+        data class CreateOrder(
+            val customerId: String,
+            val eventDate: String,
+            val eventTime: String = "11:00",
+            val eventName: String,
+            val eventAddress: String,
+            val contactPerson: String,
+            val contactPhone: String,
+            val items: List<CateringOrderItem>,
+            val discountAmount: BigDecimal = BigDecimal.ZERO,
+            val deliveryFee: BigDecimal = BigDecimal.ZERO,
+            val additionalFee: BigDecimal = BigDecimal.ZERO,
+            val downPaymentRequired: BigDecimal = BigDecimal.ZERO,
+            val notes: String = "",
+            val initialStatus: CateringOrderStatus = CateringOrderStatus.DRAFT,
+        ) : Catering
+
+        data class TransitionOrderStatus(
+            val orderId: String,
+            val newStatus: CateringOrderStatus,
+            val reason: String = "",
+        ) : Catering
+
+        data class CreateOrReviseQuotation(
+            val orderId: String,
+            val validUntil: String,
+            val termsConditions: String = "",
+        ) : Catering
+
+        data class AcceptQuotation(val quotationId: String) : Catering
+
+        data class RecordPayment(
+            val orderId: String,
+            val idempotencyKey: String = UUID.randomUUID().toString(),
+            val amount: BigDecimal,
+            val paymentMethod: PaymentMethod,
+            val cashAccountId: String? = null,
+            val paymentDate: String = Formatters.todayJakartaDate(),
+            val referenceNumber: String = "",
+            val notes: String = "",
+        ) : Catering
+
+        data class ReverseOrRefundPayment(
+            val paymentId: String,
+            val asRefund: Boolean,
+            val reason: String,
+        ) : Catering
+
+        data class SyncProductionBatch(
+            val orderId: String,
+            val productionDate: String,
+            val notes: String = "",
+        ) : Catering
+
+        data class AllocateBatchMaterials(val batchId: String) : Catering
+
+        data class IssueProductionMaterial(
+            val batchId: String,
+            val ingredientId: String,
+            val quantity: BigDecimal,
+            val note: String = "",
+        ) : Catering
+
+        data class ReturnProductionMaterial(
+            val batchId: String,
+            val ingredientId: String,
+            val quantity: BigDecimal,
+            val note: String = "",
+        ) : Catering
+
+        data class RecordProductionWaste(
+            val batchId: String,
+            val ingredientId: String,
+            val quantity: BigDecimal,
+            val note: String = "",
+        ) : Catering
+
+        data class UpdateProductionStatus(
+            val batchId: String,
+            val newStatus: ProductionStatus,
+            val actualPortions: Int = 0,
+            val notes: String = "",
+        ) : Catering
+
+        data class SaveDelivery(
+            val existingId: String?,
+            val orderId: String,
+            val deliveryDate: String,
+            val deliveryTime: String,
+            val recipientName: String,
+            val recipientPhone: String,
+            val deliveryAddress: String,
+            val driverName: String,
+            val vehicleDescription: String,
+            val deliveryFeeActual: BigDecimal = BigDecimal.ZERO,
+            val notes: String = "",
+        ) : Catering
+
+        data class UpdateDeliveryStatus(
+            val deliveryId: String,
+            val newStatus: DeliveryStatus,
+            val proofUrl: String? = null,
+            val deliveredCounts: Map<String, Int> = emptyMap(),
+            val notes: String = "",
+        ) : Catering
     }
 
     sealed interface System : WarungAction {

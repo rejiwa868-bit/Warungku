@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,26 +45,16 @@ import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +64,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import com.example.ui.swiftui.bentoPressEffect
+import com.example.ui.swiftui.rememberSwiftHaptics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -110,9 +105,12 @@ import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.SwiftAlert
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftChip
 import com.example.ui.swiftui.SwiftDivider
 import com.example.ui.swiftui.SwiftSearchField
 import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.swiftui.SwiftTextField
+import com.example.ui.swiftui.SwiftToggle
 import com.example.ui.theme.CodeMonoSmallStyle
 import com.example.ui.theme.MoneyMediumStyle
 import com.example.ui.theme.MoneySmallStyle
@@ -355,23 +353,23 @@ private fun PosMenuCatalog(
     val activeCategories = remember(menuCategories) { menuCategories.filter { it.isActive } }
     val categoryNameMap = remember(menuCategories) { menuCategories.associate { it.id to it.name } }
 
-    val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = colors.accent,
-        selectedLabelColor = colors.onAccent,
-        containerColor = colors.subtleBg,
-        labelColor = colors.inkSecondary,
-    )
-    val chipShape = remember { RoundedCornerShape(8.dp) }
-    val cardShape = remember { RoundedCornerShape(12.dp) }
-    val badgeShape = remember { RoundedCornerShape(6.dp) }
-    val qtyBtnShape = remember { RoundedCornerShape(8.dp) }
-    val selectedCardBg = remember(colors.accentSoft) { colors.accentSoft.copy(alpha = 0.6f) }
+    val chipShape = remember { RoundedCornerShape(10.dp) }
+    val cardShape = remember { RoundedCornerShape(18.dp) }
+    val badgeShape = remember { RoundedCornerShape(8.dp) }
+    val qtyBtnShape = remember { RoundedCornerShape(10.dp) }
+    val selectedCardBrush = remember(colors.accentSoft, colors.surface) {
+        Brush.linearGradient(listOf(colors.surface, colors.accentSoft.copy(alpha = 0.92f)))
+    }
+    val defaultCardBrush = remember(colors.surface, colors.warmWash) {
+        Brush.linearGradient(listOf(colors.surface, colors.warmWash))
+    }
     val selectedCardBorder = remember(strokes.focusedBorder, colors.accent) {
         BorderStroke(strokes.focusedBorder, colors.accent)
     }
-    val defaultCardBorder = remember(strokes.border, colors.border) {
-        BorderStroke(strokes.border, colors.border)
+    val defaultCardBorder = remember(strokes.hairline, colors.border) {
+        BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.7f))
     }
+    val haptics = rememberSwiftHaptics()
 
     val layout = MaterialTheme.warungLayout
     Column(modifier = Modifier.fillMaxSize()) {
@@ -392,38 +390,18 @@ private fun PosMenuCatalog(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 item(key = "cat_all", contentType = "cat_chip") {
-                    FilterChip(
+                    SwiftChip(
+                        label = "Semua (${activeMenus.size})",
                         selected = selectedMenuCategoryId == null,
                         onClick = { onAction(WarungAction.Pos.SelectCategory(null)) },
-                        label = { Text("Semua (${activeMenus.size})") },
-                        shape = chipShape,
-                        colors = chipColors,
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selectedMenuCategoryId == null,
-                            borderColor = colors.border,
-                            selectedBorderColor = colors.accent,
-                            borderWidth = strokes.border,
-                            selectedBorderWidth = strokes.focusedBorder,
-                        ),
                         modifier = Modifier.testTag("pos_cat_all"),
                     )
                 }
                 items(activeCategories, key = { it.id }, contentType = { "cat_chip" }) { cat ->
-                    FilterChip(
+                    SwiftChip(
+                        label = cat.name,
                         selected = selectedMenuCategoryId == cat.id,
                         onClick = { onAction(WarungAction.Pos.SelectCategory(cat.id)) },
-                        label = { Text(cat.name) },
-                        shape = chipShape,
-                        colors = chipColors,
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = selectedMenuCategoryId == cat.id,
-                            borderColor = colors.border,
-                            selectedBorderColor = colors.accent,
-                            borderWidth = strokes.border,
-                            selectedBorderWidth = strokes.focusedBorder,
-                        ),
                     )
                 }
             }
@@ -450,17 +428,31 @@ private fun PosMenuCatalog(
                     val categoryName = categoryNameMap[menu.categoryId] ?: "Menu"
                     val formattedPrice = remember(menu.price) { Formatters.formatRupiah(menu.price) }
 
+                    val menuInteraction = remember { MutableInteractionSource() }
                     Surface(
-                        onClick = { onAction(WarungAction.Pos.AddToCart(menu)) },
                         shape = cardShape,
-                        color = if (isSelected) selectedCardBg else colors.surface,
+                        color = Color.Transparent,
                         border = if (isSelected) selectedCardBorder else defaultCardBorder,
                         shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .bentoPressEffect(menuInteraction, pressedScale = 0.96f)
+                            .clip(cardShape)
+                            .clickable(
+                                interactionSource = menuInteraction,
+                                indication = ripple(),
+                                onClick = {
+                                    haptics.tap()
+                                    onAction(WarungAction.Pos.AddToCart(menu))
+                                },
+                            )
                             .testTag("pos_menu_card_${menu.id}"),
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(if (isSelected) selectedCardBrush else defaultCardBrush),
+                        ) {
                             Box(modifier = Modifier.fillMaxWidth()) {
                                 MenuThumbnail(
                                     categoryId = menu.categoryId,
@@ -689,13 +681,17 @@ private fun PosCheckoutPanel(
                 color = colors.ink,
             )
             if (pos.cartItems.isNotEmpty()) {
-                TextButton(
-                    onClick = { onAction(WarungAction.Pos.ClearCart) },
-                    modifier = Modifier.minimumInteractiveComponentSize(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onAction(WarungAction.Pos.ClearCart) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
                     Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.negative)
                     Spacer(Modifier.width(4.dp))
-                    Text("Kosongkan", color = colors.negative, style = MaterialTheme.typography.labelLarge)
+                    Text("Kosongkan", color = colors.negative, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -763,30 +759,26 @@ private fun PosCheckoutPanel(
         Spacer(Modifier.height(10.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            SwiftTextField(
                 value = discountInput,
                 onValueChange = { raw ->
                     val clean = raw.filter { it.isDigit() }
                     discountInput = clean
                     onAction(WarungAction.Pos.UpdateOrderDiscount(clean.toBigDecimalOrNull() ?: BigDecimal.ZERO))
                 },
-                label = { Text("Potongan (Rp)") },
+                label = "Potongan (Rp)",
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("pos_discount_input"),
+                inputTag = "pos_discount_input",
+                modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            SwiftTextField(
                 value = noteBinding.value,
                 onValueChange = noteBinding.onChange,
-                label = { Text("Catatan") },
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("pos_note_input"),
+                label = "Catatan",
+                placeholder = "Opsional...",
+                inputTag = "pos_note_input",
+                modifier = Modifier.weight(1f),
             )
         }
 
@@ -823,13 +815,9 @@ private fun PosCheckoutPanel(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Bayar 2 Cara", style = MaterialTheme.typography.titleSmall, color = colors.ink)
-            Switch(
+            SwiftToggle(
                 checked = splitMode,
                 onCheckedChange = { splitMode = it },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = colors.onAccent,
-                    checkedTrackColor = colors.accent,
-                ),
                 modifier = Modifier.testTag("pos_split_switch"),
             )
         }
@@ -837,39 +825,22 @@ private fun PosCheckoutPanel(
         if (!splitMode) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 PaymentMethod.entries.forEach { method ->
-                    FilterChip(
+                    SwiftChip(
+                        label = method.label,
                         selected = singleMethod == method,
                         onClick = { singleMethod = method },
-                        label = { Text(method.label, maxLines = 1) },
-                        shape = RoundedCornerShape(8.dp),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primary,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                            containerColor = colors.subtleBg,
-                            labelColor = colors.inkSecondary,
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = singleMethod == method,
-                            borderColor = colors.border,
-                            selectedBorderColor = MaterialTheme.colorScheme.primary,
-                            borderWidth = MaterialTheme.warungStrokes.border,
-                            selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
-                        ),
                         modifier = Modifier.testTag("pos_pay_${method.apiValue}"),
                     )
                 }
             }
             if (singleMethod == PaymentMethod.CASH) {
                 Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
+                SwiftTextField(
                     value = cashTenderedInput,
                     onValueChange = { cashTenderedInput = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("Uang Diterima (Rp)") },
+                    label = "Uang Diterima (Rp)",
+                    placeholder = "0",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 if (tenderedAmount >= totals.netTotal && tenderedAmount > BigDecimal.ZERO) {
                     Text(
@@ -882,40 +853,31 @@ private fun PosCheckoutPanel(
             }
         } else {
             Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
+            SwiftTextField(
                 value = splitCashInput,
                 onValueChange = { splitCashInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Jumlah Uang Cash (Rp)") },
+                label = "Jumlah Uang Cash (Rp)",
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("split_cash_input"),
+                inputTag = "split_cash_input",
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            SwiftTextField(
                 value = splitQrisInput,
                 onValueChange = { splitQrisInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Jumlah Qris (Rp)") },
+                label = "Jumlah Qris (Rp)",
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("split_qris_input"),
+                inputTag = "split_qris_input",
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
+            SwiftTextField(
                 value = splitTransferInput,
                 onValueChange = { splitTransferInput = it.filter { ch -> ch.isDigit() } },
-                label = { Text("Jumlah Transfer (Rp)") },
+                label = "Jumlah Transfer (Rp)",
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("split_transfer_input"),
+                inputTag = "split_transfer_input",
             )
             if (splitValidation is ValidationResult.Invalid) {
                 Text(
@@ -928,24 +890,14 @@ private fun PosCheckoutPanel(
         }
 
         Spacer(Modifier.height(14.dp))
-        Button(
-            onClick = { onAction(WarungAction.Pos.CompleteSale(paymentSplits)) },
+        SwiftButton(
+            label = if (actionInFlight) "Menyimpan..." else "Simpan Pembayaran",
+            style = SwiftButtonStyle.PRIMARY,
             enabled = !actionInFlight && splitValidation is ValidationResult.Valid,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = colors.accent,
-                contentColor = colors.onAccent,
-            ),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp)
-                .testTag("pos_confirm_sale_button"),
-        ) {
-            Text(
-                if (actionInFlight) "Menyimpan..." else "Simpan Pembayaran",
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            fullWidth = true,
+            onClick = { onAction(WarungAction.Pos.CompleteSale(paymentSplits)) },
+            modifier = Modifier.testTag("pos_confirm_sale_button"),
+        )
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -976,20 +928,7 @@ private fun PosSalesHistoryList(
 
     val layout = MaterialTheme.warungLayout
     val strokes = MaterialTheme.warungStrokes
-    val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = colors.accent,
-        selectedLabelColor = colors.onAccent,
-        containerColor = colors.subtleBg,
-        labelColor = colors.inkSecondary,
-    )
-    val chipShape = remember { RoundedCornerShape(8.dp) }
     val badgeShape = remember { RoundedCornerShape(6.dp) }
-    val editBorder = remember(strokes.strongBorder, colors.accent) {
-        BorderStroke(strokes.strongBorder, colors.accent.copy(alpha = 0.5f))
-    }
-    val voidBorder = remember(strokes.strongBorder, colors.negative) {
-        BorderStroke(strokes.strongBorder, colors.negative.copy(alpha = 0.4f))
-    }
 
     Column(
         modifier = Modifier
@@ -1004,23 +943,18 @@ private fun PosSalesHistoryList(
                 .background(colors.surface),
         ) {
             item(key = "hist_all", contentType = "filter_chip") {
-                FilterChip(
+                SwiftChip(
+                    label = "Semua (${sales.size})",
                     selected = selectedPeriodFilter == null,
                     onClick = { selectedPeriodFilter = null },
-                    label = { Text("Semua (${sales.size})") },
-                    shape = chipShape,
-                    colors = chipColors,
                     modifier = Modifier.testTag("sales_filter_all"),
                 )
             }
             items(ReportPeriod.entries, key = { it.name }, contentType = { "filter_chip" }) { period ->
-                val isSelected = selectedPeriodFilter == period
-                FilterChip(
-                    selected = isSelected,
+                SwiftChip(
+                    label = period.label,
+                    selected = selectedPeriodFilter == period,
                     onClick = { selectedPeriodFilter = period },
-                    label = { Text(period.label) },
-                    shape = chipShape,
-                    colors = chipColors,
                     modifier = Modifier.testTag("sales_filter_${period.name.lowercase()}"),
                 )
             }
@@ -1168,39 +1102,25 @@ private fun PosSalesHistoryList(
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(
-                            onClick = { editTarget = sale },
+                        SwiftButton(
+                            label = "Ubah Pesanan",
+                            icon = Icons.Outlined.Edit,
+                            style = SwiftButtonStyle.TINTED,
                             enabled = !actionInFlight,
-                            shape = chipShape,
-                            border = editBorder,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("edit_sale_${sale.id}"),
-                        ) {
-                            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Ubah Pesanan", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        OutlinedButton(
+                            onClick = { editTarget = sale },
+                            modifier = Modifier.testTag("edit_sale_${sale.id}"),
+                        )
+                        SwiftButton(
+                            label = "Batalkan",
+                            icon = Icons.Outlined.Cancel,
+                            style = SwiftButtonStyle.SECONDARY,
+                            enabled = !actionInFlight,
                             onClick = {
                                 voidTarget = sale
                                 voidReason = ""
                             },
-                            enabled = !actionInFlight,
-                            shape = chipShape,
-                            border = voidBorder,
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.negative),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("void_sale_${sale.id}"),
-                        ) {
-                            Icon(Icons.Outlined.Cancel, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Batalkan", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                            modifier = Modifier.testTag("void_sale_${sale.id}"),
+                        )
                     }
                 }
             }
@@ -1238,15 +1158,14 @@ private fun PosSalesHistoryList(
                 voidTarget = null
             },
             bodyContent = {
-                OutlinedTextField(
+                SwiftTextField(
                     value = voidReason,
                     onValueChange = { voidReason = it },
-                    label = { Text("Alasan Batal (Wajib)") },
+                    label = "Alasan Batal (Wajib)",
+                    placeholder = "Misal: salah input menu",
                     singleLine = false,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("void_reason_input"),
+                    minLines = 2,
+                    inputTag = "void_reason_input",
                 )
             },
         )

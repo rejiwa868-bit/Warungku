@@ -4,7 +4,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
@@ -36,14 +40,23 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.example.R
+import com.example.ui.swiftui.bentoPressEffect
+import com.example.ui.swiftui.rememberSwiftHaptics
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -68,60 +81,80 @@ import kotlin.math.abs
 import kotlin.math.roundToLong
 
 @Composable
+fun WarungLogoBadge(
+    size: Dp = 36.dp,
+    modifier: Modifier = Modifier,
+) {
+    Image(
+        painter = painterResource(id = R.drawable.ic_warung_tiga_siti_logo),
+        contentDescription = "Logo Warung Tiga Siti",
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape),
+    )
+}
+
+@Composable
 fun WarungCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.warungColors.surface,
     borderColor: Color = MaterialTheme.warungColors.border,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 18.dp,
     elevation: Dp = 0.dp,
     contentPadding: PaddingValues = PaddingValues(MaterialTheme.warungLayout.cardPadding),
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = rememberSwiftHaptics()
+    val cardBrush = remember(containerColor, colors.surface, colors.warmWash) {
+        if (containerColor == colors.surface) {
+            Brush.linearGradient(listOf(colors.surface, colors.warmWash))
+        } else {
+            Brush.linearGradient(listOf(containerColor, containerColor.copy(alpha = 0.9f)))
+        }
+    }
     val baseModifier = if (onClick != null) {
         modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
+            .bentoPressEffect(interactionSource)
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = {
+                    haptics.tap()
+                    onClick()
+                },
+            )
     } else {
-        modifier.fillMaxWidth()
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
     }
     val stroke = if (elevation > 0.dp) null else BorderStroke(
         MaterialTheme.warungStrokes.hairline,
-        borderColor.copy(alpha = 0.6f),
+        borderColor.copy(alpha = 0.65f),
     )
 
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            shape = shape,
-            color = containerColor,
-            border = stroke,
-            shadowElevation = elevation,
-            modifier = baseModifier,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(contentPadding),
-                content = content,
-            )
-        }
-    } else {
-        Surface(
-            shape = shape,
-            color = containerColor,
-            border = stroke,
-            shadowElevation = elevation,
-            modifier = baseModifier,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(contentPadding),
-                content = content,
-            )
-        }
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        border = stroke,
+        shadowElevation = elevation,
+        modifier = baseModifier,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cardBrush)
+                .padding(contentPadding),
+            content = content,
+        )
     }
 }
 
@@ -156,17 +189,41 @@ fun HeroBannerCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = MaterialTheme.warungColors
-    val shape = remember { RoundedCornerShape(14.dp) }
+    val shape = remember { RoundedCornerShape(22.dp) }
+    val heroBrush = remember(colors.accentSoft, colors.surface, colors.warmWash) {
+        Brush.linearGradient(
+            listOf(
+                colors.accentSoft.copy(alpha = 0.92f),
+                colors.surface,
+                colors.warmWash,
+            ),
+        )
+    }
+    val glowColor = colors.accent.copy(alpha = 0.13f)
     Surface(
         shape = shape,
-        color = colors.surface,
-        border = BorderStroke(MaterialTheme.warungStrokes.hairline, colors.border.copy(alpha = 0.65f)),
+        color = Color.Transparent,
+        border = BorderStroke(MaterialTheme.warungStrokes.border, colors.accentBorder.copy(alpha = 0.85f)),
         shadowElevation = 0.dp,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .background(heroBrush)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(glowColor, Color.Transparent),
+                            center = Offset(size.width * 0.92f, size.height * 0.14f),
+                            radius = size.maxDimension * 0.62f,
+                        ),
+                        center = Offset(size.width * 0.92f, size.height * 0.14f),
+                        radius = size.maxDimension * 0.62f,
+                    )
+                }
                 .padding(contentPadding),
             content = content,
         )
@@ -207,51 +264,95 @@ fun KpiTileCard(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     iconTint: Color = MaterialTheme.warungColors.accent,
-    @Suppress("UNUSED_PARAMETER") iconBg: Color = MaterialTheme.warungColors.accentSoft,
+    iconBg: Color = MaterialTheme.warungColors.accentSoft,
     amountColor: Color = MaterialTheme.warungColors.ink,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.warungColors
-    WarungCard(
-        modifier = modifier,
-        contentPadding = PaddingValues(MaterialTheme.warungLayout.cardPaddingCompact),
-        cornerRadius = 12.dp,
-        elevation = 0.dp,
-        onClick = onClick,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(16.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = colors.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        RupiahAmountText(
-            amount = amount,
-            color = amountColor,
-            style = MoneyMediumStyle,
+    val shape = remember { RoundedCornerShape(18.dp) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val haptics = rememberSwiftHaptics()
+    val tileBrush = remember(colors.surface, iconBg) {
+        Brush.linearGradient(
+            listOf(colors.surface, iconBg.copy(alpha = 0.45f)),
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.muted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+    }
+    val clickMod = if (onClick != null) {
+        modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .bentoPressEffect(interactionSource)
+            .clip(shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(),
+                onClick = {
+                    haptics.tap()
+                    onClick()
+                },
             )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .clip(shape)
+    }
+    Surface(
+        shape = shape,
+        color = Color.Transparent,
+        border = BorderStroke(MaterialTheme.warungStrokes.hairline, iconTint.copy(alpha = 0.22f)),
+        shadowElevation = 0.dp,
+        modifier = clickMod,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(tileBrush)
+                .padding(MaterialTheme.warungLayout.cardPaddingCompact),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.inkSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(iconBg.copy(alpha = 0.9f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            RupiahAmountText(
+                amount = amount,
+                color = amountColor,
+                style = MoneyMediumStyle,
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }

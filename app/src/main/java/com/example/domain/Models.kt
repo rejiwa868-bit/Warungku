@@ -64,7 +64,11 @@ enum class StockMovementType(val apiValue: String, val label: String, val isInco
     WASTE("waste", "Rusak / Terbuang (-)", false),
     ADJUSTMENT_OUT("adjustment_out", "Kurangi Catatan (-)", false),
     SALE_DEDUCTION("sale_deduction", "Terpakai Jualan (-)", false),
-    SALE_REVERSAL("sale_reversal", "Kembali Batal (+)", true);
+    SALE_REVERSAL("sale_reversal", "Kembali Batal (+)", true),
+    PRODUCTION_ISSUE("production_issue", "Keluar Produksi (-)", false),
+    PRODUCTION_RETURN("production_return", "Retur Produksi (+)", true),
+    PURCHASE_RETURN("purchase_return", "Retur Belanja (-)", false),
+    TRANSFER("transfer", "Transfer Stok", false);
 
     companion object {
         fun fromApi(value: String?): StockMovementType =
@@ -159,6 +163,9 @@ data class SaleRecord(
     val voidReason: String?,
     val items: List<SaleItemRecord> = emptyList(),
     val payments: List<PaymentRecord> = emptyList(),
+    val customerId: String? = null,
+    val businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+    val salesChannel: String = "pos",
 )
 
 data class SaleItemRecord(
@@ -219,6 +226,10 @@ data class PurchaseRecord(
     val paymentStatus: String,
     val note: String,
     val createdAt: String,
+    val businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+    val cateringOrderId: String? = null,
+    val productionBatchId: String? = null,
+    val purchasePurpose: String = "",
 )
 
 data class PurchaseItemDraft(
@@ -250,6 +261,11 @@ data class ExpenseRecord(
     val note: String,
     val receiptUrl: String?,
     val createdAt: String,
+    val businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+    val cateringOrderId: String? = null,
+    val productionBatchId: String? = null,
+    val expenseScope: ExpenseScope = ExpenseScope.GENERAL,
+    val expenseType: String = "",
 )
 
 data class CashTransaction(

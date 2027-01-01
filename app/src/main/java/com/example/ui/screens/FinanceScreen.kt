@@ -32,22 +32,10 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Receipt
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,12 +76,26 @@ import com.example.ui.components.WarungSubtleCard
 import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.BentoEqualRow
+import com.example.ui.swiftui.BentoHeroCard
+import com.example.ui.swiftui.BentoStatTile
+import com.example.ui.swiftui.BentoTone
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftChip
+import com.example.ui.swiftui.SwiftPickerRow
+import com.example.ui.swiftui.SwiftPickerSheet
+import com.example.ui.swiftui.SwiftSection
 import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungLayout
+import com.example.core.CateringEngine
+import com.example.domain.BusinessUnit
+import com.example.domain.CateringOrder
+import com.example.domain.CateringOrderStatus
+import com.example.domain.ExpenseScope
 import com.example.ui.theme.warungStrokes
 import java.math.BigDecimal
 
@@ -104,6 +106,7 @@ fun FinanceScreen() {
 
     val ops = rememberWarungSlice { it.operations }
     val catalog = rememberWarungSlice { it.catalog }
+    val catering = rememberWarungSlice { it.catering }
     val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && ops.accountBalances.isEmpty()) {
@@ -134,11 +137,19 @@ fun FinanceScreen() {
             0 -> AccountsAndLedgerTab(
                 accountBalances = ops.accountBalances,
                 cashTransactions = ops.cashTransactions,
+                cateringReceivable = remember(catering.orders, catering.payments) {
+                    val byOrder = catering.payments.groupBy { it.cateringOrderId }
+                    catering.orders.filter { it.orderStatus != CateringOrderStatus.CANCELLED }
+                        .fold(BigDecimal.ZERO) { acc, o ->
+                            acc + CateringEngine.calculatePaymentSummary(o.grandTotal, byOrder[o.id].orEmpty(), o.eventDate, orderStatus = o.orderStatus).remaining
+                        }
+                },
             )
             1 -> ExpensesAndEquityTab(
                 expenses = ops.expenses,
                 expenseCategories = catalog.expenseCategories,
                 accountBalances = ops.accountBalances,
+                cateringOrders = catering.orders.filter { it.orderStatus.isActiveOrder },
                 onPostExpense = { action -> store.send(action) },
             )
             2 -> CashClosingTab(
@@ -155,6 +166,7 @@ fun FinanceScreen() {
 private fun AccountsAndLedgerTab(
     accountBalances: List<CashAccountBalance>,
     cashTransactions: List<CashTransaction>,
+    cateringReceivable: BigDecimal,
 ) {
     val colors = MaterialTheme.warungColors
     val totalTreasury = remember(accountBalances) {
@@ -168,8 +180,9 @@ private fun AccountsAndLedgerTab(
         modifier = Modifier.fillMaxSize(),
     ) {
         item {
-            HeroBannerCard(
+            BentoHeroCard(
                 modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                tone = BentoTone.HERO,
                 contentPadding = PaddingValues(layout.cardPadding),
             ) {
                 Text(
@@ -189,45 +202,45 @@ private fun AccountsAndLedgerTab(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )
+                if (cateringReceivable > BigDecimal.ZERO) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Piutang Catering belum lunas: ${Formatters.formatRupiah(cateringReceivable)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.warningDark,
+                    )
+                }
+            }
+        }
 
-                Spacer(Modifier.height(14.dp))
-                PosHairlineDivider()
-                Spacer(Modifier.height(4.dp))
-                accountBalances.forEachIndexed { idx, acc ->
-                    val (icon, tint) = when (acc.accountType) {
-                        AccountType.CASH -> Icons.Outlined.Payments to colors.inkSecondary
-                        AccountType.BANK -> Icons.Outlined.AccountBalance to colors.positive
-                        AccountType.QRIS_CLEARING -> Icons.Outlined.QrCode2 to colors.accent
-                    }
-                    val subtitle = when (acc.accountType) {
-                        AccountType.CASH -> "Catatan uang di laci"
-                        AccountType.BANK -> "Catatan uang transfer"
-                        AccountType.QRIS_CLEARING -> "Catatan uang Qris"
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(acc.name, style = MaterialTheme.typography.titleSmall, color = colors.ink)
-                            Text(
-                                subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.muted,
-                            )
+        if (accountBalances.isNotEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    accountBalances.chunked(2).forEach { rowAccounts ->
+                        BentoEqualRow(spacing = 8.dp) {
+                            rowAccounts.forEach { acc ->
+                                val (icon, tone, subtitle) = when (acc.accountType) {
+                                    AccountType.CASH -> Triple(Icons.Outlined.Payments, BentoTone.NEUTRAL, "Kas di laci")
+                                    AccountType.BANK -> Triple(Icons.Outlined.AccountBalance, BentoTone.POSITIVE, "Rekening transfer")
+                                    AccountType.QRIS_CLEARING -> Triple(Icons.Outlined.QrCode2, BentoTone.INFO, "Saldo Qris")
+                                }
+                                BentoStatTile(
+                                    title = acc.name,
+                                    value = Formatters.formatRupiah(acc.currentBalance),
+                                    subtitle = subtitle,
+                                    icon = icon,
+                                    tone = tone,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (rowAccounts.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
                         }
-                        RupiahAmountText(acc.currentBalance, color = colors.ink)
                     }
-                    if (idx < accountBalances.lastIndex) PosHairlineDivider()
                 }
             }
         }
@@ -287,6 +300,7 @@ private fun ExpensesAndEquityTab(
     expenses: List<ExpenseRecord>,
     expenseCategories: List<ExpenseCategory>,
     accountBalances: List<CashAccountBalance>,
+    cateringOrders: List<CateringOrder>,
     onPostExpense: (WarungAction.Finance.PostExpense) -> Unit,
 ) {
     val colors = MaterialTheme.warungColors
@@ -305,18 +319,13 @@ private fun ExpensesAndEquityTab(
                 title = "Uang Keluar & Modal",
                 subtitle = "Pengeluaran harian, tambah modal & ambil uang",
                 trailing = {
-                    Button(
+                    SwiftButton(
+                        label = "Catat",
+                        icon = Icons.Outlined.Add,
+                        style = SwiftButtonStyle.PRIMARY,
                         onClick = { showAddDialog = true },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("add_expense_button"),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Catat")
-                    }
+                        modifier = Modifier.testTag("add_expense_button"),
+                    )
                 },
             )
         }
@@ -389,6 +398,7 @@ private fun ExpensesAndEquityTab(
         NewExpenseDialog(
             expenseCategories = expenseCategories,
             accountBalances = accountBalances,
+            cateringOrders = cateringOrders,
             onDismiss = { showAddDialog = false },
             onConfirm = { action ->
                 onPostExpense(action)
@@ -398,11 +408,12 @@ private fun ExpensesAndEquityTab(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewExpenseDialog(
     expenseCategories: List<ExpenseCategory>,
     accountBalances: List<CashAccountBalance>,
+    cateringOrders: List<CateringOrder>,
     onDismiss: () -> Unit,
     onConfirm: (WarungAction.Finance.PostExpense) -> Unit,
 ) {
@@ -412,6 +423,8 @@ private fun NewExpenseDialog(
     var amountInput by remember { mutableStateOf("") }
     var paymentMethod by remember { mutableStateOf("cash") }
     var selectedAccId by remember { mutableStateOf(accountBalances.firstOrNull()?.accountId.orEmpty()) }
+    var selectedUnit by remember { mutableStateOf(BusinessUnit.WARUNG) }
+    var selectedOrderId by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
     var receiptUri by remember { mutableStateOf<String?>(null) }
 
@@ -430,6 +443,11 @@ private fun NewExpenseDialog(
         trailingTag = "confirm_expense_button",
         onTrailingClick = {
             val cat = selectedCat ?: return@SwiftSheet
+            val scope = when (selectedUnit) {
+                BusinessUnit.CATERING -> ExpenseScope.DIRECT
+                BusinessUnit.SHARED -> ExpenseScope.SHARED
+                BusinessUnit.WARUNG -> ExpenseScope.GENERAL
+            }
             onConfirm(
                 WarungAction.Finance.PostExpense(
                     categoryId = cat.id,
@@ -438,50 +456,67 @@ private fun NewExpenseDialog(
                     cashAccountId = selectedAccId,
                     note = note,
                     receiptUrl = receiptUri,
+                    businessUnit = selectedUnit,
+                    cateringOrderId = if (selectedUnit == BusinessUnit.CATERING) selectedOrderId else null,
+                    expenseScope = scope,
                 ),
             )
         },
     ) {
-        ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
-            OutlinedTextField(
-                value = selectedCat?.name ?: "Pilih Jenis",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Untuk Apa") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
-            )
-            ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                expenseCategories.forEach { cat ->
-                    DropdownMenuItem(
-                        text = { Text("${cat.name} (${cat.accountingType.label})") },
-                        onClick = { selectedCat = cat; catExpanded = false },
+        Text("Unit Usaha:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BusinessUnit.entries.forEach { unit ->
+                SwiftChip(
+                    label = unit.label,
+                    selected = selectedUnit == unit,
+                    onClick = {
+                        selectedUnit = unit
+                        if (unit != BusinessUnit.CATERING) selectedOrderId = null
+                    },
+                )
+            }
+        }
+        if (selectedUnit == BusinessUnit.CATERING && cateringOrders.isNotEmpty()) {
+            Text("Kaitkan Order Catering (opsional):", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                cateringOrders.forEach { o ->
+                    SwiftChip(
+                        label = o.orderNumber,
+                        selected = selectedOrderId == o.id,
+                        onClick = { selectedOrderId = if (selectedOrderId == o.id) null else o.id },
                     )
                 }
             }
         }
-        OutlinedTextField(
+        SwiftSection {
+            SwiftPickerRow(
+                label = "Untuk Apa",
+                selectedValue = selectedCat?.name ?: "Pilih Jenis",
+                onClick = { catExpanded = true },
+            )
+        }
+        SwiftTextField(
             value = amountInput,
             onValueChange = { amountInput = it.filter { c -> c.isDigit() } },
-            label = { Text("Jumlah Uang (Rp)") },
+            label = "Jumlah Uang (Rp)",
+            placeholder = "0",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("expense_amount_input"),
+            inputTag = "expense_amount_input",
         )
         Text("Cara Bayar:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            FilterChip(selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" }, shape = RoundedCornerShape(8.dp), label = { Text("Uang Cash") })
-            FilterChip(selected = paymentMethod == "transfer", onClick = { paymentMethod = "transfer" }, shape = RoundedCornerShape(8.dp), label = { Text("Transfer") })
-            FilterChip(selected = paymentMethod == "payable", onClick = { paymentMethod = "payable" }, shape = RoundedCornerShape(8.dp), label = { Text("Bon") })
+            SwiftChip(label = "Uang Cash", selected = paymentMethod == "cash", onClick = { paymentMethod = "cash" })
+            SwiftChip(label = "Transfer", selected = paymentMethod == "transfer", onClick = { paymentMethod = "transfer" })
+            SwiftChip(label = "Bon", selected = paymentMethod == "payable", onClick = { paymentMethod = "payable" })
         }
         if (paymentMethod != "payable") {
             Text("Ambil / Masuk Uang dari:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
@@ -490,24 +525,22 @@ private fun NewExpenseDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 accountBalances.forEach { acc ->
-                    FilterChip(
+                    SwiftChip(
+                        label = acc.name,
                         selected = selectedAccId == acc.accountId,
                         onClick = { selectedAccId = acc.accountId },
-                        shape = RoundedCornerShape(8.dp),
-                        label = { Text(acc.name) },
                     )
                 }
             }
         }
-        OutlinedTextField(
+        SwiftTextField(
             value = note,
             onValueChange = { note = it },
-            label = { Text("Keterangan") },
+            label = "Keterangan",
+            placeholder = "Tulis keterangan...",
             singleLine = false,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("expense_note_input"),
+            minLines = 2,
+            inputTag = "expense_note_input",
         )
         SwiftButton(
             label = if (receiptUri == null) "Lampirkan Foto Nota (Opsional)" else "Foto Nota Terlampir",
@@ -517,6 +550,18 @@ private fun NewExpenseDialog(
             onClick = {
                 photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
+        )
+    }
+
+    if (catExpanded) {
+        SwiftPickerSheet(
+            title = "Pilih Jenis Pengeluaran",
+            options = expenseCategories,
+            selectedOption = selectedCat,
+            labelOf = { it.name },
+            subtitleOf = { it.accountingType.label },
+            onSelect = { selectedCat = it },
+            onDismiss = { catExpanded = false },
         )
     }
 }
@@ -583,16 +628,13 @@ private fun CashClosingTab(
                             )
                         }
                         Spacer(Modifier.height(4.dp))
-                        OutlinedTextField(
+                        SwiftTextField(
                             value = actualInputs[acc.accountId].orEmpty(),
                             onValueChange = { raw -> actualInputs[acc.accountId] = raw.filter { c -> c.isDigit() } },
-                            label = { Text("Uang Asli ${acc.name} (Rp)") },
+                            label = "Uang Asli ${acc.name} (Rp)",
+                            placeholder = "0",
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("closing_actual_${acc.accountType.apiValue}"),
+                            inputTag = "closing_actual_${acc.accountType.apiValue}",
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -612,17 +654,14 @@ private fun CashClosingTab(
                     }
                     Spacer(Modifier.height(10.dp))
 
-                    OutlinedTextField(
+                    SwiftTextField(
                         value = closingNote,
                         onValueChange = { closingNote = it },
-                        label = {
-                            Text(if (diff.compareTo(BigDecimal.ZERO) != 0) "Alasan Kenapa Beda (Wajib)" else "Catatan Hitung Laci (Opsional)")
-                        },
+                        label = if (diff.compareTo(BigDecimal.ZERO) != 0) "Alasan Kenapa Beda (Wajib)" else "Catatan Hitung Laci (Opsional)",
+                        placeholder = "Tulis catatan...",
                         singleLine = false,
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("closing_note_input"),
+                        minLines = 2,
+                        inputTag = "closing_note_input",
                     )
 
                     if (validation is ValidationResult.Invalid) {
@@ -631,7 +670,11 @@ private fun CashClosingTab(
                     }
 
                     Spacer(Modifier.height(14.dp))
-                    Button(
+                    SwiftButton(
+                        label = "Simpan Hitungan Laci",
+                        style = SwiftButtonStyle.PRIMARY,
+                        enabled = !actionInFlight && validation is ValidationResult.Valid,
+                        fullWidth = true,
                         onClick = {
                             val map = accountBalances.associate { acc ->
                                 acc.accountId to (actualInputs[acc.accountId]?.toBigDecimalOrNull() ?: acc.currentBalance)
@@ -645,16 +688,8 @@ private fun CashClosingTab(
                                 ),
                             )
                         },
-                        enabled = !actionInFlight && validation is ValidationResult.Valid,
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("confirm_cash_closing_button"),
-                    ) {
-                        Text("Simpan Hitungan Laci", fontWeight = FontWeight.SemiBold)
-                    }
+                        modifier = Modifier.testTag("confirm_cash_closing_button"),
+                    )
                 }
             }
         }

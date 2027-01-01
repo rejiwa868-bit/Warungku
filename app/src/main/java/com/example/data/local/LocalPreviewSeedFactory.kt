@@ -121,6 +121,20 @@ object LocalPreviewSeedFactory {
             qrisSettlements = emptyList(),
             cashClosings = emptyList(),
             auditLogs = emptyList(),
+            businessUnits = listOf(
+                StoredBusinessUnit("unit-warung", "warung", "Warung Makan"),
+                StoredBusinessUnit("unit-catering", "catering", "Catering"),
+                StoredBusinessUnit("unit-shared", "shared", "Bersama"),
+            ),
+            customers = emptyList(),
+            cateringPackages = CateringPackageSeed.createPriceListPackages(),
+            recipes = emptyList(),
+            cateringOrders = emptyList(),
+            cateringQuotations = emptyList(),
+            cateringPayments = emptyList(),
+            productionBatches = emptyList(),
+            deliveries = emptyList(),
+            cateringPackageSeedVersion = CateringPackageSeed.CURRENT_SEED_VERSION,
         )
     }
 }

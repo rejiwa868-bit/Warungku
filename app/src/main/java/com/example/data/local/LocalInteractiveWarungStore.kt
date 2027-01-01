@@ -37,6 +37,26 @@ import com.example.domain.StaffProfile
 import com.example.domain.StockMovement
 import com.example.domain.StockMovementType
 import com.example.domain.TopMenuStat
+import com.example.core.CateringEngine
+import com.example.domain.BusinessUnit
+import com.example.domain.CateringOrder
+import com.example.domain.CateringOrderItem
+import com.example.domain.CateringOrderStatus
+import com.example.domain.CateringPackage
+import com.example.domain.CateringPackageItem
+import com.example.domain.CateringPackageType
+import com.example.domain.CateringPayment
+import com.example.domain.CateringQuotation
+import com.example.domain.CombinedBusinessReport
+import com.example.domain.Customer
+import com.example.domain.CustomerType
+import com.example.domain.Delivery
+import com.example.domain.DeliveryStatus
+import com.example.domain.ExpenseScope
+import com.example.domain.ProductionBatch
+import com.example.domain.ProductionStatus
+import com.example.domain.Recipe
+import com.example.domain.RecipeItemDetail
 import com.example.domain.UserRole
 import com.squareup.moshi.Moshi
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +83,13 @@ class LocalInteractiveWarungStore(
     @Volatile
     private var cachedSnapshot: LocalStoreSnapshot? = null
 
+    private val cateringOps = LocalCateringStoreOps(
+        getSnapshotLocked = { getSnapshotLocked() },
+        persistLocked = { persistLocked(it) },
+        withLock = { block -> mutex.withLock { runCatching { block() } } },
+        resolveAccountId = { snap, method -> resolveAccountIdForPayment(snap, method) },
+    )
+
     data class LocalStoreBundle(
         val settings: BusinessSettings,
         val balances: List<CashAccountBalance>,
@@ -81,6 +108,15 @@ class LocalInteractiveWarungStore(
         val closings: List<CashClosing>,
         val auditLogs: List<AuditLogEntry>,
         val periodReports: Map<String, FinancialReport>,
+        val customers: List<Customer> = emptyList(),
+        val cateringPackages: List<CateringPackage> = emptyList(),
+        val advancedRecipes: List<Recipe> = emptyList(),
+        val cateringOrders: List<CateringOrder> = emptyList(),
+        val cateringQuotations: List<CateringQuotation> = emptyList(),
+        val cateringPayments: List<CateringPayment> = emptyList(),
+        val productionBatches: List<ProductionBatch> = emptyList(),
+        val deliveries: List<Delivery> = emptyList(),
+        val combinedReports: Map<String, CombinedBusinessReport> = emptyMap(),
     )
 
     suspend fun loadAllBundle(
@@ -204,6 +240,10 @@ class LocalInteractiveWarungStore(
                         paymentStatus = it.paymentStatus,
                         note = it.note,
                         createdAt = it.createdAt,
+                        businessUnit = BusinessUnit.fromApi(it.businessUnit),
+                        cateringOrderId = it.cateringOrderId,
+                        productionBatchId = it.productionBatchId,
+                        purchasePurpose = it.purchasePurpose,
                     )
                 }
                 val expenses = snap.expenses.map {
@@ -218,6 +258,11 @@ class LocalInteractiveWarungStore(
                         note = it.note,
                         receiptUrl = it.receiptUrl,
                         createdAt = it.createdAt,
+                        businessUnit = BusinessUnit.fromApi(it.businessUnit),
+                        cateringOrderId = it.cateringOrderId,
+                        productionBatchId = it.productionBatchId,
+                        expenseScope = ExpenseScope.fromApi(it.expenseScope),
+                        expenseType = it.expenseType,
                     )
                 }
                 val cashTx = snap.cashTransactions.map {
@@ -261,6 +306,27 @@ class LocalInteractiveWarungStore(
                     AuditLogEntry(it.id, it.action, it.entityType, it.createdAt, it.newValueSummary)
                 }
                 val periodReports = computeMultiPeriodReports(snap, periodRanges)
+                val customers = cateringOps.mapCustomers(snap)
+                val cateringPackages = cateringOps.mapPackages(snap)
+                val advancedRecipes = cateringOps.mapRecipes(snap, ingMap)
+                val cateringOrders = cateringOps.mapOrders(snap)
+                val cateringQuotations = cateringOps.mapQuotations(snap)
+                val cateringPayments = cateringOps.mapPayments(snap)
+                val productionBatches = cateringOps.mapProductionBatches(snap)
+                val deliveries = cateringOps.mapDeliveries(snap)
+                val combinedReports = periodRanges.associate { (key, start, end) ->
+                    key to CateringEngine.calculateCombinedBusinessReport(
+                        startDate = start,
+                        endDate = end,
+                        sales = sales,
+                        cateringOrders = cateringOrders,
+                        cateringPayments = cateringPayments,
+                        productionBatches = productionBatches,
+                        expenses = expenses,
+                        expenseCategories = expCats,
+                        purchases = purchases,
+                    )
+                }
                 LocalStoreBundle(
                     settings = settings,
                     balances = balances,
@@ -279,6 +345,15 @@ class LocalInteractiveWarungStore(
                     closings = closings,
                     auditLogs = auditLogs,
                     periodReports = periodReports,
+                    customers = customers,
+                    cateringPackages = cateringPackages,
+                    advancedRecipes = advancedRecipes,
+                    cateringOrders = cateringOrders,
+                    cateringQuotations = cateringQuotations,
+                    cateringPayments = cateringPayments,
+                    productionBatches = productionBatches,
+                    deliveries = deliveries,
+                    combinedReports = combinedReports,
                 )
             }
         }
@@ -321,12 +396,27 @@ class LocalInteractiveWarungStore(
                 else -> cat
             }
         }
+        val needsPackageMigration = rawResolved.cateringPackageSeedVersion < CateringPackageSeed.CURRENT_SEED_VERSION
         val resolved = rawResolved.copy(
             businessSettings = normalizedSettings,
             cashAccounts = normalizedAccounts,
             expenseCategories = normalizedExpenseCats,
+            cateringPackages = if (needsPackageMigration) {
+                CateringPackageSeed.createPriceListPackages()
+            } else {
+                rawResolved.cateringPackages
+            },
+            cateringPackageSeedVersion = if (needsPackageMigration) {
+                CateringPackageSeed.CURRENT_SEED_VERSION
+            } else {
+                rawResolved.cateringPackageSeedVersion
+            },
         )
-        cachedSnapshot = resolved
+        if (needsPackageMigration) {
+            persistLocked(resolved)
+        } else {
+            cachedSnapshot = resolved
+        }
         return resolved
     }
 
@@ -1880,6 +1970,334 @@ class LocalInteractiveWarungStore(
     }
 
     private fun nowJakartaIso(): String = Formatters.nowJakartaIso()
+
+    suspend fun postPurchaseWithUnit(
+        userId: String,
+        supplierName: String,
+        purchaseDate: String,
+        paymentStatus: String,
+        cashAccountId: String?,
+        items: List<PurchaseItemDraft>,
+        note: String,
+        businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+        cateringOrderId: String? = null,
+        productionBatchId: String? = null,
+        purchasePurpose: String = "general",
+    ): Result<Unit> = mutex.withLock {
+        runCatching {
+            require(items.isNotEmpty()) { "Tambahkan minimal satu bahan belanja." }
+            if (paymentStatus == "paid") {
+                require(!cashAccountId.isNullOrBlank()) { "Pilih pakai uang mana untuk bayar belanja." }
+            }
+            val snap = getSnapshotLocked()
+            val nowTs = nowJakartaIso()
+            val poId = "po-${UUID.randomUUID().toString().take(8)}"
+            val poNumber = "PO-${purchaseDate.replace("-", "")}-${(snap.purchases.size + 1).toString().padStart(4, '0')}"
+            val totalAmount = FinancialEngine.calculatePurchaseTotal(items)
+
+            val ingMap = snap.ingredients.associateBy { it.id }.toMutableMap()
+            val newMovements = mutableListOf<StoredStockMovement>()
+
+            items.forEach { draft ->
+                val ing = ingMap[draft.ingredient.id]
+                    ?: throw IllegalArgumentException("Bahan ${draft.ingredient.name} tidak ditemukan.")
+                val curStock = ing.currentStock.bd()
+                val curAvg = ing.averageCost.bd()
+                val addedBaseQty = draft.baseQty
+                val addedSubtotal = draft.subtotal
+                val newAvg = FinancialEngine.calculateWeightedAverageCost(curStock, curAvg, addedBaseQty, addedSubtotal)
+                val unitCostBase = if (addedBaseQty > BigDecimal.ZERO) {
+                    addedSubtotal.divide(addedBaseQty, 2, RoundingMode.HALF_UP)
+                } else BigDecimal.ZERO
+
+                ingMap[ing.id] = ing.copy(
+                    currentStock = (curStock + addedBaseQty).scale4(),
+                    averageCost = newAvg.scale2(),
+                )
+                newMovements += StoredStockMovement(
+                    id = "sm-${UUID.randomUUID().toString().take(8)}",
+                    ingredientId = ing.id,
+                    userId = userId,
+                    movementType = StockMovementType.PURCHASE.apiValue,
+                    quantity = addedBaseQty.scale4(),
+                    unitCost = unitCostBase.scale2(),
+                    referenceType = "purchase",
+                    referenceId = poId,
+                    note = "Belanja $poNumber (${supplierName.ifBlank { "Pasar / Toko" }})",
+                    createdAt = nowTs,
+                )
+            }
+
+            val newPo = StoredPurchase(
+                id = poId,
+                purchaseNumber = poNumber,
+                purchaseDate = purchaseDate,
+                supplierName = supplierName.trim(),
+                totalAmount = totalAmount.scale2(),
+                paymentStatus = paymentStatus,
+                note = note.trim(),
+                createdAt = nowTs,
+                businessUnit = businessUnit.apiValue,
+                cateringOrderId = cateringOrderId?.takeIf { it.isNotBlank() },
+                productionBatchId = productionBatchId?.takeIf { it.isNotBlank() },
+                purchasePurpose = purchasePurpose.ifBlank { "general" },
+            )
+
+            val cashTx = if (paymentStatus == "paid" && cashAccountId != null) {
+                listOf(
+                    StoredCashTransaction(
+                        id = "ctx-${UUID.randomUUID().toString().take(8)}",
+                        cashAccountId = cashAccountId,
+                        transactionType = "purchase",
+                        amount = (-totalAmount).scale2(),
+                        referenceType = "purchase",
+                        referenceId = poId,
+                        transactionDate = purchaseDate,
+                        note = "Belanja bahan $poNumber (${supplierName.ifBlank { "Pasar" }})",
+                        createdAt = nowTs,
+                    )
+                )
+            } else emptyList()
+
+            persistLocked(
+                snap.copy(
+                    purchases = listOf(newPo) + snap.purchases,
+                    ingredients = snap.ingredients.map { ingMap[it.id] ?: it },
+                    stockMovements = newMovements + snap.stockMovements,
+                    cashTransactions = cashTx + snap.cashTransactions,
+                )
+            )
+        }
+    }
+
+    suspend fun postExpenseWithUnit(
+        userId: String,
+        categoryId: String,
+        amount: BigDecimal,
+        paymentMethod: String,
+        cashAccountId: String?,
+        expenseDate: String,
+        note: String,
+        receiptUrl: String? = null,
+        businessUnit: BusinessUnit = BusinessUnit.WARUNG,
+        cateringOrderId: String? = null,
+        productionBatchId: String? = null,
+        expenseScope: ExpenseScope = ExpenseScope.GENERAL,
+        expenseType: String = "operational",
+    ): Result<Unit> = mutex.withLock {
+        runCatching {
+            require(amount > BigDecimal.ZERO) { "Jumlah uang harus lebih dari Rp0." }
+            val snap = getSnapshotLocked()
+            val category = snap.expenseCategories.firstOrNull { it.id == categoryId }
+                ?: throw IllegalArgumentException("Kategori tidak ditemukan.")
+            val acctType = AccountingType.fromApi(category.accountingType)
+            val isPayable = paymentMethod == "payable"
+            if (!isPayable) {
+                require(!cashAccountId.isNullOrBlank()) { "Pilih sumber uangnya." }
+            }
+
+            val nowTs = nowJakartaIso()
+            val expId = "exp-${UUID.randomUUID().toString().take(8)}"
+            val newExp = StoredExpense(
+                id = expId,
+                categoryId = categoryId,
+                amount = amount.scale2(),
+                paymentMethod = paymentMethod,
+                paymentStatus = if (isPayable) "unpaid" else "paid",
+                cashAccountId = if (isPayable) null else cashAccountId,
+                expenseDate = expenseDate,
+                note = note.trim(),
+                receiptUrl = receiptUrl,
+                createdAt = nowTs,
+                businessUnit = businessUnit.apiValue,
+                cateringOrderId = cateringOrderId?.takeIf { it.isNotBlank() },
+                productionBatchId = productionBatchId?.takeIf { it.isNotBlank() },
+                expenseScope = expenseScope.apiValue,
+                expenseType = expenseType.ifBlank { "operational" },
+            )
+
+            val newCashTx = if (!isPayable && cashAccountId != null) {
+                val signedAmount = if (acctType == AccountingType.OWNER_EQUITY) amount else -amount
+                val txType = when (acctType) {
+                    AccountingType.OWNER_EQUITY -> "owner_equity"
+                    AccountingType.OWNER_DRAW -> "owner_draw"
+                    else -> "expense"
+                }
+                listOf(
+                    StoredCashTransaction(
+                        id = "ctx-${UUID.randomUUID().toString().take(8)}",
+                        cashAccountId = cashAccountId,
+                        transactionType = txType,
+                        amount = signedAmount.scale2(),
+                        referenceType = "expense",
+                        referenceId = expId,
+                        transactionDate = expenseDate,
+                        note = note.trim().ifBlank { category.name },
+                        createdAt = nowTs,
+                    )
+                )
+            } else emptyList()
+
+            persistLocked(
+                snap.copy(
+                    expenses = listOf(newExp) + snap.expenses,
+                    cashTransactions = newCashTx + snap.cashTransactions,
+                )
+            )
+        }
+    }
+
+    // ─── Catering Module Delegated Operations ─────────────────────────────────
+
+    suspend fun saveCustomer(
+        existingId: String?,
+        name: String,
+        phone: String,
+        email: String,
+        address: String,
+        customerType: CustomerType,
+        notes: String,
+    ): Result<Unit> = cateringOps.saveCustomer(existingId, name, phone, email, address, customerType, notes)
+
+    suspend fun softDeleteCustomer(customerId: String): Result<Unit> = cateringOps.softDeleteCustomer(customerId)
+
+    suspend fun saveCateringPackage(
+        existingId: String?,
+        packageName: String,
+        description: String,
+        packageType: CateringPackageType,
+        sellingPricePerPortion: BigDecimal,
+        minimumOrder: Int,
+        items: List<CateringPackageItem>,
+    ): Result<Unit> = cateringOps.saveCateringPackage(existingId, packageName, description, packageType, sellingPricePerPortion, minimumOrder, items)
+
+    suspend fun toggleCateringPackageActive(packageId: String, isActive: Boolean): Result<Unit> =
+        cateringOps.toggleCateringPackageActive(packageId, isActive)
+
+    suspend fun updateAllPackagesMinimumOrder(minimumOrder: Int): Result<Unit> =
+        cateringOps.updateAllPackagesMinimumOrder(minimumOrder)
+
+    suspend fun saveRecipe(
+        menuId: String,
+        recipeName: String,
+        outputQuantity: BigDecimal,
+        outputUnit: String,
+        items: List<RecipeItemDetail>,
+    ): Result<Unit> = cateringOps.saveRecipe(menuId, recipeName, outputQuantity, outputUnit, items)
+
+    suspend fun createCateringOrder(
+        customerId: String,
+        eventDate: String,
+        eventTime: String,
+        eventName: String,
+        eventAddress: String,
+        contactPerson: String,
+        contactPhone: String,
+        items: List<CateringOrderItem>,
+        discountAmount: BigDecimal,
+        deliveryFee: BigDecimal,
+        additionalFee: BigDecimal,
+        downPaymentRequired: BigDecimal,
+        notes: String,
+        initialStatus: CateringOrderStatus = CateringOrderStatus.DRAFT,
+    ): Result<Unit> = cateringOps.createCateringOrder(
+        customerId, eventDate, eventTime, eventName, eventAddress, contactPerson, contactPhone,
+        items, discountAmount, deliveryFee, additionalFee, downPaymentRequired, notes, initialStatus,
+    )
+
+    suspend fun transitionCateringOrderStatus(
+        orderId: String,
+        newStatus: CateringOrderStatus,
+        reason: String = "",
+    ): Result<Unit> = cateringOps.transitionCateringOrderStatus(orderId, newStatus, reason)
+
+    suspend fun createOrReviseQuotation(
+        orderId: String,
+        validUntil: String,
+        termsConditions: String,
+    ): Result<Unit> = cateringOps.createOrReviseQuotation(orderId, validUntil, termsConditions)
+
+    suspend fun acceptQuotation(quotationId: String): Result<Unit> = cateringOps.acceptQuotation(quotationId)
+
+    suspend fun recordCateringPayment(
+        orderId: String,
+        idempotencyKey: String,
+        amount: BigDecimal,
+        paymentMethod: PaymentMethod,
+        cashAccountId: String?,
+        paymentDate: String,
+        referenceNumber: String,
+        notes: String,
+    ): Result<Unit> = cateringOps.recordCateringPayment(
+        orderId, idempotencyKey, amount, paymentMethod, cashAccountId, paymentDate, referenceNumber, notes,
+    )
+
+    suspend fun reverseOrRefundCateringPayment(
+        paymentId: String,
+        asRefund: Boolean,
+        reason: String,
+    ): Result<Unit> = cateringOps.reverseOrRefundCateringPayment(paymentId, asRefund, reason)
+
+    suspend fun createOrSyncProductionBatch(
+        orderId: String,
+        productionDate: String,
+        notes: String,
+    ): Result<Unit> = cateringOps.createOrSyncProductionBatch(orderId, productionDate, notes)
+
+    suspend fun allocateBatchMaterials(batchId: String): Result<Unit> = cateringOps.allocateBatchMaterials(batchId)
+
+    suspend fun issueProductionMaterial(
+        batchId: String,
+        ingredientId: String,
+        quantity: BigDecimal,
+        note: String = "",
+    ): Result<Unit> = cateringOps.issueProductionMaterial(batchId, ingredientId, quantity, note)
+
+    suspend fun returnProductionMaterial(
+        batchId: String,
+        ingredientId: String,
+        quantity: BigDecimal,
+        note: String = "",
+    ): Result<Unit> = cateringOps.returnProductionMaterial(batchId, ingredientId, quantity, note)
+
+    suspend fun recordProductionWaste(
+        batchId: String,
+        ingredientId: String,
+        quantity: BigDecimal,
+        note: String = "",
+    ): Result<Unit> = cateringOps.recordProductionWaste(batchId, ingredientId, quantity, note)
+
+    suspend fun updateProductionStatus(
+        batchId: String,
+        newStatus: ProductionStatus,
+        actualPortions: Int,
+        notes: String = "",
+    ): Result<Unit> = cateringOps.updateProductionStatus(batchId, newStatus, actualPortions, notes)
+
+    suspend fun saveDelivery(
+        existingId: String?,
+        orderId: String,
+        deliveryDate: String,
+        deliveryTime: String,
+        recipientName: String,
+        recipientPhone: String,
+        deliveryAddress: String,
+        driverName: String,
+        vehicleDescription: String,
+        deliveryFeeActual: BigDecimal,
+        notes: String,
+    ): Result<Unit> = cateringOps.saveDelivery(
+        existingId, orderId, deliveryDate, deliveryTime, recipientName, recipientPhone,
+        deliveryAddress, driverName, vehicleDescription, deliveryFeeActual, notes,
+    )
+
+    suspend fun updateDeliveryStatus(
+        deliveryId: String,
+        newStatus: DeliveryStatus,
+        proofUrl: String? = null,
+        deliveredCounts: Map<String, Int> = emptyMap(),
+        notes: String = "",
+    ): Result<Unit> = cateringOps.updateDeliveryStatus(deliveryId, newStatus, proofUrl, deliveredCounts, notes)
 
     private fun String.bd(): BigDecimal = toBigDecimalOrNull() ?: BigDecimal.ZERO
     private fun BigDecimal.scale2(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()

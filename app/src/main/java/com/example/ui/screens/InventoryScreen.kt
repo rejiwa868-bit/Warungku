@@ -30,24 +30,11 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingBag
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,7 +52,9 @@ import androidx.compose.ui.unit.dp
 import com.example.core.FinancialEngine
 import com.example.core.Formatters
 import com.example.core.ValidationResult
+import com.example.domain.BusinessUnit
 import com.example.domain.CashAccountBalance
+import com.example.domain.CateringOrder
 import com.example.domain.Ingredient
 import com.example.domain.IngredientCategory
 import com.example.domain.PurchaseItemDraft
@@ -85,10 +74,18 @@ import com.example.ui.components.WarungCard
 import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
+import com.example.ui.swiftui.BentoEqualRow
+import com.example.ui.swiftui.BentoStatTile
+import com.example.ui.swiftui.BentoTone
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
+import com.example.ui.swiftui.SwiftChip
 import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftPickerRow
+import com.example.ui.swiftui.SwiftPickerSheet
+import com.example.ui.swiftui.SwiftSection
 import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.swiftui.SwiftTextField
 import com.example.ui.theme.CodeMonoSmallStyle
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.warungColors
@@ -103,6 +100,7 @@ fun InventoryScreen() {
 
     val catalog = rememberWarungSlice { it.catalog }
     val ops = rememberWarungSlice { it.operations }
+    val cateringOrders = rememberWarungSlice { it.catering.orders }
     val feedback = rememberWarungSlice { it.feedback }
 
     if (feedback.isDataLoading && catalog.ingredients.isEmpty()) {
@@ -139,6 +137,7 @@ fun InventoryScreen() {
                 purchases = ops.purchases,
                 ingredients = catalog.ingredients,
                 accountBalances = ops.accountBalances,
+                cateringOrders = cateringOrders,
                 onAction = store::send,
             )
             2 -> StockMovementsTab(
@@ -164,6 +163,11 @@ private fun IngredientsStockTab(
     var editTarget by remember { mutableStateOf<Ingredient?>(null) }
 
     val lowCount = remember(ingredients) { ingredients.count { it.isLowStock } }
+    val stockValue = remember(ingredients) {
+        ingredients.fold(BigDecimal.ZERO) { acc, ing ->
+            acc + (ing.currentStock.max(BigDecimal.ZERO) * ing.averageCost)
+        }
+    }
     val filtered = remember(ingredients, search, lowStockOnly) {
         ingredients.filter { ing ->
             val matchesQuery = search.isBlank() || ing.name.contains(search, ignoreCase = true)
@@ -188,74 +192,36 @@ private fun IngredientsStockTab(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OutlinedTextField(
+                SwiftTextField(
                     value = search,
                     onValueChange = { search = it },
-                    placeholder = { Text("Cari bahan masakan...", color = colors.muted) },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("inv_search_input"),
+                    placeholder = "Cari bahan masakan...",
+                    leadingIcon = Icons.Outlined.Search,
+                    inputTag = "inv_search_input",
+                    modifier = Modifier.weight(1f),
                 )
-                Button(
+                SwiftButton(
+                    label = "Bahan",
+                    icon = Icons.Outlined.Add,
+                    style = SwiftButtonStyle.PRIMARY,
                     onClick = {
                         editTarget = null
                         showEditDialog = true
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .height(52.dp)
-                        .testTag("add_ingredient_button"),
-                ) {
-                    Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Bahan")
-                }
+                    modifier = Modifier.testTag("add_ingredient_button"),
+                )
             }
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
+                SwiftChip(
+                    label = "Semua (${ingredients.size})",
                     selected = !lowStockOnly,
                     onClick = { lowStockOnly = false },
-                    label = { Text("Semua (${ingredients.size})") },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                        containerColor = colors.subtleBg,
-                        labelColor = colors.inkSecondary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = !lowStockOnly,
-                        borderColor = colors.border,
-                        selectedBorderColor = MaterialTheme.colorScheme.primary,
-                        borderWidth = MaterialTheme.warungStrokes.border,
-                        selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
-                    ),
                 )
-                FilterChip(
+                SwiftChip(
+                    label = "Hampir Habis ($lowCount)",
                     selected = lowStockOnly,
                     onClick = { lowStockOnly = !lowStockOnly },
-                    label = { Text("Hampir Habis ($lowCount)") },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.accent,
-                        selectedLabelColor = colors.onAccent,
-                        containerColor = if (lowCount > 0) colors.warningBg else colors.subtleBg,
-                        labelColor = if (lowCount > 0) colors.warningDark else colors.inkSecondary,
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = lowStockOnly,
-                        borderColor = colors.border,
-                        selectedBorderColor = colors.accent,
-                        borderWidth = MaterialTheme.warungStrokes.border,
-                        selectedBorderWidth = MaterialTheme.warungStrokes.focusedBorder,
-                    ),
                     modifier = Modifier.testTag("filter_low_stock_chip"),
                 )
             }
@@ -277,6 +243,37 @@ private fun IngredientsStockTab(
                     .fillMaxSize()
                     .background(colors.canvas),
             ) {
+                item(key = "inv_bento_summary") {
+                    BentoEqualRow(spacing = 8.dp) {
+                        BentoStatTile(
+                            title = "Total Bahan",
+                            value = "${ingredients.size}",
+                            subtitle = "Item aktif",
+                            icon = Icons.Outlined.Inventory2,
+                            tone = BentoTone.ACCENT,
+                            onClick = { lowStockOnly = false },
+                            modifier = Modifier.weight(1f),
+                        )
+                        BentoStatTile(
+                            title = "Hampir Habis",
+                            value = "$lowCount",
+                            subtitle = if (lowCount > 0) "Perlu belanja" else "Semua aman",
+                            tone = if (lowCount > 0) BentoTone.WARNING else BentoTone.POSITIVE,
+                            valueColor = if (lowCount > 0) colors.warningDark else colors.positiveDark,
+                            onClick = { lowStockOnly = !lowStockOnly },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                item(key = "inv_bento_value") {
+                    BentoStatTile(
+                        title = "Estimasi Nilai Stok Gudang",
+                        value = Formatters.formatRupiah(stockValue),
+                        subtitle = "Berdasarkan harga beli rata-rata",
+                        icon = Icons.Outlined.ShoppingBag,
+                        tone = BentoTone.INFO,
+                    )
+                }
                 items(filtered, key = { it.id }, contentType = { "ingredient_card" }) { ing ->
                     WarungCard(
                         borderColor = if (ing.isLowStock) colors.warning.copy(alpha = 0.4f) else colors.border,
@@ -349,19 +346,12 @@ private fun IngredientsStockTab(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            OutlinedButton(
+                            SwiftButton(
+                                label = "Ubah Jumlah",
+                                style = if (ing.isLowStock) SwiftButtonStyle.TINTED else SwiftButtonStyle.SECONDARY,
                                 onClick = { adjustTarget = ing },
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, if (ing.isLowStock) colors.accent else colors.borderStrong),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (ing.isLowStock) colors.accent else colors.ink,
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag("adjust_stock_${ing.id}"),
-                            ) {
-                                Text("Ubah Jumlah", style = MaterialTheme.typography.labelLarge)
-                            }
+                                modifier = Modifier.testTag("adjust_stock_${ing.id}"),
+                            )
                         }
                     }
                 }
@@ -443,38 +433,29 @@ private fun StockAdjustmentDialog(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             allowedTypes.forEach { t ->
-                FilterChip(
+                SwiftChip(
+                    label = t.label,
                     selected = selectedType == t,
                     onClick = { selectedType = t },
-                    label = { Text(t.label) },
-                    shape = RoundedCornerShape(8.dp),
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = colors.accent,
-                        selectedLabelColor = colors.onAccent,
-                    ),
                 )
             }
         }
-        OutlinedTextField(
+        SwiftTextField(
             value = qtyInput,
             onValueChange = { qtyInput = it },
-            label = { Text("Jumlah (${ingredient.baseUnit})") },
+            label = "Jumlah (${ingredient.baseUnit})",
+            placeholder = "0",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("stock_adjust_qty_input"),
+            inputTag = "stock_adjust_qty_input",
         )
-        OutlinedTextField(
+        SwiftTextField(
             value = noteInput,
             onValueChange = { noteInput = it },
-            label = { Text("Keterangan / Alasan (Wajib)") },
+            label = "Keterangan / Alasan (Wajib)",
+            placeholder = "Misal: terpakai masak harian",
             singleLine = false,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("stock_adjust_note_input"),
+            minLines = 2,
+            inputTag = "stock_adjust_note_input",
         )
         if (qty > BigDecimal.ZERO && validation is ValidationResult.Invalid) {
             Text(validation.reason, color = colors.negative, style = MaterialTheme.typography.bodySmall)
@@ -482,7 +463,6 @@ private fun StockAdjustmentDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IngredientEditDialog(
     existing: Ingredient?,
@@ -513,50 +493,40 @@ private fun IngredientEditDialog(
             )
         },
     ) {
-        ExposedDropdownMenuBox(expanded = catExpanded, onExpandedChange = { catExpanded = it }) {
-            val catName = categories.firstOrNull { it.id == selectedCatId }?.name ?: "Pilih Jenis Bahan"
-            OutlinedTextField(
-                value = catName,
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Jenis Bahan") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
+        val catName = categories.firstOrNull { it.id == selectedCatId }?.name ?: "Pilih Jenis Bahan"
+        SwiftSection {
+            SwiftPickerRow(
+                label = "Jenis Bahan",
+                selectedValue = catName,
+                onClick = { catExpanded = true },
             )
-            ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
-                categories.forEach { cat ->
-                    DropdownMenuItem(
-                        text = { Text(cat.name) },
-                        onClick = {
-                            selectedCatId = cat.id
-                            catExpanded = false
-                        },
-                    )
-                }
-            }
         }
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Nama Bahan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Satuan (kg, liter, potong)") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(
+        SwiftTextField(value = name, onValueChange = { name = it }, label = "Nama Bahan", placeholder = "Misal: Beras")
+        SwiftTextField(value = unit, onValueChange = { unit = it }, label = "Satuan (kg, liter, potong)", placeholder = "kg")
+        SwiftTextField(
             value = minStock,
             onValueChange = { minStock = it },
-            label = { Text("Ingatkan Jika Sisa Kurang Dari") },
+            label = "Ingatkan Jika Sisa Kurang Dari",
+            placeholder = "5",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedTextField(
+        SwiftTextField(
             value = avgCost,
             onValueChange = { avgCost = it.filter { c -> c.isDigit() } },
-            label = { Text("Harga Beli Perkiraan (Rp)") },
+            label = "Harga Beli Perkiraan (Rp)",
+            placeholder = "0",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+
+    if (catExpanded) {
+        SwiftPickerSheet(
+            title = "Pilih Jenis Bahan",
+            options = categories,
+            selectedOption = categories.firstOrNull { it.id == selectedCatId },
+            labelOf = { it.name },
+            onSelect = { selectedCatId = it.id },
+            onDismiss = { catExpanded = false },
         )
     }
 }
@@ -566,6 +536,7 @@ private fun PurchasesTab(
     purchases: List<PurchaseRecord>,
     ingredients: List<Ingredient>,
     accountBalances: List<CashAccountBalance>,
+    cateringOrders: List<CateringOrder>,
     onAction: (WarungAction.Inventory) -> Unit,
 ) {
     val colors = MaterialTheme.warungColors
@@ -584,18 +555,13 @@ private fun PurchasesTab(
                 title = "Belanja Pasar",
                 subtitle = "Catatan belanja & bon bayar nanti",
                 trailing = {
-                    Button(
+                    SwiftButton(
+                        label = "Belanja",
+                        icon = Icons.Outlined.Add,
+                        style = SwiftButtonStyle.PRIMARY,
                         onClick = { showCreatePurchase = true },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("new_purchase_button"),
-                    ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Belanja")
-                    }
+                        modifier = Modifier.testTag("new_purchase_button"),
+                    )
                 },
             )
         }
@@ -651,15 +617,11 @@ private fun PurchasesTab(
                         ) {
                             RupiahAmountText(po.totalAmount, color = colors.ink)
                             if (!isPaid) {
-                                OutlinedButton(
+                                SwiftButton(
+                                    label = "Bayar Bon",
+                                    style = SwiftButtonStyle.TINTED,
                                     onClick = { settleTargetId = po.id },
-                                    shape = RoundedCornerShape(8.dp),
-                                    border = BorderStroke(MaterialTheme.warungStrokes.strongBorder, colors.accent),
-                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.accent),
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) {
-                                    Text("Bayar Bon")
-                                }
+                                )
                             }
                         }
                     }
@@ -672,6 +634,7 @@ private fun PurchasesTab(
         NewPurchaseDialog(
             ingredients = ingredients,
             accountBalances = accountBalances,
+            cateringOrders = cateringOrders.filter { it.orderStatus.isActiveOrder },
             onDismiss = { showCreatePurchase = false },
             onSave = { action ->
                 onAction(action)
@@ -695,11 +658,10 @@ private fun PurchasesTab(
         ) {
             Text("Pilih pakai uang mana untuk bayar bon:", style = MaterialTheme.typography.bodySmall, color = colors.muted)
             accountBalances.forEach { acc ->
-                FilterChip(
+                SwiftChip(
+                    label = "${acc.name} (${Formatters.formatRupiah(acc.currentBalance)})",
                     selected = chosenAcc == acc.accountId,
                     onClick = { chosenAcc = acc.accountId },
-                    shape = RoundedCornerShape(8.dp),
-                    label = { Text("${acc.name} (${Formatters.formatRupiah(acc.currentBalance)})") },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -707,11 +669,12 @@ private fun PurchasesTab(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NewPurchaseDialog(
     ingredients: List<Ingredient>,
     accountBalances: List<CashAccountBalance>,
+    cateringOrders: List<CateringOrder>,
     onDismiss: () -> Unit,
     onSave: (WarungAction.Inventory.PostPurchase) -> Unit,
 ) {
@@ -719,6 +682,8 @@ private fun NewPurchaseDialog(
     var supplier by remember { mutableStateOf("") }
     var paymentStatus by remember { mutableStateOf("paid") }
     var selectedAccountId by remember { mutableStateOf(accountBalances.firstOrNull()?.accountId.orEmpty()) }
+    var selectedUnit by remember { mutableStateOf(BusinessUnit.WARUNG) }
+    var selectedOrderId by remember { mutableStateOf<String?>(null) }
     var note by remember { mutableStateOf("") }
     val draftItems = remember { mutableStateListOf<PurchaseItemDraft>() }
 
@@ -741,54 +706,69 @@ private fun NewPurchaseDialog(
                     cashAccountId = selectedAccountId,
                     items = draftItems.toList(),
                     note = note,
+                    businessUnit = selectedUnit,
+                    cateringOrderId = if (selectedUnit == BusinessUnit.CATERING) selectedOrderId else null,
+                    purchasePurpose = if (selectedUnit == BusinessUnit.CATERING) "catering_order" else "general",
                 ),
             )
         },
     ) {
-        OutlinedTextField(value = supplier, onValueChange = { supplier = it }, label = { Text("Nama Toko / Pasar") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
-
-        ExposedDropdownMenuBox(expanded = ingExpanded, onExpandedChange = { ingExpanded = it }) {
-            OutlinedTextField(
-                value = selectedIng?.name ?: "Pilih Bahan",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Nama Bahan") },
-                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = ingExpanded) },
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier
-                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                    .fillMaxWidth(),
-            )
-            ExposedDropdownMenu(expanded = ingExpanded, onDismissRequest = { ingExpanded = false }) {
-                ingredients.forEach { ing ->
-                    DropdownMenuItem(
-                        text = { Text("${ing.name} (${ing.baseUnit})") },
-                        onClick = {
-                            selectedIng = ing
-                            ingExpanded = false
-                        },
+        Text("Unit Usaha:", style = MaterialTheme.typography.labelMedium, color = colors.ink)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            BusinessUnit.entries.forEach { unit ->
+                SwiftChip(
+                    label = unit.label,
+                    selected = selectedUnit == unit,
+                    onClick = {
+                        selectedUnit = unit
+                        if (unit != BusinessUnit.CATERING) selectedOrderId = null
+                    },
+                )
+            }
+        }
+        if (selectedUnit == BusinessUnit.CATERING && cateringOrders.isNotEmpty()) {
+            Text("Order Catering (opsional):", style = MaterialTheme.typography.labelSmall, color = colors.muted)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                cateringOrders.forEach { o ->
+                    SwiftChip(
+                        label = o.orderNumber,
+                        selected = selectedOrderId == o.id,
+                        onClick = { selectedOrderId = if (selectedOrderId == o.id) null else o.id },
                     )
                 }
             }
         }
+        SwiftTextField(value = supplier, onValueChange = { supplier = it }, label = "Nama Toko / Pasar", placeholder = "Misal: Pasar Baru")
+
+        SwiftSection {
+            SwiftPickerRow(
+                label = "Nama Bahan",
+                selectedValue = selectedIng?.name ?: "Pilih Bahan",
+                onClick = { ingExpanded = true },
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+            SwiftTextField(
                 value = qtyInput,
                 onValueChange = { qtyInput = it },
-                label = { Text("Jumlah (${selectedIng?.baseUnit ?: ""})") },
+                label = "Jumlah (${selectedIng?.baseUnit ?: ""})",
+                placeholder = "1",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.weight(1f),
             )
-            OutlinedTextField(
+            SwiftTextField(
                 value = unitPriceInput,
                 onValueChange = { unitPriceInput = it.filter { c -> c.isDigit() } },
-                label = { Text("Harga / Satuan") },
+                label = "Harga / Satuan",
+                placeholder = "0",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
                 modifier = Modifier.weight(1f),
             )
         }
@@ -826,8 +806,8 @@ private fun NewPurchaseDialog(
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = paymentStatus == "paid", onClick = { paymentStatus = "paid" }, shape = RoundedCornerShape(8.dp), label = { Text("Bayar Langsung") })
-            FilterChip(selected = paymentStatus == "unpaid", onClick = { paymentStatus = "unpaid" }, shape = RoundedCornerShape(8.dp), label = { Text("Bon (Bayar Nanti)") })
+            SwiftChip(label = "Bayar Langsung", selected = paymentStatus == "paid", onClick = { paymentStatus = "paid" })
+            SwiftChip(label = "Bon (Bayar Nanti)", selected = paymentStatus == "unpaid", onClick = { paymentStatus = "unpaid" })
         }
 
         if (paymentStatus == "paid") {
@@ -836,16 +816,26 @@ private fun NewPurchaseDialog(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 accountBalances.forEach { acc ->
-                    FilterChip(
+                    SwiftChip(
+                        label = acc.name,
                         selected = selectedAccountId == acc.accountId,
                         onClick = { selectedAccountId = acc.accountId },
-                        shape = RoundedCornerShape(8.dp),
-                        label = { Text(acc.name) },
                     )
                 }
             }
         }
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Catatan") }, singleLine = true, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth())
+        SwiftTextField(value = note, onValueChange = { note = it }, label = "Catatan", placeholder = "Opsional...")
+    }
+
+    if (ingExpanded) {
+        SwiftPickerSheet(
+            title = "Pilih Bahan Belanja",
+            options = ingredients,
+            selectedOption = selectedIng,
+            labelOf = { "${it.name} (${it.baseUnit})" },
+            onSelect = { selectedIng = it },
+            onDismiss = { ingExpanded = false },
+        )
     }
 }
 

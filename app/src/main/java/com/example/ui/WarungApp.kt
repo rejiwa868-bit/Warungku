@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.EventNote
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.PointOfSale
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PointOfSale
@@ -55,10 +57,12 @@ import com.example.ui.screens.FinanceScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.PosScreen
 import com.example.ui.screens.ReportsScreen
+import com.example.ui.screens.catering.CateringScreen
 import com.example.ui.state.LocalWarungStore
 import com.example.ui.state.WarungAction
 import com.example.ui.state.WarungStore
 import com.example.ui.state.WarungViewModel
+import com.example.ui.components.WarungLogoBadge
 import com.example.ui.swiftui.SwiftNavigationHeader
 import com.example.ui.swiftui.SwiftTabItem
 import com.example.ui.swiftui.SwiftTabView
@@ -79,6 +83,9 @@ sealed interface WarungRoute {
     data object Pos : WarungRoute
 
     @Serializable
+    data object Catering : WarungRoute
+
+    @Serializable
     data object Inventory : WarungRoute
 
     @Serializable
@@ -97,6 +104,7 @@ enum class WarungDestination(
 ) {
     DASHBOARD(WarungRoute.Dashboard, "Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
     POS(WarungRoute.Pos, "Kasir", Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "nav_pos"),
+    CATERING(WarungRoute.Catering, "Catering", Icons.Filled.EventNote, Icons.Outlined.EventNote, "nav_catering"),
     INVENTORY(WarungRoute.Inventory, "Bahan", Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "nav_inventory"),
     FINANCE(WarungRoute.Finance, "Uang", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
     REPORTS(WarungRoute.Reports, "Catatan", Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports");
@@ -173,7 +181,22 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
     val navigateToTab = remember(navController) {
         { dest: WarungDestination -> navController.navigateToTab(dest) }
     }
-    val tabItems = remember { WarungDestination.entries.map { it.toSwiftTabItem() } }
+    val activeCateringCount by remember(store) {
+        store.state.map { st -> st.catering.orders.count { it.orderStatus.isActiveOrder } }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = 0)
+    val lowStockCount by remember(store) {
+        store.state.map { st -> st.catalog.ingredients.count { it.isLowStock } }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = 0)
+    val tabItems = remember(activeCateringCount, lowStockCount) {
+        WarungDestination.entries.map { dest ->
+            val badge = when (dest) {
+                WarungDestination.CATERING -> activeCateringCount
+                WarungDestination.INVENTORY -> lowStockCount
+                else -> 0
+            }
+            dest.toSwiftTabItem().copy(badgeCount = badge)
+        }
+    }
     val onSelectTab: (SwiftTabItem) -> Unit = remember(navigateToTab) {
         { tab ->
             WarungDestination.entries.firstOrNull { it.name == tab.id }?.let(navigateToTab)
@@ -212,6 +235,12 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                     SwiftNavigationHeader(
                         title = currentDest.label,
                         subtitle = businessName,
+                        leading = {
+                            WarungLogoBadge(
+                                size = 38.dp,
+                                modifier = Modifier.testTag("topbar_business_logo"),
+                            )
+                        },
                         trailing = {
                             IconButton(
                                 onClick = onRefreshClick,
@@ -255,6 +284,7 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                         ) {
                             composable<WarungRoute.Dashboard> { DashboardScreen() }
                             composable<WarungRoute.Pos> { PosScreen() }
+                            composable<WarungRoute.Catering> { CateringScreen() }
                             composable<WarungRoute.Inventory> { InventoryScreen() }
                             composable<WarungRoute.Finance> { FinanceScreen() }
                             composable<WarungRoute.Reports> { ReportsScreen() }

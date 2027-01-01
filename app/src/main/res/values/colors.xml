@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="warung_light_canvas">#FFF7F3EC</color>
-    <color name="warung_dark_canvas">#FF181310</color>
+    <color name="warung_light_canvas">#FFF4F3EC</color>
+    <color name="warung_dark_canvas">#FF0F100C</color>
 </resources>

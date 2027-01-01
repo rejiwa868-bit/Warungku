@@ -10,23 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,14 +43,19 @@ import com.example.ui.components.WarungSubtleCard
 import com.example.ui.swiftui.SwiftButton
 import com.example.ui.swiftui.SwiftButtonStyle
 import com.example.ui.swiftui.SwiftDivider
+import com.example.ui.swiftui.SwiftPickerRow
+import com.example.ui.swiftui.SwiftPickerSheet
+import com.example.ui.swiftui.SwiftSection
 import com.example.ui.swiftui.SwiftSegmentedPicker
 import com.example.ui.swiftui.SwiftSheet
+import com.example.ui.swiftui.SwiftStepper
+import com.example.ui.swiftui.SwiftTextField
+import com.example.ui.swiftui.SwiftToggle
 import com.example.ui.theme.MoneyMediumStyle
 import com.example.ui.theme.MoneySmallStyle
 import com.example.ui.theme.warungColors
 import java.math.BigDecimal
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun EditSaleSheet(
     sale: SaleRecord,
@@ -127,7 +122,7 @@ internal fun EditSaleSheet(
         mutableStateOf(firstAmt.setScale(0).toPlainString())
     }
 
-    var addMenuExpanded by remember { mutableStateOf(false) }
+    var showAddMenuPicker by remember { mutableStateOf(false) }
 
     val orderDiscount = orderDiscountText.toBigDecimalOrNull()?.max(BigDecimal.ZERO) ?: BigDecimal.ZERO
     val totals = FinancialEngine.calculateCartTotals(draftItems, orderDiscount)
@@ -168,22 +163,20 @@ internal fun EditSaleSheet(
             onSave(draftItems, orderDiscount, computedPayments, noteText)
         },
     ) {
-        Text(
-            text = "Isi Pesanan",
-            style = MaterialTheme.typography.labelLarge,
-            color = colors.ink,
-        )
-        if (draftItems.isEmpty()) {
-            Text(
-                text = "Pesanan kosong. Tambahkan minimal 1 menu di bawah.",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.negative,
-            )
-        } else {
-            draftItems.forEach { item ->
-                WarungSubtleCard(contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+        SwiftSection(header = "Isi Pesanan") {
+            if (draftItems.isEmpty()) {
+                Text(
+                    text = "Pesanan kosong. Tambahkan minimal 1 menu di bawah.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.negative,
+                    modifier = Modifier.padding(14.dp),
+                )
+            } else {
+                draftItems.forEachIndexed { idx, item ->
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -201,207 +194,136 @@ internal fun EditSaleSheet(
                                 color = colors.muted,
                             )
                         }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = {
-                                    draftItems = draftItems.mapNotNull { cur ->
-                                        if (cur.menu.id != item.menu.id) cur
-                                        else if (cur.qty <= 1) null else cur.copy(qty = cur.qty - 1)
-                                    }
-                                },
-                                modifier = Modifier.testTag("edit_sale_dec_${item.menu.id}"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Remove,
-                                    contentDescription = "Kurangi ${item.menu.name}",
-                                    tint = colors.ink,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            Text(
-                                text = item.qty.toString(),
-                                style = MoneySmallStyle,
-                                fontWeight = FontWeight.Bold,
-                                color = colors.ink,
+                        Spacer(Modifier.width(6.dp))
+                        SwiftStepper(
+                            value = item.qty,
+                            minValue = 0,
+                            onValueChange = { next ->
+                                draftItems = draftItems.mapNotNull { cur ->
+                                    if (cur.menu.id != item.menu.id) cur
+                                    else if (next <= 0) null else cur.copy(qty = next)
+                                }
+                            },
+                            decrementTag = "edit_sale_dec_${item.menu.id}",
+                            incrementTag = "edit_sale_inc_${item.menu.id}",
+                        )
+                        IconButton(
+                            onClick = {
+                                draftItems = draftItems.filterNot { it.menu.id == item.menu.id }
+                            },
+                            modifier = Modifier.testTag("edit_sale_remove_${item.menu.id}"),
+                        ) {
+                            Icon(
+                                Icons.Outlined.DeleteOutline,
+                                contentDescription = "Hapus ${item.menu.name}",
+                                tint = colors.negative,
+                                modifier = Modifier.size(18.dp),
                             )
-                            IconButton(
-                                onClick = {
-                                    draftItems = draftItems.map { cur ->
-                                        if (cur.menu.id == item.menu.id) cur.copy(qty = cur.qty + 1) else cur
-                                    }
-                                },
-                                modifier = Modifier.testTag("edit_sale_inc_${item.menu.id}"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Add,
-                                    contentDescription = "Tambah ${item.menu.name}",
-                                    tint = colors.accent,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    draftItems = draftItems.filterNot { it.menu.id == item.menu.id }
-                                },
-                                modifier = Modifier.testTag("edit_sale_remove_${item.menu.id}"),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.DeleteOutline,
-                                    contentDescription = "Hapus ${item.menu.name}",
-                                    tint = colors.negative,
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
                         }
                     }
+                    if (idx < draftItems.lastIndex) SwiftDivider(leadingInset = 12.dp)
                 }
+            }
+            if (activeMenus.isNotEmpty()) {
+                if (draftItems.isNotEmpty()) SwiftDivider()
+                SwiftPickerRow(
+                    label = "Tambah Menu",
+                    selectedValue = "Pilih menu",
+                    leadingIcon = Icons.Outlined.AddCircleOutline,
+                    valueColor = colors.accent,
+                    onClick = { showAddMenuPicker = true },
+                    modifier = Modifier.testTag("edit_sale_add_menu_dropdown"),
+                )
             }
         }
 
-        if (activeMenus.isNotEmpty()) {
-            ExposedDropdownMenuBox(
-                expanded = addMenuExpanded,
-                onExpandedChange = { addMenuExpanded = it },
+        SwiftSection(header = "Diskon & Catatan") {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedTextField(
-                    value = "Tambah Menu ke Pesanan",
-                    onValueChange = {},
-                    readOnly = true,
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = addMenuExpanded) },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                        .fillMaxWidth()
-                        .testTag("edit_sale_add_menu_dropdown"),
+                SwiftTextField(
+                    value = orderDiscountText,
+                    onValueChange = { orderDiscountText = it.filter { c -> c.isDigit() } },
+                    label = "Potongan / Diskon Pesanan (Rp)",
+                    placeholder = "0",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    inputTag = "edit_sale_discount_input",
                 )
-                ExposedDropdownMenu(
-                    expanded = addMenuExpanded,
-                    onDismissRequest = { addMenuExpanded = false },
+                SwiftTextField(
+                    value = noteText,
+                    onValueChange = { noteText = it },
+                    label = "Catatan Pesanan (Opsional)",
+                    placeholder = "Tambahkan catatan nota...",
+                )
+            }
+        }
+
+        SwiftSection(header = "Cara Bayar") {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    activeMenus.forEach { menu ->
-                        DropdownMenuItem(
-                            text = {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(menu.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(Formatters.formatRupiah(menu.price), style = MoneySmallStyle, color = colors.muted)
-                                }
-                            },
-                            onClick = {
-                                val existingIdx = draftItems.indexOfFirst { it.menu.id == menu.id }
-                                draftItems = if (existingIdx >= 0) {
-                                    draftItems.mapIndexed { idx, cur ->
-                                        if (idx == existingIdx) cur.copy(qty = cur.qty + 1) else cur
-                                    }
-                                } else {
-                                    draftItems + CartItem(menu = menu, qty = 1)
-                                }
-                                addMenuExpanded = false
-                            },
+                    Text(
+                        text = "Bagi Bayar (Split)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.ink,
+                    )
+                    SwiftToggle(
+                        checked = useSplitPayment,
+                        onCheckedChange = { enabled ->
+                            useSplitPayment = enabled
+                            if (enabled && primaryAmountText.isBlank()) {
+                                primaryAmountText = (totals.netTotal.divideToIntegralValue(BigDecimal(2))).toPlainString()
+                            }
+                        },
+                    )
+                }
+
+                SwiftSegmentedPicker(
+                    options = listOf("Cash", "Qris", "Transfer"),
+                    selectedIndex = primaryMethodIdx,
+                    onSelect = { primaryMethodIdx = it },
+                    optionTag = { idx -> "edit_sale_pay_primary_$idx" },
+                )
+
+                if (useSplitPayment) {
+                    SwiftTextField(
+                        value = primaryAmountText,
+                        onValueChange = { primaryAmountText = it.filter { c -> c.isDigit() } },
+                        label = "Nominal ${primaryMethod.label} (Rp)",
+                        placeholder = "0",
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    )
+                    Text(
+                        text = "Sisa pakai:",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.muted,
+                    )
+                    SwiftSegmentedPicker(
+                        options = listOf("Cash", "Qris", "Transfer"),
+                        selectedIndex = secondaryMethodIdx,
+                        onSelect = { secondaryMethodIdx = it },
+                    )
+                    Text(
+                        text = "${secondaryMethod.label}: ${Formatters.formatRupiah(splitSecondaryAmount)}",
+                        style = MoneySmallStyle,
+                        color = colors.inkSecondary,
+                    )
+                    if (splitError != null) {
+                        Text(
+                            text = splitError,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.negative,
                         )
                     }
                 }
-            }
-        }
-
-        SwiftDivider()
-
-        OutlinedTextField(
-            value = orderDiscountText,
-            onValueChange = { orderDiscountText = it.filter { c -> c.isDigit() } },
-            label = { Text("Potongan / Diskon Pesanan (Rp)") },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("edit_sale_discount_input"),
-        )
-        OutlinedTextField(
-            value = noteText,
-            onValueChange = { noteText = it },
-            label = { Text("Catatan Pesanan (Opsional)") },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        SwiftDivider()
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "Cara Bayar",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.ink,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Bagi Bayar",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.muted,
-                )
-                Spacer(Modifier.width(6.dp))
-                Switch(
-                    checked = useSplitPayment,
-                    onCheckedChange = { enabled ->
-                        useSplitPayment = enabled
-                        if (enabled && primaryAmountText.isBlank()) {
-                            primaryAmountText = (totals.netTotal.divideToIntegralValue(BigDecimal(2))).toPlainString()
-                        }
-                    },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = colors.onAccent,
-                        checkedTrackColor = colors.accent,
-                    ),
-                )
-            }
-        }
-
-        SwiftSegmentedPicker(
-            options = listOf("Cash", "Qris", "Transfer"),
-            selectedIndex = primaryMethodIdx,
-            onSelect = { primaryMethodIdx = it },
-            optionTag = { idx -> "edit_sale_pay_primary_$idx" },
-        )
-
-        if (useSplitPayment) {
-            OutlinedTextField(
-                value = primaryAmountText,
-                onValueChange = { primaryAmountText = it.filter { c -> c.isDigit() } },
-                label = { Text("Nominal ${primaryMethod.label} (Rp)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                singleLine = true,
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text(
-                text = "Sisa pakai:",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.muted,
-            )
-            SwiftSegmentedPicker(
-                options = listOf("Cash", "Qris", "Transfer"),
-                selectedIndex = secondaryMethodIdx,
-                onSelect = { secondaryMethodIdx = it },
-            )
-            Text(
-                text = "${secondaryMethod.label}: ${Formatters.formatRupiah(splitSecondaryAmount)}",
-                style = MoneySmallStyle,
-                color = colors.inkSecondary,
-            )
-            if (splitError != null) {
-                Text(
-                    text = splitError,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.negative,
-                )
             }
         }
 
@@ -459,6 +381,27 @@ internal fun EditSaleSheet(
             enabled = canSave,
             fullWidth = true,
             onClick = { onSave(draftItems, orderDiscount, computedPayments, noteText) },
+        )
+    }
+
+    if (showAddMenuPicker) {
+        SwiftPickerSheet(
+            title = "Tambah Menu ke Pesanan",
+            options = activeMenus,
+            selectedOption = null,
+            labelOf = { it.name },
+            subtitleOf = { Formatters.formatRupiah(it.price) },
+            onSelect = { menu ->
+                val existingIdx = draftItems.indexOfFirst { it.menu.id == menu.id }
+                draftItems = if (existingIdx >= 0) {
+                    draftItems.mapIndexed { idx, cur ->
+                        if (idx == existingIdx) cur.copy(qty = cur.qty + 1) else cur
+                    }
+                } else {
+                    draftItems + CartItem(menu = menu, qty = 1)
+                }
+            },
+            onDismiss = { showAddMenuPicker = false },
         )
     }
 }

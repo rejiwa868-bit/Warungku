@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_warungku_logo_1798634467478"
+        android:drawable="@drawable/ic_warung_tiga_siti_logo"
         android:gravity="center" />
 </layer-list>
