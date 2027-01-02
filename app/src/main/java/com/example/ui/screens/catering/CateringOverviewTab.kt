@@ -11,14 +11,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.PeopleOutline
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.TrendingUp
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.ReceiptText
+import com.composables.icons.lucide.TrendingUp
+import com.composables.icons.lucide.Users
+import com.composables.icons.lucide.Wallet
+import com.example.ui.icons.SoftIconBadge
+import com.example.ui.icons.SoftIconTone
+import com.example.ui.icons.WarungBrandIcons
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -118,7 +120,7 @@ fun CateringOverviewTab(
                         title = "Pesanan Aktif",
                         value = "${summary.first}",
                         subtitle = "${summary.second} porsi mendatang",
-                        icon = Icons.Outlined.ReceiptLong,
+                        icon = Lucide.ReceiptText,
                         tone = BentoTone.ACCENT,
                         valueColor = colors.accentDark,
                         modifier = mod,
@@ -130,7 +132,7 @@ fun CateringOverviewTab(
                         title = "Piutang Catering",
                         value = Formatters.formatRupiah(summary.third.first),
                         subtitle = if (summary.third.second > 0) "${summary.third.second} jatuh tempo" else "Semua aman",
-                        icon = Icons.Outlined.AccountBalanceWallet,
+                        icon = Lucide.Wallet,
                         tone = if (hasReceivable) BentoTone.WARNING else BentoTone.POSITIVE,
                         valueColor = if (hasReceivable) colors.warningDark else colors.positiveDark,
                         modifier = mod,
@@ -149,7 +151,7 @@ fun CateringOverviewTab(
                         title = "Omzet Bulan Ini",
                         value = Formatters.formatRupiah(monthReport?.cateringRecognizedRevenue ?: BigDecimal.ZERO),
                         subtitle = "Order selesai",
-                        icon = Icons.Outlined.TrendingUp,
+                        icon = Lucide.TrendingUp,
                         tone = BentoTone.POSITIVE,
                         modifier = mod,
                     )
@@ -159,7 +161,7 @@ fun CateringOverviewTab(
                         title = "DP Diterima",
                         value = Formatters.formatRupiah(monthReport?.cateringDpReceived ?: BigDecimal.ZERO),
                         subtitle = "Kas masuk bulan ini",
-                        icon = Icons.Outlined.Payments,
+                        icon = WarungBrandIcons.Tunai,
                         tone = BentoTone.INFO,
                         valueColor = colors.info,
                         modifier = mod,
@@ -175,13 +177,13 @@ fun CateringOverviewTab(
             ) {
                 SwiftButton(
                     label = "Order Baru",
-                    icon = Icons.Outlined.Add,
+                    icon = Lucide.Plus,
                     onClick = onNewOrder,
                     modifier = Modifier.weight(1f).testTag("catering_new_order_button"),
                 )
                 SwiftButton(
                     label = "Master (${catering.customers.count { it.isActive }} Pelanggan)",
-                    icon = Icons.Outlined.PeopleOutline,
+                    icon = Lucide.Users,
                     style = SwiftButtonStyle.TINTED,
                     onClick = onGoToMaster,
                     modifier = Modifier.weight(1f).testTag("catering_go_master_button"),
@@ -239,14 +241,14 @@ fun CateringOverviewTab(
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.ink,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = "${order.customerNameSnapshot} • ${order.totalPortions} porsi • Sisa ${Formatters.formatRupiah(pSum.remaining)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.muted,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -265,10 +267,11 @@ fun CateringOverviewTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        androidx.compose.material3.Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            tint = colors.accent,
+                        SoftIconBadge(
+                            icon = Lucide.CalendarDays,
+                            tone = SoftIconTone.ACCENT,
+                            size = 36.dp,
+                            iconSize = 18.dp,
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -307,7 +310,7 @@ private fun CateringKpiCard(
             text = title,
             style = MaterialTheme.typography.labelSmall,
             color = colors.muted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(4.dp))
@@ -316,7 +319,7 @@ private fun CateringKpiCard(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold,
             color = valueColor,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
@@ -324,7 +327,7 @@ private fun CateringKpiCard(
             text = subtitle,
             style = MaterialTheme.typography.labelSmall,
             color = colors.muted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }

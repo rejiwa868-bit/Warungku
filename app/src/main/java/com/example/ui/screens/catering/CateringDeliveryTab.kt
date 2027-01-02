@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CameraAlt
-import androidx.compose.material.icons.outlined.LocalShipping
+import com.composables.icons.lucide.Camera
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Truck
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -100,7 +100,7 @@ fun CateringDeliveryTab(
                             }
                             SwiftButton(
                                 label = "Jadwalkan",
-                                icon = Icons.Outlined.LocalShipping,
+                                icon = Lucide.Truck,
                                 style = SwiftButtonStyle.TINTED,
                                 onClick = {
                                     onDispatch(
@@ -174,7 +174,7 @@ fun CateringDeliveryTab(
                     SwiftButton(label = "Atur Kurir", style = SwiftButtonStyle.SECONDARY, onClick = { editingDelivery = del })
                     SwiftButton(
                         label = "Bukti Foto",
-                        icon = Icons.Outlined.CameraAlt,
+                        icon = Lucide.Camera,
                         style = SwiftButtonStyle.TINTED,
                         onClick = {
                             pendingProofDeliveryId = del.id

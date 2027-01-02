@@ -4,6 +4,7 @@ import com.example.core.CateringEngine
 import com.example.core.Formatters
 import com.example.core.ValidationResult
 import com.example.domain.BusinessUnit
+import com.example.domain.CateringInitialPaymentMode
 import com.example.domain.CateringOrder
 import com.example.domain.CateringOrderItem
 import com.example.domain.CateringOrderStatus
@@ -500,20 +501,79 @@ internal class LocalCateringStoreOps(
         downPaymentRequired: BigDecimal,
         notes: String,
         initialStatus: CateringOrderStatus = CateringOrderStatus.DRAFT,
+        newCustomerName: String = "",
+        newCustomerPhone: String = "",
+        initialPaymentMode: CateringInitialPaymentMode = CateringInitialPaymentMode.UNPAID,
+        initialPaymentAmount: BigDecimal = BigDecimal.ZERO,
+        initialPaymentMethod: PaymentMethod = PaymentMethod.CASH,
+        onCreatedOrderId: (String) -> Unit = {},
     ): Result<Unit> = withLock {
         val snap = getSnapshotLocked()
-        val customer = snap.customers.firstOrNull { it.id == customerId }
-            ?: throw IllegalArgumentException("Pilih pelanggan terlebih dahulu.")
+        val nowTs = Formatters.nowJakartaIso()
+        val today = Formatters.todayJakartaDate()
+
+        var createdCustomer: StoredCustomer? = null
+        val customer = if (customerId.isNotBlank()) {
+            snap.customers.firstOrNull { it.id == customerId }
+                ?: throw IllegalArgumentException("Pelanggan tidak ditemukan.")
+        } else {
+            val cleanNewName = newCustomerName.trim()
+            require(cleanNewName.length >= 2) { "Nama pemesan wajib diisi minimal 2 huruf." }
+            val cleanNewPhone = newCustomerPhone.trim()
+            require(cleanNewPhone.count { it.isDigit() } >= 8) { "Nomor WhatsApp pemesan minimal 8 digit." }
+            val newCode = "PLG-${(snap.customers.size + 1).toString().padStart(4, '0')}"
+            StoredCustomer(
+                id = "cust-${UUID.randomUUID().toString().take(8)}",
+                customerCode = newCode,
+                name = cleanNewName,
+                phone = cleanNewPhone,
+                email = "",
+                address = eventAddress.trim(),
+                customerType = CustomerType.PERSONAL.apiValue,
+                notes = "",
+                isActive = true,
+                createdAt = nowTs,
+                updatedAt = nowTs,
+            ).also { createdCustomer = it }
+        }
+
         require(eventName.trim().length >= 2) { "Nama acara wajib diisi." }
         require(eventDate.length == 10) { "Tanggal acara tidak valid (YYYY-MM-DD)." }
         require(items.isNotEmpty()) { "Tambahkan minimal 1 item paket atau menu." }
         require(items.all { it.quantityPortions > 0 }) { "Jumlah porsi harus lebih dari 0." }
 
-        val today = Formatters.todayJakartaDate()
-        val nowTs = Formatters.nowJakartaIso()
         val orderId = "co-${UUID.randomUUID().toString().take(8)}"
         val orderNumber = nextOrderNumber(snap, today)
         val totals = CateringEngine.calculateOrderTotals(items, discountAmount, deliveryFee, additionalFee)
+
+        val resolvedPaidAmount: BigDecimal = when (initialPaymentMode) {
+            CateringInitialPaymentMode.UNPAID -> BigDecimal.ZERO
+            CateringInitialPaymentMode.DP -> {
+                require(totals.grandTotal > BigDecimal.ZERO) { "Total pesanan harus lebih dari Rp0 untuk mencatat DP." }
+                require(initialPaymentAmount > BigDecimal.ZERO) { "Nominal DP harus lebih dari Rp0." }
+                require(initialPaymentAmount <= totals.grandTotal) {
+                    "Nominal DP tidak boleh melebihi total tagihan (${Formatters.formatRupiah(totals.grandTotal)})."
+                }
+                initialPaymentAmount
+            }
+            CateringInitialPaymentMode.PAID_FULL -> {
+                require(totals.grandTotal > BigDecimal.ZERO) { "Total pesanan harus lebih dari Rp0 untuk pelunasan." }
+                totals.grandTotal
+            }
+        }
+
+        val resolvedOrderStatus = when {
+            resolvedPaidAmount > BigDecimal.ZERO && initialStatus == CateringOrderStatus.DRAFT ->
+                CateringOrderStatus.CONFIRMED
+            else -> initialStatus
+        }
+
+        val resolvedDownPaymentRequired = when (initialPaymentMode) {
+            CateringInitialPaymentMode.UNPAID -> downPaymentRequired.max(BigDecimal.ZERO).min(totals.grandTotal)
+            CateringInitialPaymentMode.DP -> resolvedPaidAmount
+            CateringInitialPaymentMode.PAID_FULL -> BigDecimal.ZERO
+        }
+
         val storedItems = items.map { item ->
             val sub = item.unitPrice.max(BigDecimal.ZERO)
                 .multiply(BigDecimal(item.quantityPortions))
@@ -548,27 +608,75 @@ internal class LocalCateringStoreOps(
             deliveryFee = totals.deliveryFee.scale2(),
             additionalFee = totals.additionalFee.scale2(),
             grandTotal = totals.grandTotal.scale2(),
-            downPaymentRequired = downPaymentRequired.max(BigDecimal.ZERO).min(totals.grandTotal).scale2(),
+            downPaymentRequired = resolvedDownPaymentRequired.scale2(),
             notes = notes.trim(),
-            orderStatus = initialStatus.apiValue,
+            orderStatus = resolvedOrderStatus.apiValue,
             createdBy = "u-warung",
             createdAt = nowTs,
             updatedAt = nowTs,
             items = storedItems,
         )
+
+        var newPayment: StoredCateringPayment? = null
+        var newCashTx: StoredCashTransaction? = null
+        if (resolvedPaidAmount > BigDecimal.ZERO) {
+            val targetAccId = resolveAccountId(snap, initialPaymentMethod)
+            val payId = "cpay-${UUID.randomUUID().toString().take(8)}"
+            val payNumber = "PAY-${today.replace("-", "")}-${(snap.cateringPayments.size + 1).toString().padStart(4, '0')}"
+            val payNote = if (initialPaymentMode == CateringInitialPaymentMode.PAID_FULL) {
+                "Pelunasan penuh order $orderNumber"
+            } else {
+                "DP awal order $orderNumber"
+            }
+            newPayment = StoredCateringPayment(
+                id = payId,
+                cateringOrderId = orderId,
+                paymentNumber = payNumber,
+                idempotencyKey = "init-$orderId",
+                paymentDate = today,
+                amount = resolvedPaidAmount.scale2(),
+                paymentMethod = initialPaymentMethod.apiValue,
+                cashAccountId = targetAccId,
+                referenceNumber = "",
+                paymentStatus = CateringPaymentStatus.PAID.apiValue,
+                notes = payNote,
+                createdBy = "u-warung",
+                createdAt = nowTs,
+            )
+            newCashTx = StoredCashTransaction(
+                id = "ctx-${UUID.randomUUID().toString().take(8)}",
+                cashAccountId = targetAccId,
+                transactionType = "catering_payment",
+                amount = resolvedPaidAmount.scale2(),
+                referenceType = "catering_payment",
+                referenceId = payId,
+                transactionDate = today,
+                note = "Bayar catering $orderNumber ($payNumber - ${initialPaymentMethod.label})",
+                createdAt = nowTs,
+            )
+        }
+
+        val paymentSummarySuffix = when {
+            resolvedPaidAmount > BigDecimal.ZERO -> " • ${initialPaymentMode.label} ${Formatters.formatRupiah(resolvedPaidAmount)} (${initialPaymentMethod.label})"
+            else -> ""
+        }
         val audit = StoredAuditLog(
             id = "aud-${UUID.randomUUID().toString().take(8)}",
             action = "CREATE_CATERING_ORDER",
             entityType = "catering_orders",
             createdAt = nowTs,
-            newValueSummary = "Order $orderNumber (${order.eventName}, ${order.totalPortions} porsi, ${Formatters.formatRupiah(totals.grandTotal)})",
+            newValueSummary = "Order $orderNumber (${order.eventName}, ${order.totalPortions} porsi, ${Formatters.formatRupiah(totals.grandTotal)}$paymentSummarySuffix)",
         )
         persistLocked(
             snap.copy(
+                customers = createdCustomer?.let { listOf(it) + snap.customers } ?: snap.customers,
                 cateringOrders = listOf(order) + snap.cateringOrders,
+                cateringPayments = newPayment?.let { listOf(it) + snap.cateringPayments } ?: snap.cateringPayments,
+                cashTransactions = newCashTx?.let { listOf(it) + snap.cashTransactions } ?: snap.cashTransactions,
                 auditLogs = listOf(audit) + snap.auditLogs,
             )
         )
+        onCreatedOrderId(orderId)
     }
 
     suspend fun transitionCateringOrderStatus(
@@ -1298,6 +1406,87 @@ internal class LocalCateringStoreOps(
             } else d
         }
         persistLocked(snap.copy(deliveries = updated))
+    }
+
+    suspend fun updateCateringOrder(
+        orderId: String,
+        eventDate: String,
+        eventTime: String,
+        eventName: String,
+        eventAddress: String,
+        contactPerson: String,
+        contactPhone: String,
+        items: List<CateringOrderItem>,
+        discountAmount: BigDecimal,
+        deliveryFee: BigDecimal,
+        additionalFee: BigDecimal,
+        notes: String,
+    ): Result<Unit> = withLock {
+        val snap = getSnapshotLocked()
+        val targetOrder = snap.cateringOrders.firstOrNull { it.id == orderId }
+            ?: throw IllegalArgumentException("Order catering tidak ditemukan.")
+        val status = CateringOrderStatus.fromApi(targetOrder.orderStatus)
+        require(status != CateringOrderStatus.CANCELLED) { "Tidak dapat mengedit order yang sudah dibatalkan." }
+
+        require(eventName.trim().length >= 2) { "Nama acara wajib diisi." }
+        require(eventDate.length == 10) { "Tanggal acara tidak valid (YYYY-MM-DD)." }
+        require(items.isNotEmpty()) { "Tambahkan minimal 1 item paket atau menu." }
+        require(items.all { it.quantityPortions > 0 }) { "Jumlah porsi harus lebih dari 0." }
+
+        val nowTs = Formatters.nowJakartaIso()
+        val totals = CateringEngine.calculateOrderTotals(items, discountAmount, deliveryFee, additionalFee)
+        val storedItems = items.map { item ->
+            val sub = item.unitPrice.max(BigDecimal.ZERO)
+                .multiply(BigDecimal(item.quantityPortions))
+                .setScale(2, RoundingMode.HALF_UP)
+            StoredCateringOrderItem(
+                id = item.id.ifBlank { "coi-${UUID.randomUUID().toString().take(8)}" },
+                cateringOrderId = orderId,
+                packageId = item.packageId,
+                menuId = item.menuId,
+                itemNameSnapshot = item.itemNameSnapshot.trim(),
+                quantityPortions = item.quantityPortions,
+                unitPrice = item.unitPrice.max(BigDecimal.ZERO).scale2(),
+                subtotal = sub.scale2(),
+                notes = item.notes.trim(),
+            )
+        }
+
+        val updatedOrders = snap.cateringOrders.map { o ->
+            if (o.id == orderId) {
+                o.copy(
+                    eventDate = eventDate,
+                    eventTime = eventTime.ifBlank { "11:00" },
+                    eventName = eventName.trim(),
+                    eventAddress = eventAddress.trim().ifBlank { o.eventAddress },
+                    contactPerson = contactPerson.trim().ifBlank { o.contactPerson },
+                    contactPhone = contactPhone.trim().ifBlank { o.contactPhone },
+                    totalPortions = totals.totalPortions,
+                    subtotal = totals.subtotal.scale2(),
+                    discountAmount = totals.discountAmount.scale2(),
+                    deliveryFee = totals.deliveryFee.scale2(),
+                    additionalFee = totals.additionalFee.scale2(),
+                    grandTotal = totals.grandTotal.scale2(),
+                    notes = notes.trim(),
+                    updatedAt = nowTs,
+                    items = storedItems,
+                )
+            } else o
+        }
+
+        val audit = StoredAuditLog(
+            id = "aud-${UUID.randomUUID().toString().take(8)}",
+            action = "UPDATE_CATERING_ORDER",
+            entityType = "catering_orders",
+            createdAt = nowTs,
+            newValueSummary = "Edit order ${targetOrder.orderNumber}: ${totals.totalPortions} porsi (${Formatters.formatRupiah(totals.grandTotal)})",
+        )
+        persistLocked(
+            snap.copy(
+                cateringOrders = updatedOrders,
+                auditLogs = listOf(audit) + snap.auditLogs,
+            )
+        )
     }
 
     // ─── Helpers ──────────────────────────────────────────────────────────────

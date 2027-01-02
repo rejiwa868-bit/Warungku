@@ -20,15 +20,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.PointOfSale
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material.icons.outlined.WarningAmber
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Landmark
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.ReceiptText
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.Store
+import com.composables.icons.lucide.TriangleAlert
+import com.example.ui.icons.WarungBrandIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -186,14 +185,14 @@ fun DashboardScreen() {
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = colors.ink,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
                                 text = "Makanan Khas Banjarmasin • $todayLabel",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.inkSecondary,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -239,7 +238,7 @@ fun DashboardScreen() {
                 ) {
                     SwiftButton(
                         label = "Buka Kasir",
-                        icon = Icons.Outlined.PointOfSale,
+                        icon = Lucide.ShoppingBag,
                         style = SwiftButtonStyle.PRIMARY,
                         onClick = { navigateTo(WarungDestination.POS) },
                         modifier = Modifier
@@ -301,42 +300,86 @@ fun DashboardScreen() {
         }
 
         item(key = "dash_bento_actions", contentType = "bento_actions") {
-            BentoEqualRow(
-                modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
-                spacing = 8.dp,
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = layout.screenHorizontalPadding),
             ) {
-                BentoActionTile(
-                    label = "Kasir",
-                    subtitle = "Catat jual",
-                    icon = Icons.Outlined.PointOfSale,
-                    tone = BentoTone.ACCENT,
-                    onClick = { navigateTo(WarungDestination.POS) },
-                    modifier = Modifier.weight(1f).testTag("dash_bento_pos"),
-                )
-                BentoActionTile(
-                    label = "Catering",
-                    subtitle = "12 paket",
-                    icon = Icons.Outlined.Storefront,
-                    tone = BentoTone.INFO,
-                    onClick = { navigateTo(WarungDestination.CATERING) },
-                    modifier = Modifier.weight(1f).testTag("dash_bento_catering"),
-                )
-                BentoActionTile(
-                    label = "Bahan",
-                    subtitle = if (lowStockItems.isNotEmpty()) "${lowStockItems.size} menipis" else "Stok aman",
-                    icon = Icons.Outlined.WarningAmber,
-                    tone = if (lowStockItems.isNotEmpty()) BentoTone.WARNING else BentoTone.POSITIVE,
-                    onClick = { navigateTo(WarungDestination.INVENTORY) },
-                    modifier = Modifier.weight(1f).testTag("dash_bento_inventory"),
-                )
-                BentoActionTile(
-                    label = "Uang",
-                    subtitle = "Kas & bon",
-                    icon = Icons.Outlined.Payments,
-                    tone = BentoTone.NEUTRAL,
-                    onClick = { navigateTo(WarungDestination.FINANCE) },
-                    modifier = Modifier.weight(1f).testTag("dash_bento_finance"),
-                )
+                if (maxWidth < 480.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BentoEqualRow(spacing = 8.dp) {
+                            BentoActionTile(
+                                label = "Kasir",
+                                subtitle = "Catat jual",
+                                icon = Lucide.ShoppingBag,
+                                tone = BentoTone.ACCENT,
+                                onClick = { navigateTo(WarungDestination.POS) },
+                                modifier = Modifier.weight(1f).testTag("dash_bento_pos"),
+                            )
+                            BentoActionTile(
+                                label = "Catering",
+                                subtitle = "12 paket",
+                                icon = Lucide.Store,
+                                tone = BentoTone.INFO,
+                                onClick = { navigateTo(WarungDestination.CATERING) },
+                                modifier = Modifier.weight(1f).testTag("dash_bento_catering"),
+                            )
+                        }
+                        BentoEqualRow(spacing = 8.dp) {
+                            BentoActionTile(
+                                label = "Bahan",
+                                subtitle = if (lowStockItems.isNotEmpty()) "${lowStockItems.size} menipis" else "Stok aman",
+                                icon = Lucide.TriangleAlert,
+                                tone = if (lowStockItems.isNotEmpty()) BentoTone.WARNING else BentoTone.POSITIVE,
+                                onClick = { navigateTo(WarungDestination.INVENTORY) },
+                                modifier = Modifier.weight(1f).testTag("dash_bento_inventory"),
+                            )
+                            BentoActionTile(
+                                label = "Uang",
+                                subtitle = "Kas & bon",
+                                icon = WarungBrandIcons.Tunai,
+                                tone = BentoTone.NEUTRAL,
+                                onClick = { navigateTo(WarungDestination.FINANCE) },
+                                modifier = Modifier.weight(1f).testTag("dash_bento_finance"),
+                            )
+                        }
+                    }
+                } else {
+                    BentoEqualRow(spacing = 8.dp) {
+                        BentoActionTile(
+                            label = "Kasir",
+                            subtitle = "Catat jual",
+                            icon = Lucide.ShoppingBag,
+                            tone = BentoTone.ACCENT,
+                            onClick = { navigateTo(WarungDestination.POS) },
+                            modifier = Modifier.weight(1f).testTag("dash_bento_pos"),
+                        )
+                        BentoActionTile(
+                            label = "Catering",
+                            subtitle = "12 paket",
+                            icon = Lucide.Store,
+                            tone = BentoTone.INFO,
+                            onClick = { navigateTo(WarungDestination.CATERING) },
+                            modifier = Modifier.weight(1f).testTag("dash_bento_catering"),
+                        )
+                        BentoActionTile(
+                            label = "Bahan",
+                            subtitle = if (lowStockItems.isNotEmpty()) "${lowStockItems.size} menipis" else "Stok aman",
+                            icon = Lucide.TriangleAlert,
+                            tone = if (lowStockItems.isNotEmpty()) BentoTone.WARNING else BentoTone.POSITIVE,
+                            onClick = { navigateTo(WarungDestination.INVENTORY) },
+                            modifier = Modifier.weight(1f).testTag("dash_bento_inventory"),
+                        )
+                        BentoActionTile(
+                            label = "Uang",
+                            subtitle = "Kas & bon",
+                            icon = WarungBrandIcons.Tunai,
+                            tone = BentoTone.NEUTRAL,
+                            onClick = { navigateTo(WarungDestination.FINANCE) },
+                            modifier = Modifier.weight(1f).testTag("dash_bento_finance"),
+                        )
+                    }
+                }
             }
         }
 
@@ -379,10 +422,11 @@ fun DashboardScreen() {
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.muted,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Spacer(Modifier.width(10.dp))
                     SwiftButton(
                         label = "Buka Catering",
                         style = SwiftButtonStyle.TINTED,
@@ -399,7 +443,7 @@ fun DashboardScreen() {
                             title = "Order Aktif",
                             value = "${cateringSummary.first}",
                             subtitle = "Pesanan berjalan",
-                            icon = Icons.Outlined.ReceiptLong,
+                            icon = Lucide.ReceiptText,
                             tone = BentoTone.ACCENT,
                             valueColor = colors.accentDark,
                             onClick = { navigateTo(WarungDestination.CATERING) },
@@ -412,7 +456,7 @@ fun DashboardScreen() {
                             title = "Piutang Catering",
                             value = Formatters.formatRupiah(cateringSummary.second),
                             subtitle = if (hasReceivable) "Perlu penagihan" else "Semua lunas",
-                            icon = Icons.Outlined.AccountBalance,
+                            icon = Lucide.Landmark,
                             tone = if (hasReceivable) BentoTone.WARNING else BentoTone.POSITIVE,
                             valueColor = if (hasReceivable) colors.warningDark else colors.positiveDark,
                             onClick = { navigateTo(WarungDestination.CATERING) },
@@ -543,27 +587,44 @@ fun DashboardScreen() {
                                             store.send(WarungAction.Reports.SelectPeriod(p))
                                             navigateTo(WarungDestination.REPORTS)
                                         },
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (p == ReportPeriod.TODAY) colors.accentSoft.copy(alpha = 0.55f) else colors.subtleBg,
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (p == ReportPeriod.TODAY) colors.accentSoft.copy(alpha = 0.65f) else colors.subtleBg,
                                         border = BorderStroke(
-                                            MaterialTheme.warungStrokes.hairline,
-                                            if (p == ReportPeriod.TODAY) colors.accent.copy(alpha = 0.35f) else colors.border,
+                                            MaterialTheme.warungStrokes.border,
+                                            if (p == ReportPeriod.TODAY) colors.accent.copy(alpha = 0.65f) else colors.borderStrong,
                                         ),
+                                        shadowElevation = 1.dp,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .heightIn(min = 58.dp)
+                                            .heightIn(min = 62.dp)
                                             .testTag("dash_period_${p.name.lowercase()}"),
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                                         ) {
-                                            Text(
-                                                text = p.label,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (p == ReportPeriod.TODAY) colors.accentDark else colors.inkSecondary,
-                                                maxLines = 1,
-                                            )
-                                            Spacer(Modifier.height(2.dp))
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(
+                                                    text = p.label,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (p == ReportPeriod.TODAY) colors.accentDark else colors.inkSecondary,
+                                                    maxLines = 2,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                                Spacer(Modifier.width(4.dp))
+                                                Icon(
+                                                    imageVector = Lucide.ChevronRight,
+                                                    contentDescription = null,
+                                                    tint = if (p == ReportPeriod.TODAY) colors.accent else colors.muted,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            }
+                                            Spacer(Modifier.height(3.dp))
                                             Text(
                                                 text = Formatters.formatRupiah(pRep?.netSales ?: BigDecimal.ZERO),
                                                 style = MoneySmallStyle,
@@ -576,7 +637,8 @@ fun DashboardScreen() {
                                                 text = "${pRep?.txCount ?: 0} transaksi",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = colors.muted,
-                                                maxLines = 1,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
                                             )
                                         }
                                     }
@@ -622,7 +684,7 @@ fun DashboardScreen() {
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                     ) {
                         Text("Atur", color = colors.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = "Buka Uang", tint = colors.accent, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.ChevronRight, contentDescription = "Buka Uang", tint = colors.accent, modifier = Modifier.size(16.dp))
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -636,9 +698,9 @@ fun DashboardScreen() {
                                 label = "Uang Cash",
                                 amount = cashBalance,
                                 subtitle = "Di laci kasir",
-                                icon = Icons.Outlined.Payments,
-                                iconTint = colors.inkSecondary,
-                                iconBg = colors.subtleBg,
+                                icon = WarungBrandIcons.Tunai,
+                                iconTint = colors.brandTunai,
+                                iconBg = colors.brandTunaiBg,
                                 onClick = { navigateTo(WarungDestination.FINANCE) },
                                 modifier = Modifier
                                     .weight(1f)
@@ -648,9 +710,9 @@ fun DashboardScreen() {
                                 label = "Transfer",
                                 amount = bankBalance,
                                 subtitle = "Di rekening",
-                                icon = Icons.Outlined.AccountBalance,
-                                iconTint = colors.positive,
-                                iconBg = colors.positiveBg,
+                                icon = Lucide.Landmark,
+                                iconTint = colors.brandTransfer,
+                                iconBg = colors.brandTransferBg,
                                 onClick = { navigateTo(WarungDestination.FINANCE) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -658,9 +720,9 @@ fun DashboardScreen() {
                                 label = "Qris",
                                 amount = qrisBalance,
                                 subtitle = "Catatan uang Qris",
-                                icon = Icons.Outlined.QrCode2,
-                                iconTint = colors.accent,
-                                iconBg = colors.accentSoft,
+                                icon = WarungBrandIcons.Qris,
+                                iconTint = colors.brandQris,
+                                iconBg = colors.brandQrisBg,
                                 amountColor = colors.ink,
                                 onClick = { navigateTo(WarungDestination.FINANCE) },
                                 modifier = Modifier
@@ -678,9 +740,9 @@ fun DashboardScreen() {
                                     label = "Uang Cash",
                                     amount = cashBalance,
                                     subtitle = "Di laci kasir",
-                                    icon = Icons.Outlined.Payments,
-                                    iconTint = colors.inkSecondary,
-                                    iconBg = colors.subtleBg,
+                                    icon = WarungBrandIcons.Tunai,
+                                    iconTint = colors.brandTunai,
+                                    iconBg = colors.brandTunaiBg,
                                     onClick = { navigateTo(WarungDestination.FINANCE) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -690,16 +752,16 @@ fun DashboardScreen() {
                                     label = "Transfer",
                                     amount = bankBalance,
                                     subtitle = "Di rekening",
-                                    icon = Icons.Outlined.AccountBalance,
-                                    iconTint = colors.positive,
-                                    iconBg = colors.positiveBg,
+                                    icon = Lucide.Landmark,
+                                    iconTint = colors.brandTransfer,
+                                    iconBg = colors.brandTransferBg,
                                     onClick = { navigateTo(WarungDestination.FINANCE) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                             CashPositionRowCard(
-                                icon = Icons.Outlined.QrCode2,
-                                iconTint = colors.accent,
+                                icon = WarungBrandIcons.Qris,
+                                iconTint = colors.brandQris,
                                 title = "Qris",
                                 subtitle = "Catatan uang Qris",
                                 amount = qrisBalance,
@@ -746,7 +808,7 @@ fun DashboardScreen() {
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.WarningAmber,
+                                imageVector = Lucide.TriangleAlert,
                                 contentDescription = null,
                                 tint = colors.warning,
                                 modifier = Modifier.size(20.dp),
@@ -774,7 +836,7 @@ fun DashboardScreen() {
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                         ) {
                             Text("Bahan", color = colors.accent, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-                            Icon(Icons.Outlined.ChevronRight, contentDescription = "Buka Bahan", tint = colors.accent, modifier = Modifier.size(16.dp))
+                            Icon(Lucide.ChevronRight, contentDescription = "Buka Bahan", tint = colors.accent, modifier = Modifier.size(16.dp))
                         }
                     }
 
@@ -796,7 +858,7 @@ fun DashboardScreen() {
                                     text = ing.name,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.ink,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -839,7 +901,7 @@ fun DashboardScreen() {
                             .fillMaxWidth()
                             .padding(vertical = 8.dp),
                     ) {
-                        Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
+                        Icon(Lucide.ReceiptText, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = "Urutan menu paling laku muncul otomatis setelah ada yang beli.",
@@ -875,7 +937,7 @@ fun DashboardScreen() {
                                     text = top.name,
                                     style = MaterialTheme.typography.titleSmall,
                                     color = colors.ink,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
@@ -907,7 +969,7 @@ private fun SummaryStatColumn(
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.warungColors.muted,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(2.dp))
@@ -961,19 +1023,26 @@ private fun CashPositionRowCard(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.ink,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = if (highlightWarning) colors.warningDark else colors.muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(Modifier.width(10.dp))
             RupiahAmountText(amount = amount, color = amountColor)
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Lucide.ChevronRight,
+                contentDescription = null,
+                tint = if (highlightWarning) colors.warningDark else colors.accent,
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }

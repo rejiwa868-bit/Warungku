@@ -12,22 +12,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.EventNote
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PointOfSale
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.Assessment
-import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.EventNote
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.PointOfSale
-import androidx.compose.material.icons.outlined.Refresh
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.ChartColumn
+import com.composables.icons.lucide.House
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Moon
+import com.composables.icons.lucide.Package
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.Sun
+import com.composables.icons.lucide.Wallet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,12 +100,12 @@ enum class WarungDestination(
     val unselectedIcon: ImageVector,
     val tag: String,
 ) {
-    DASHBOARD(WarungRoute.Dashboard, "Beranda", Icons.Filled.Home, Icons.Outlined.Home, "nav_dashboard"),
-    POS(WarungRoute.Pos, "Kasir", Icons.Filled.PointOfSale, Icons.Outlined.PointOfSale, "nav_pos"),
-    CATERING(WarungRoute.Catering, "Catering", Icons.Filled.EventNote, Icons.Outlined.EventNote, "nav_catering"),
-    INVENTORY(WarungRoute.Inventory, "Bahan", Icons.Filled.Inventory2, Icons.Outlined.Inventory2, "nav_inventory"),
-    FINANCE(WarungRoute.Finance, "Uang", Icons.Filled.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "nav_finance"),
-    REPORTS(WarungRoute.Reports, "Catatan", Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_reports");
+    DASHBOARD(WarungRoute.Dashboard, "Beranda", Lucide.House, Lucide.House, "nav_dashboard"),
+    POS(WarungRoute.Pos, "Kasir", Lucide.ShoppingBag, Lucide.ShoppingBag, "nav_pos"),
+    CATERING(WarungRoute.Catering, "Catering", Lucide.CalendarDays, Lucide.CalendarDays, "nav_catering"),
+    INVENTORY(WarungRoute.Inventory, "Bahan", Lucide.Package, Lucide.Package, "nav_inventory"),
+    FINANCE(WarungRoute.Finance, "Uang", Lucide.Wallet, Lucide.Wallet, "nav_finance"),
+    REPORTS(WarungRoute.Reports, "Catatan", Lucide.ChartColumn, Lucide.ChartColumn, "nav_reports");
 
     fun toSwiftTabItem(): SwiftTabItem = SwiftTabItem(
         id = name,
@@ -255,10 +249,10 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                                 modifier = Modifier.testTag("topbar_theme_toggle"),
                             ) {
                                 Icon(
-                                    imageVector = if (themeController.isDarkResolved) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                    imageVector = if (themeController.isDarkResolved) Lucide.Sun else Lucide.Moon,
                                     contentDescription = if (themeController.isDarkResolved) "Beralih ke mode terang" else "Beralih ke mode gelap",
                                     tint = colors.accent,
-                                    modifier = Modifier.size(21.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                             IconButton(
@@ -266,10 +260,10 @@ fun WarungApp(store: WarungStore = viewModel<WarungViewModel>()) {
                                 modifier = Modifier.testTag("topbar_refresh"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Refresh,
+                                    imageVector = Lucide.RefreshCw,
                                     contentDescription = "Muat ulang data",
                                     tint = colors.accent,
-                                    modifier = Modifier.size(22.dp),
+                                    modifier = Modifier.size(20.dp),
                                 )
                             }
                         },

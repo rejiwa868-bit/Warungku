@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,18 +35,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Cancel
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.RestaurantMenu
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ShoppingBag
+import com.composables.icons.lucide.CircleX
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.ReceiptText
+import com.composables.icons.lucide.ShoppingBag
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.UtensilsCrossed
+import com.example.ui.icons.WarungBrandIcons
+import com.example.ui.icons.WhatsAppActionButton
+import com.example.ui.icons.paymentMethodVisual
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -90,6 +92,7 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.ErrorStateView
 import com.example.ui.components.LoadingStateView
 import com.example.ui.components.MenuThumbnail
+import com.example.ui.components.PaymentSuccessConfirmationHero
 import com.example.ui.components.PosHairlineDivider
 import com.example.ui.components.PosUnderlineTabs
 import com.example.ui.components.RupiahAmountText
@@ -414,7 +417,7 @@ private fun PosMenuCatalog(
             EmptyStateView(
                 title = "Menu Tidak Ditemukan",
                 description = "Ubah kata kunci pencarian atau pilih kategori menu lain.",
-                icon = Icons.Outlined.RestaurantMenu,
+                icon = Lucide.UtensilsCrossed,
                 modifier = Modifier.padding(top = 12.dp),
             )
         } else {
@@ -536,7 +539,7 @@ private fun PosMenuCatalog(
                                                 ),
                                         ) {
                                             Icon(
-                                                Icons.Outlined.Remove,
+                                                Lucide.Minus,
                                                 contentDescription = "Kurangi ${menu.name}",
                                                 tint = colors.ink,
                                                 modifier = Modifier.size(15.dp),
@@ -564,7 +567,7 @@ private fun PosMenuCatalog(
                                                 .background(colors.accent),
                                         ) {
                                             Icon(
-                                                Icons.Outlined.Add,
+                                                Lucide.Plus,
                                                 contentDescription = "Tambah ${menu.name}",
                                                 tint = colors.onAccent,
                                                 modifier = Modifier.size(15.dp),
@@ -593,7 +596,7 @@ private fun PosMenuCatalog(
                                                 .background(colors.subtleBg),
                                         ) {
                                             Icon(
-                                                Icons.Outlined.Add,
+                                                Lucide.Plus,
                                                 contentDescription = "Tambah ${menu.name} ke pesanan",
                                                 tint = colors.ink,
                                                 modifier = Modifier.size(16.dp),
@@ -699,7 +702,7 @@ private fun PosCheckoutPanel(
                         .clickable { onAction(WarungAction.Pos.ClearCart) }
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                 ) {
-                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.negative)
+                    Icon(Lucide.Trash2, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.negative)
                     Spacer(Modifier.width(4.dp))
                     Text("Kosongkan", color = colors.negative, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 }
@@ -711,7 +714,7 @@ private fun PosCheckoutPanel(
             EmptyStateView(
                 title = "Belum Ada Pesanan",
                 description = "Ketuk menu pada katalog untuk menambahkan pesanan.",
-                icon = Icons.Outlined.ShoppingBag,
+                icon = Lucide.ShoppingBag,
             )
             return
         }
@@ -731,7 +734,7 @@ private fun PosCheckoutPanel(
                             item.menu.name,
                             style = MaterialTheme.typography.titleSmall,
                             color = colors.ink,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
@@ -745,7 +748,7 @@ private fun PosCheckoutPanel(
                             onClick = { onAction(WarungAction.Pos.UpdateCartQty(item.menu.id, -1)) },
                             modifier = Modifier.testTag("cart_dec_${item.menu.id}"),
                         ) {
-                            Icon(Icons.Outlined.Remove, contentDescription = "Kurangi jumlah", tint = colors.ink, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Minus, contentDescription = "Kurangi jumlah", tint = colors.ink, modifier = Modifier.size(18.dp))
                         }
                         Text(
                             "${item.qty}",
@@ -758,7 +761,7 @@ private fun PosCheckoutPanel(
                             onClick = { onAction(WarungAction.Pos.UpdateCartQty(item.menu.id, 1)) },
                             modifier = Modifier.testTag("cart_inc_${item.menu.id}"),
                         ) {
-                            Icon(Icons.Outlined.Add, contentDescription = "Tambah jumlah", tint = colors.accent, modifier = Modifier.size(18.dp))
+                            Icon(Lucide.Plus, contentDescription = "Tambah jumlah", tint = colors.accent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -849,11 +852,19 @@ private fun PosCheckoutPanel(
         }
 
         if (!splitMode) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 PaymentMethod.entries.forEach { method ->
+                    val visual = paymentMethodVisual(method)
                     SwiftChip(
                         label = method.label,
                         selected = singleMethod == method,
+                        leadingIcon = visual.icon,
+                        iconTint = visual.tint,
                         onClick = { singleMethod = method },
                         modifier = Modifier.testTag("pos_pay_${method.apiValue}"),
                     )
@@ -866,6 +877,7 @@ private fun PosCheckoutPanel(
                     onValueChange = { cashTenderedInput = it.filter { ch -> ch.isDigit() } },
                     label = "Uang Diterima (Rp)",
                     placeholder = "0",
+                    leadingIcon = WarungBrandIcons.Tunai,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 if (tenderedAmount >= totals.netTotal && tenderedAmount > BigDecimal.ZERO) {
@@ -884,6 +896,7 @@ private fun PosCheckoutPanel(
                 onValueChange = { splitCashInput = it.filter { ch -> ch.isDigit() } },
                 label = "Jumlah Uang Cash (Rp)",
                 placeholder = "0",
+                leadingIcon = WarungBrandIcons.Tunai,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 inputTag = "split_cash_input",
             )
@@ -893,6 +906,7 @@ private fun PosCheckoutPanel(
                 onValueChange = { splitQrisInput = it.filter { ch -> ch.isDigit() } },
                 label = "Jumlah Qris (Rp)",
                 placeholder = "0",
+                leadingIcon = WarungBrandIcons.Qris,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 inputTag = "split_qris_input",
             )
@@ -902,6 +916,7 @@ private fun PosCheckoutPanel(
                 onValueChange = { splitTransferInput = it.filter { ch -> ch.isDigit() } },
                 label = "Jumlah Transfer (Rp)",
                 placeholder = "0",
+                leadingIcon = WarungBrandIcons.Transfer,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 inputTag = "split_transfer_input",
             )
@@ -1002,7 +1017,7 @@ private fun PosSalesHistoryList(
                 } else {
                     "Belum ada transaksi pada periode ${selectedPeriodFilter?.label}."
                 },
-                icon = Icons.Outlined.ReceiptLong,
+                icon = Lucide.ReceiptText,
                 modifier = Modifier.padding(top = 12.dp),
             )
             return@Column
@@ -1137,7 +1152,7 @@ private fun PosSalesHistoryList(
                     ) {
                         SwiftButton(
                             label = "Ubah Pesanan",
-                            icon = Icons.Outlined.Edit,
+                            icon = Lucide.Pencil,
                             style = SwiftButtonStyle.TINTED,
                             enabled = !actionInFlight,
                             onClick = { editTarget = sale },
@@ -1145,7 +1160,7 @@ private fun PosSalesHistoryList(
                         )
                         SwiftButton(
                             label = "Batalkan",
-                            icon = Icons.Outlined.Cancel,
+                            icon = Lucide.CircleX,
                             style = SwiftButtonStyle.SECONDARY,
                             enabled = !actionInFlight,
                             onClick = {
@@ -1243,10 +1258,8 @@ private fun ReceiptSuccessDialog(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                SwiftButton(
-                    label = "Bagikan Struk",
-                    icon = Icons.Outlined.Share,
-                    style = SwiftButtonStyle.SECONDARY,
+                WhatsAppActionButton(
+                    label = "Kirim Struk WA",
                     onClick = {
                         val shareIntent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
@@ -1267,22 +1280,28 @@ private fun ReceiptSuccessDialog(
             }
         },
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = colors.positive, modifier = Modifier.size(40.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(invoiceNumber, style = CodeMonoSmallStyle, fontWeight = FontWeight.Bold, color = colors.muted)
-            Text(Formatters.formatRupiah(total), style = MaterialTheme.typography.headlineMedium, color = colors.accent)
-        }
+        PaymentSuccessConfirmationHero(
+            invoiceNumber = invoiceNumber,
+            totalAmount = Formatters.formatRupiah(total),
+            payments = payments,
+            isDuplicateWarning = isDuplicateWarning,
+        )
         SwiftDivider()
         items.forEach {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top,
             ) {
-                Text("${it.qty}× ${it.menu.name}", style = MaterialTheme.typography.bodyMedium, color = colors.ink)
+                Text(
+                    text = "${it.qty}× ${it.menu.name}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text(Formatters.formatRupiah(it.lineNet), style = MoneySmallStyle, color = colors.inkSecondary)
             }
         }

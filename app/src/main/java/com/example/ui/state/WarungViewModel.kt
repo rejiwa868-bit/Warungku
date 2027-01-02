@@ -56,6 +56,10 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
     private fun activeDataSource(): WarungDataSource =
         if (_state.value.session.isPreviewMode) localStore else cloudRepository
 
+    override suspend fun exportBackupJson(): Result<String> = withContext(Dispatchers.IO) {
+        activeDataSource().exportBackupJson()
+    }
+
     init {
         bootstrap()
     }
@@ -184,6 +188,14 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
 
             WarungAction.System.RefreshAll -> refreshAllData()
             is WarungAction.System.NotifyUser -> updateSnackbar(action.message, action.isError)
+            is WarungAction.System.ImportBackupJson -> launchMutation(
+                errorFallback = "Gagal memulihkan data dari file backup.",
+                block = { warungRepo.importBackupJson(action.jsonString) },
+                onSuccess = { latest, _ ->
+                    refreshAllData()
+                    latest to "Data warung berhasil dipulihkan dari backup!"
+                },
+            )
             WarungAction.System.ClearSnackbar ->
                 _state.update { it.copy(feedback = it.feedback.copy(snackbarMessage = null, snackbarIsError = false)) }
         }
@@ -948,18 +960,69 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
                 },
                 onSuccess = { latest, _ -> latest to "Resep versi baru disimpan." },
             )
-            is WarungAction.Catering.CreateOrder -> launchMutation(
-                errorFallback = "Gagal membuat pesanan catering.",
-                block = {
-                    localStore.createCateringOrder(
-                        action.customerId, action.eventDate, action.eventTime, action.eventName,
-                        action.eventAddress, action.contactPerson, action.contactPhone, action.items,
-                        action.discountAmount, action.deliveryFee, action.additionalFee,
-                        action.downPaymentRequired, action.notes, action.initialStatus,
-                    )
-                },
-                onSuccess = { latest, _ -> latest to "Pesanan catering berhasil dibuat." },
-            )
+            is WarungAction.Catering.CreateOrder -> {
+                var createdOrderId: String? = null
+                launchMutation(
+                    errorFallback = "Gagal membuat pesanan catering.",
+                    block = {
+                        localStore.createCateringOrder(
+                            customerId = action.customerId,
+                            eventDate = action.eventDate,
+                            eventTime = action.eventTime,
+                            eventName = action.eventName,
+                            eventAddress = action.eventAddress,
+                            contactPerson = action.contactPerson,
+                            contactPhone = action.contactPhone,
+                            items = action.items,
+                            discountAmount = action.discountAmount,
+                            deliveryFee = action.deliveryFee,
+                            additionalFee = action.additionalFee,
+                            downPaymentRequired = action.downPaymentRequired,
+                            notes = action.notes,
+                            initialStatus = action.initialStatus,
+                            newCustomerName = action.newCustomerName,
+                            newCustomerPhone = action.newCustomerPhone,
+                            initialPaymentMode = action.initialPaymentMode,
+                            initialPaymentAmount = action.initialPaymentAmount,
+                            initialPaymentMethod = action.initialPaymentMethod,
+                            onCreatedOrderId = { createdOrderId = it },
+                        )
+                    },
+                    onSuccess = { latest, _ ->
+                        latest.copy(
+                            catering = latest.catering.copy(lastCreatedOrderId = createdOrderId),
+                        ) to "Pesanan catering berhasil dibuat."
+                    },
+                )
+            }
+            WarungAction.Catering.DismissCreatedOrderReceipt -> {
+                _state.update { it.copy(catering = it.catering.copy(lastCreatedOrderId = null)) }
+            }
+            is WarungAction.Catering.UpdateOrder -> {
+                launchMutation(
+                    errorFallback = "Gagal memperbarui pesanan catering.",
+                    block = {
+                        localStore.updateCateringOrder(
+                            orderId = action.orderId,
+                            eventDate = action.eventDate,
+                            eventTime = action.eventTime,
+                            eventName = action.eventName,
+                            eventAddress = action.eventAddress,
+                            contactPerson = action.contactPerson,
+                            contactPhone = action.contactPhone,
+                            items = action.items,
+                            discountAmount = action.discountAmount,
+                            deliveryFee = action.deliveryFee,
+                            additionalFee = action.additionalFee,
+                            notes = action.notes,
+                        )
+                    },
+                    onSuccess = { latest, _ -> latest to "Pesanan catering berhasil diperbarui." },
+                )
+            }
+            WarungAction.Catering.DismissPaymentReceipt -> {
+                _state.update { it.copy(catering = it.catering.copy(lastCreatedPaymentId = null)) }
+            }
             is WarungAction.Catering.TransitionOrderStatus -> launchMutation(
                 errorFallback = "Gagal mengubah status pesanan.",
                 block = { localStore.transitionCateringOrderStatus(action.orderId, action.newStatus, action.reason) },
@@ -983,7 +1046,12 @@ class WarungViewModel(application: Application) : AndroidViewModel(application),
                         action.cashAccountId, action.paymentDate, action.referenceNumber, action.notes,
                     )
                 },
-                onSuccess = { latest, _ -> latest to "Pembayaran catering dicatat ke buku kas." },
+                onSuccess = { latest, _ ->
+                    val newPayment = latest.catering.payments.filter { it.cateringOrderId == action.orderId }.maxByOrNull { it.createdAt }
+                    latest.copy(
+                        catering = latest.catering.copy(lastCreatedPaymentId = newPayment?.id)
+                    ) to "Pembayaran catering dicatat ke buku kas."
+                },
             )
             is WarungAction.Catering.ReverseOrRefundPayment -> launchMutation(
                 errorFallback = "Gagal memproses refund / pembatalan.",

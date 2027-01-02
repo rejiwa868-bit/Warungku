@@ -42,6 +42,7 @@ import com.example.domain.BusinessUnit
 import com.example.domain.CateringOrder
 import com.example.domain.CateringOrderItem
 import com.example.domain.CateringOrderStatus
+import com.example.domain.CateringInitialPaymentMode
 import com.example.domain.CateringPackage
 import com.example.domain.CateringPackageItem
 import com.example.domain.CateringPackageType
@@ -2200,9 +2201,17 @@ class LocalInteractiveWarungStore(
         downPaymentRequired: BigDecimal,
         notes: String,
         initialStatus: CateringOrderStatus = CateringOrderStatus.DRAFT,
+        newCustomerName: String = "",
+        newCustomerPhone: String = "",
+        initialPaymentMode: CateringInitialPaymentMode = CateringInitialPaymentMode.UNPAID,
+        initialPaymentAmount: BigDecimal = BigDecimal.ZERO,
+        initialPaymentMethod: PaymentMethod = PaymentMethod.CASH,
+        onCreatedOrderId: (String) -> Unit = {},
     ): Result<Unit> = cateringOps.createCateringOrder(
         customerId, eventDate, eventTime, eventName, eventAddress, contactPerson, contactPhone,
         items, discountAmount, deliveryFee, additionalFee, downPaymentRequired, notes, initialStatus,
+        newCustomerName, newCustomerPhone, initialPaymentMode, initialPaymentAmount, initialPaymentMethod,
+        onCreatedOrderId,
     )
 
     suspend fun transitionCateringOrderStatus(
@@ -2298,6 +2307,39 @@ class LocalInteractiveWarungStore(
         deliveredCounts: Map<String, Int> = emptyMap(),
         notes: String = "",
     ): Result<Unit> = cateringOps.updateDeliveryStatus(deliveryId, newStatus, proofUrl, deliveredCounts, notes)
+
+    suspend fun updateCateringOrder(
+        orderId: String,
+        eventDate: String,
+        eventTime: String,
+        eventName: String,
+        eventAddress: String,
+        contactPerson: String,
+        contactPhone: String,
+        items: List<CateringOrderItem>,
+        discountAmount: BigDecimal,
+        deliveryFee: BigDecimal,
+        additionalFee: BigDecimal,
+        notes: String,
+    ): Result<Unit> = cateringOps.updateCateringOrder(
+        orderId, eventDate, eventTime, eventName, eventAddress, contactPerson, contactPhone,
+        items, discountAmount, deliveryFee, additionalFee, notes,
+    )
+
+    suspend fun exportBackupJson(): Result<String> = runCatching {
+        mutex.withLock {
+            val snap = getSnapshotLocked()
+            snapshotAdapter.toJson(snap)
+        }
+    }
+
+    suspend fun importBackupJson(jsonString: String): Result<Unit> = runCatching {
+        mutex.withLock {
+            val snap = snapshotAdapter.fromJson(jsonString)
+                ?: throw IllegalArgumentException("Format file backup JSON tidak valid.")
+            persistLocked(snap)
+        }
+    }
 
     private fun String.bd(): BigDecimal = toBigDecimalOrNull() ?: BigDecimal.ZERO
     private fun BigDecimal.scale2(): String = setScale(2, RoundingMode.HALF_UP).toPlainString()

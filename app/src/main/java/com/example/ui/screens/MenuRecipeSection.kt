@@ -23,14 +23,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddPhotoAlternate
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.HideImage
+import com.composables.icons.lucide.BookOpen
+import com.composables.icons.lucide.Copy
+import com.composables.icons.lucide.ImageOff
+import com.composables.icons.lucide.ImagePlus
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -178,7 +178,7 @@ fun MenuRecipeSection() {
                     )
                     SwiftButton(
                         label = "Tambah Menu",
-                        icon = Icons.Outlined.Add,
+                        icon = Lucide.Plus,
                         style = SwiftButtonStyle.PRIMARY,
                         onClick = {
                             editingMenu = null
@@ -310,7 +310,7 @@ fun MenuRecipeSection() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         SwiftButton(
                             label = "Takaran (${recipes.size})",
-                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            icon = Lucide.BookOpen,
                             style = SwiftButtonStyle.SECONDARY,
                             onClick = { recipeMenu = menu },
                         )
@@ -332,7 +332,7 @@ fun MenuRecipeSection() {
                             modifier = Modifier.testTag("duplicate_menu_${menu.id}"),
                         ) {
                             Icon(
-                                Icons.Outlined.ContentCopy,
+                                Lucide.Copy,
                                 contentDescription = "Duplikasi menu ${menu.name}",
                                 tint = colors.accent,
                                 modifier = Modifier.size(18.dp),
@@ -346,7 +346,7 @@ fun MenuRecipeSection() {
                             modifier = Modifier.testTag("edit_menu_${menu.id}"),
                         ) {
                             Icon(
-                                Icons.Outlined.Edit,
+                                Lucide.Pencil,
                                 contentDescription = "Ubah menu ${menu.name}",
                                 tint = colors.inkSecondary,
                                 modifier = Modifier.size(18.dp),
@@ -357,7 +357,7 @@ fun MenuRecipeSection() {
                             modifier = Modifier.testTag("delete_menu_${menu.id}"),
                         ) {
                             Icon(
-                                Icons.Outlined.DeleteOutline,
+                                Lucide.Trash2,
                                 contentDescription = "Hapus menu ${menu.name}",
                                 tint = colors.negative,
                                 modifier = Modifier.size(18.dp),
@@ -538,7 +538,7 @@ private fun MenuUpsertDialog(
             ) {
                 SwiftButton(
                     label = if (isCopyingPhoto) "Memuat foto..." else "Pilih Foto",
-                    icon = Icons.Outlined.AddPhotoAlternate,
+                    icon = Lucide.ImagePlus,
                     style = SwiftButtonStyle.TINTED,
                     enabled = !isCopyingPhoto,
                     fullWidth = true,
@@ -552,7 +552,7 @@ private fun MenuUpsertDialog(
                 if (!imageUrl.isNullOrBlank()) {
                     SwiftButton(
                         label = "Hapus Foto",
-                        icon = Icons.Outlined.HideImage,
+                        icon = Lucide.ImageOff,
                         style = SwiftButtonStyle.SECONDARY,
                         enabled = !isCopyingPhoto,
                         fullWidth = true,
@@ -619,7 +619,7 @@ private fun MenuUpsertDialog(
             SwiftDivider()
             SwiftButton(
                 label = "Hapus Menu Ini",
-                icon = Icons.Outlined.DeleteOutline,
+                icon = Lucide.Trash2,
                 style = SwiftButtonStyle.DESTRUCTIVE,
                 fullWidth = true,
                 onClick = onRequestDelete,
@@ -687,7 +687,7 @@ private fun RecipeEditorDialog(
                         )
                     }
                     IconButton(onClick = { onDeleteIngredient(rec.id) }) {
-                        Icon(Icons.Outlined.DeleteOutline, contentDescription = "Hapus bahan resep", tint = colors.inkSecondary)
+                        Icon(Lucide.Trash2, contentDescription = "Hapus bahan resep", tint = colors.inkSecondary)
                     }
                 }
             }

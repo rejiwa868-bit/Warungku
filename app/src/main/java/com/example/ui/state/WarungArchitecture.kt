@@ -32,6 +32,7 @@ import com.example.domain.StaffProfile
 import com.example.domain.StockMovement
 import com.example.domain.StockMovementType
 import com.example.domain.BusinessUnit
+import com.example.domain.CateringInitialPaymentMode
 import com.example.domain.CateringOrder
 import com.example.domain.CateringOrderItem
 import com.example.domain.CateringOrderStatus
@@ -175,6 +176,8 @@ data class CateringSlice(
     val productionBatches: List<ProductionBatch> = emptyList(),
     val deliveries: List<Delivery> = emptyList(),
     val combinedReports: Map<ReportPeriod, CombinedBusinessReport> = emptyMap(),
+    val lastCreatedOrderId: String? = null,
+    val lastCreatedPaymentId: String? = null,
 )
 
 /**
@@ -343,6 +346,8 @@ sealed interface WarungAction {
 
         data class CreateOrder(
             val customerId: String,
+            val newCustomerName: String = "",
+            val newCustomerPhone: String = "",
             val eventDate: String,
             val eventTime: String = "11:00",
             val eventName: String,
@@ -356,7 +361,28 @@ sealed interface WarungAction {
             val downPaymentRequired: BigDecimal = BigDecimal.ZERO,
             val notes: String = "",
             val initialStatus: CateringOrderStatus = CateringOrderStatus.DRAFT,
+            val initialPaymentMode: CateringInitialPaymentMode = CateringInitialPaymentMode.UNPAID,
+            val initialPaymentAmount: BigDecimal = BigDecimal.ZERO,
+            val initialPaymentMethod: PaymentMethod = PaymentMethod.CASH,
         ) : Catering
+
+        data class UpdateOrder(
+            val orderId: String,
+            val eventDate: String,
+            val eventTime: String,
+            val eventName: String,
+            val eventAddress: String,
+            val contactPerson: String,
+            val contactPhone: String,
+            val items: List<CateringOrderItem>,
+            val discountAmount: BigDecimal,
+            val deliveryFee: BigDecimal,
+            val additionalFee: BigDecimal,
+            val notes: String,
+        ) : Catering
+
+        data object DismissCreatedOrderReceipt : Catering
+        data object DismissPaymentReceipt : Catering
 
         data class TransitionOrderStatus(
             val orderId: String,
@@ -451,6 +477,7 @@ sealed interface WarungAction {
     sealed interface System : WarungAction {
         data object RefreshAll : System
         data class NotifyUser(val message: String, val isError: Boolean = false) : System
+        data class ImportBackupJson(val jsonString: String) : System
         data object ClearSnackbar : System
     }
 }
@@ -459,6 +486,7 @@ sealed interface WarungAction {
 interface WarungStore {
     val state: StateFlow<WarungAppState>
     fun send(action: WarungAction)
+    suspend fun exportBackupJson(): Result<String>
 }
 
 val LocalWarungStore = staticCompositionLocalOf<WarungStore> {

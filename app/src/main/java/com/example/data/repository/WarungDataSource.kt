@@ -160,4 +160,7 @@ interface WarungDataSource {
 
     suspend fun getFinancialReport(startDate: String, endDate: String): Result<FinancialReport>
     suspend fun getAuditLogs(): Result<List<AuditLogEntry>>
+
+    suspend fun exportBackupJson(): Result<String>
+    suspend fun importBackupJson(jsonString: String): Result<Unit>
 }

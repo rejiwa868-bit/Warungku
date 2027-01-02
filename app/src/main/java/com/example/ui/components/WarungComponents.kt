@@ -24,11 +24,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Refresh
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CloudOff
+import com.composables.icons.lucide.Inbox
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RefreshCw
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.core.Formatters
 import com.example.ui.state.ReportPeriod
 import com.example.ui.swiftui.SwiftDivider
@@ -136,16 +138,25 @@ fun WarungCard(
             .fillMaxWidth()
             .clip(shape)
     }
-    val stroke = if (elevation > 0.dp) null else BorderStroke(
-        MaterialTheme.warungStrokes.hairline,
-        borderColor.copy(alpha = 0.65f),
-    )
+    val strokes = MaterialTheme.warungStrokes
+    val stroke = when {
+        elevation > 0.dp -> null
+        onClick != null -> BorderStroke(
+            strokes.border,
+            if (borderColor == colors.border) colors.borderStrong else borderColor.copy(alpha = 0.88f),
+        )
+        else -> BorderStroke(
+            strokes.hairline,
+            borderColor.copy(alpha = 0.65f),
+        )
+    }
+    val resolvedElevation = if (elevation > 0.dp) elevation else if (onClick != null) 1.dp else 0.dp
 
     Surface(
         shape = shape,
         color = Color.Transparent,
         border = stroke,
-        shadowElevation = elevation,
+        shadowElevation = resolvedElevation,
         modifier = baseModifier,
     ) {
         Column(
@@ -240,9 +251,11 @@ fun IconBadge(
     cornerRadius: Dp = 10.dp,
     modifier: Modifier = Modifier,
 ) {
+    val strokes = MaterialTheme.warungStrokes
     Surface(
         color = containerColor,
         shape = RoundedCornerShape(cornerRadius),
+        border = BorderStroke(strokes.hairline, tint.copy(alpha = 0.18f)),
         modifier = modifier.size(size),
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -296,11 +309,15 @@ fun KpiTileCard(
             .fillMaxWidth()
             .clip(shape)
     }
+    val strokes = MaterialTheme.warungStrokes
     Surface(
         shape = shape,
         color = Color.Transparent,
-        border = BorderStroke(MaterialTheme.warungStrokes.hairline, iconTint.copy(alpha = 0.22f)),
-        shadowElevation = 0.dp,
+        border = BorderStroke(
+            if (onClick != null) strokes.border else strokes.hairline,
+            iconTint.copy(alpha = if (onClick != null) 0.36f else 0.22f),
+        ),
+        shadowElevation = if (onClick != null) 1.dp else 0.dp,
         modifier = clickMod,
     ) {
         Column(
@@ -316,12 +333,13 @@ fun KpiTileCard(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelMedium.copy(lineHeight = 15.sp),
                     color = colors.inkSecondary,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(Modifier.width(6.dp))
                 Box(
                     modifier = Modifier
                         .size(28.dp)
@@ -343,15 +361,35 @@ fun KpiTileCard(
                 color = amountColor,
                 style = MoneyMediumStyle,
             )
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (!subtitle.isNullOrBlank() || onClick != null) {
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                            color = colors.muted,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (onClick != null) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            imageVector = Lucide.ChevronRight,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -394,7 +432,7 @@ fun PosSectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
                 color = colors.ink,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             if (!subtitle.isNullOrBlank()) {
@@ -403,7 +441,7 @@ fun PosSectionHeader(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -535,7 +573,8 @@ fun StatusBadge(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = textColor,
-            maxLines = 1,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
         )
     }
@@ -633,7 +672,7 @@ fun LoadingStateView(
 fun EmptyStateView(
     title: String,
     description: String,
-    icon: ImageVector = Icons.Outlined.Inbox,
+    icon: ImageVector = Lucide.Inbox,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -706,7 +745,7 @@ fun ErrorStateView(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             IconBadge(
-                icon = Icons.Outlined.CloudOff,
+                icon = Lucide.CloudOff,
                 tint = colors.negative,
                 containerColor = colors.surface,
                 size = 44.dp,
@@ -737,7 +776,7 @@ fun ErrorStateView(
                     .heightIn(min = 48.dp)
                     .testTag("retry_button"),
             ) {
-                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text("Coba Lagi")
             }
@@ -768,7 +807,7 @@ fun PermissionDeniedView(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 IconBadge(
-                    icon = Icons.Outlined.Lock,
+                    icon = Lucide.Lock,
                     tint = colors.inkSecondary,
                     containerColor = colors.subtleBg,
                     size = 44.dp,

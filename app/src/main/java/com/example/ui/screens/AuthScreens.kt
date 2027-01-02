@@ -28,15 +28,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Backspace
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Email
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
+import com.composables.icons.lucide.Delete
+import com.composables.icons.lucide.Eye
+import com.composables.icons.lucide.EyeOff
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.Lock
+import com.composables.icons.lucide.LogOut
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mail
+import com.composables.icons.lucide.RefreshCw
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -157,7 +157,7 @@ fun CloudLoginScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Outlined.Info, contentDescription = null, tint = colors.warning, modifier = Modifier.size(18.dp))
+                                Icon(Lucide.Info, contentDescription = null, tint = colors.warning, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     "Konfigurasi Supabase Diperlukan",
@@ -185,7 +185,7 @@ fun CloudLoginScreen(
                     value = email,
                     onValueChange = { email = it },
                     label = { Text("Email Akun") },
-                    leadingIcon = { Icon(Icons.Outlined.Email, contentDescription = null, tint = colors.muted) },
+                    leadingIcon = { Icon(Lucide.Mail, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
@@ -198,13 +198,14 @@ fun CloudLoginScreen(
                     value = password,
                     onValueChange = { password = it },
                     label = { Text("Kata Sandi") },
-                    leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.muted) },
+                    leadingIcon = { Icon(Lucide.Lock, contentDescription = null, tint = colors.muted, modifier = Modifier.size(18.dp)) },
                     trailingIcon = {
                         IconButton(onClick = { showPassword = !showPassword }) {
                             Icon(
-                                imageVector = if (showPassword) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                imageVector = if (showPassword) Lucide.EyeOff else Lucide.Eye,
                                 contentDescription = if (showPassword) "Sembunyikan sandi" else "Tampilkan sandi",
                                 tint = colors.muted,
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                     },
@@ -324,7 +325,7 @@ fun StaffPinScreen(
                         onClick = onLogoutCloud,
                         modifier = Modifier.testTag("logout_cloud_button"),
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.ink)
+                        Icon(Lucide.LogOut, contentDescription = null, modifier = Modifier.size(18.dp), tint = colors.ink)
                         Spacer(Modifier.width(4.dp))
                         Text("Keluar", color = colors.ink)
                     }
@@ -353,7 +354,7 @@ fun StaffPinScreen(
                             )
                             Spacer(Modifier.height(12.dp))
                             OutlinedButton(onClick = onRefreshStaff, shape = RoundedCornerShape(10.dp)) {
-                                Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Lucide.RefreshCw, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("Muat Ulang Staf")
                             }
@@ -485,7 +486,7 @@ fun StaffPinScreen(
                                             .testTag("pin_key_$key"),
                                     ) {
                                         if (key == "<") {
-                                            Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Hapus digit", tint = colors.ink)
+                                            Icon(Lucide.Delete, contentDescription = "Hapus digit", tint = colors.ink, modifier = Modifier.size(20.dp))
                                         } else {
                                             Text(
                                                 text = key,

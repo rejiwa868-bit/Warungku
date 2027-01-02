@@ -25,13 +25,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.Receipt
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Paperclip
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Receipt
+import com.example.ui.icons.accountTypeVisual
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -222,16 +220,17 @@ private fun AccountsAndLedgerTab(
                     accountBalances.chunked(2).forEach { rowAccounts ->
                         BentoEqualRow(spacing = 8.dp) {
                             rowAccounts.forEach { acc ->
-                                val (icon, tone, subtitle) = when (acc.accountType) {
-                                    AccountType.CASH -> Triple(Icons.Outlined.Payments, BentoTone.NEUTRAL, "Kas di laci")
-                                    AccountType.BANK -> Triple(Icons.Outlined.AccountBalance, BentoTone.POSITIVE, "Rekening transfer")
-                                    AccountType.QRIS_CLEARING -> Triple(Icons.Outlined.QrCode2, BentoTone.INFO, "Saldo Qris")
+                                val visual = accountTypeVisual(acc.accountType)
+                                val (tone, subtitle) = when (acc.accountType) {
+                                    AccountType.CASH -> BentoTone.POSITIVE to "Kas di laci"
+                                    AccountType.BANK -> BentoTone.ACCENT to "Rekening transfer"
+                                    AccountType.QRIS_CLEARING -> BentoTone.INFO to "Saldo Qris"
                                 }
                                 BentoStatTile(
                                     title = acc.name,
                                     value = Formatters.formatRupiah(acc.currentBalance),
                                     subtitle = subtitle,
-                                    icon = icon,
+                                    icon = visual.icon,
                                     tone = tone,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -321,7 +320,7 @@ private fun ExpensesAndEquityTab(
                 trailing = {
                     SwiftButton(
                         label = "Catat",
-                        icon = Icons.Outlined.Add,
+                        icon = Lucide.Plus,
                         style = SwiftButtonStyle.PRIMARY,
                         onClick = { showAddDialog = true },
                         modifier = Modifier.testTag("add_expense_button"),
@@ -335,7 +334,7 @@ private fun ExpensesAndEquityTab(
             EmptyStateView(
                 title = "Belum Ada Catatan Uang Keluar",
                 description = "Catat pengeluaran gas, listrik, gaji, tambah modal, atau ambil uang di sini.",
-                icon = Icons.Outlined.Receipt,
+                icon = Lucide.Receipt,
                 actionLabel = "Catat Sekarang",
                 onAction = { showAddDialog = true },
                 modifier = Modifier.padding(top = 12.dp),
@@ -544,7 +543,7 @@ private fun NewExpenseDialog(
         )
         SwiftButton(
             label = if (receiptUri == null) "Lampirkan Foto Nota (Opsional)" else "Foto Nota Terlampir",
-            icon = Icons.Outlined.AttachFile,
+            icon = Lucide.Paperclip,
             style = SwiftButtonStyle.SECONDARY,
             fullWidth = true,
             onClick = {

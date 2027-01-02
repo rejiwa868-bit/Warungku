@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreHoriz
+import com.composables.icons.lucide.Ellipsis
+import com.composables.icons.lucide.Lucide
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -183,7 +183,8 @@ fun SwiftActionSheet(
                                         action.isDestructive -> colors.negative
                                         else -> colors.accent
                                     },
-                                    maxLines = 1,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -286,7 +287,8 @@ fun SwiftSwipeRow(
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = action.foreground,
-                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -320,7 +322,7 @@ fun SwiftSwipeRow(
 fun SwiftContextMenuButton(
     actions: List<SwiftActionSheetItem>,
     modifier: Modifier = Modifier,
-    icon: ImageVector = Icons.Outlined.MoreHoriz,
+    icon: ImageVector = Lucide.Ellipsis,
     contentDescription: String = "Menu lainnya",
 ) {
     val colors = MaterialTheme.warungColors
@@ -492,7 +494,7 @@ fun SwiftBadgePill(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = foreground,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
         )

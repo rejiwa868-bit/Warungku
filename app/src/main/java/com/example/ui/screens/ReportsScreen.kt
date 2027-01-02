@@ -23,10 +23,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.RestartAlt
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Download
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.RotateCcw
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -136,6 +136,47 @@ fun ReportsScreen() {
                         store.send(WarungAction.System.NotifyUser("File CSV berhasil disimpan."))
                     }.onFailure { e ->
                         store.send(WarungAction.System.NotifyUser("Gagal menyimpan CSV: ${e.message}", isError = true))
+                    }
+                }
+            }
+        },
+    )
+
+    var pendingBackupJson by remember { mutableStateOf<String?>(null) }
+    val backupCreateLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+        onResult = { uri ->
+            val json = pendingBackupJson
+            if (uri != null && json != null) {
+                scope.launch {
+                    runCatching {
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver.openOutputStream(uri)?.use { stream ->
+                                stream.write(json.toByteArray(Charsets.UTF_8))
+                            }
+                        }
+                    }.onSuccess {
+                        store.send(WarungAction.System.NotifyUser("Cadangan data JSON berhasil diunduh."))
+                    }.onFailure { e ->
+                        store.send(WarungAction.System.NotifyUser("Gagal menyimpan backup: ${e.message}", isError = true))
+                    }
+                }
+            }
+        },
+    )
+
+    val backupRestoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+        onResult = { uri ->
+            if (uri != null) {
+                scope.launch {
+                    runCatching {
+                        val json = withContext(Dispatchers.IO) {
+                            context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        } ?: throw IllegalStateException("File kosong atau tidak dapat dibaca.")
+                        store.send(WarungAction.System.ImportBackupJson(json))
+                    }.onFailure { e ->
+                        store.send(WarungAction.System.NotifyUser("Gagal membaca file backup: ${e.message}", isError = true))
                     }
                 }
             }
@@ -448,7 +489,7 @@ fun ReportsScreen() {
                     ) {
                         SwiftDisclosureRow(
                             title = "Catatan Jualan (CSV)",
-                            icon = Icons.Outlined.Download,
+                            icon = Lucide.Download,
                             onClick = {
                                 val salesSnapshot = ops.sales
                                 pendingCsvBuilder = { FinancialEngine.buildSalesCsv(salesSnapshot) }
@@ -459,7 +500,7 @@ fun ReportsScreen() {
                         SwiftDivider(leadingInset = 56.dp)
                         SwiftDisclosureRow(
                             title = "Catatan Bahan (CSV)",
-                            icon = Icons.Outlined.Download,
+                            icon = Lucide.Download,
                             onClick = {
                                 val ingredientsSnapshot = catalog.ingredients
                                 pendingCsvBuilder = { FinancialEngine.buildInventoryCsv(ingredientsSnapshot) }
@@ -470,7 +511,7 @@ fun ReportsScreen() {
                         SwiftDivider(leadingInset = 56.dp)
                         SwiftDisclosureRow(
                             title = "Untung Rugi & Hitung Laci (CSV)",
-                            icon = Icons.Outlined.Download,
+                            icon = Lucide.Download,
                             onClick = {
                                 val expensesSnapshot = ops.expenses
                                 val closingsSnapshot = ops.cashClosings
@@ -561,6 +602,46 @@ fun ReportsScreen() {
 
             item {
                 SwiftSection(
+                    header = "Cadangan & Pemulihan Data (Backup)",
+                    footer = "Unduh cadangan data lengkap (JSON) ke perangkat Anda untuk keamanan, atau pulihkan data kapan saja dari file JSON cadangan.",
+                    contentPadding = PaddingValues(layout.cardPadding),
+                    modifier = Modifier.padding(horizontal = layout.screenHorizontalPadding),
+                ) {
+                    SwiftButton(
+                        label = "Unduh Cadangan (Backup JSON)",
+                        icon = Lucide.Download,
+                        style = SwiftButtonStyle.SECONDARY,
+                        enabled = !feedback.actionInFlight,
+                        fullWidth = true,
+                        onClick = {
+                            scope.launch {
+                                store.exportBackupJson().onSuccess { json ->
+                                    pendingBackupJson = json
+                                    backupCreateLauncher.launch("warung_tiga_siti_backup_${Formatters.todayJakartaDate()}.json")
+                                }.onFailure { e ->
+                                    store.send(WarungAction.System.NotifyUser("Gagal membuat backup: ${e.message}", isError = true))
+                                }
+                            }
+                        },
+                        modifier = Modifier.testTag("export_backup_json_btn"),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    SwiftButton(
+                        label = "Pulihkan Data (Restore JSON)",
+                        icon = Lucide.RotateCcw,
+                        style = SwiftButtonStyle.SECONDARY,
+                        enabled = !feedback.actionInFlight,
+                        fullWidth = true,
+                        onClick = {
+                            backupRestoreLauncher.launch("application/json")
+                        },
+                        modifier = Modifier.testTag("import_backup_json_btn"),
+                    )
+                }
+            }
+
+            item {
+                SwiftSection(
                     header = "Catatan Warung",
                     headerTrailing = { StatusBadge(text = "Tersimpan di HP", tone = BadgeTone.SUCCESS) },
                     footer = "Semua catatan Warung Tiga Siti tersimpan di HP ini dan bisa langsung dipakai bersama tanpa login. Reset akan mengosongkan transaksi dan saldo ke Rp0.",
@@ -569,7 +650,7 @@ fun ReportsScreen() {
                 ) {
                     SwiftButton(
                         label = "Kembalikan Catatan Awal",
-                        icon = Icons.Outlined.RestartAlt,
+                        icon = Lucide.RotateCcw,
                         style = SwiftButtonStyle.SECONDARY,
                         enabled = !feedback.actionInFlight,
                         fullWidth = true,
@@ -702,7 +783,7 @@ private fun ExportActionRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = Icons.Outlined.Download,
+            imageVector = Lucide.Download,
             contentDescription = null,
             tint = colors.accent,
             modifier = Modifier.size(18.dp),
@@ -715,7 +796,7 @@ private fun ExportActionRow(
             modifier = Modifier.weight(1f),
         )
         Icon(
-            imageVector = Icons.Outlined.ChevronRight,
+            imageVector = Lucide.ChevronRight,
             contentDescription = null,
             tint = colors.muted,
             modifier = Modifier.size(18.dp),

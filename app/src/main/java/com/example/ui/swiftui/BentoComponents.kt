@@ -23,7 +23,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +49,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.ui.icons.SoftIconBadge
+import com.example.ui.icons.SoftIconTone
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungStrokes
 
@@ -178,6 +184,7 @@ fun BentoCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = MaterialTheme.warungColors
     val strokes = MaterialTheme.warungStrokes
     val (brush, borderColor, _) = bentoPalette(tone)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -204,11 +211,18 @@ fun BentoCard(
             .clip(shape)
     }
 
+    val resolvedBorder = if (onClick != null) {
+        val interactiveBorderColor = if (tone == BentoTone.NEUTRAL) colors.borderStrong else borderColor
+        BorderStroke(strokes.border, interactiveBorderColor)
+    } else {
+        BorderStroke(strokes.hairline, borderColor)
+    }
+
     Surface(
         shape = shape,
         color = Color.Transparent,
-        border = BorderStroke(strokes.hairline, borderColor),
-        shadowElevation = 0.dp,
+        border = resolvedBorder,
+        shadowElevation = if (onClick != null) 1.dp else 0.dp,
         modifier = baseModifier,
     ) {
         Column(
@@ -271,8 +285,8 @@ fun BentoHeroCard(
     Surface(
         shape = shape,
         color = Color.Transparent,
-        border = BorderStroke(strokes.border, borderColor),
-        shadowElevation = 0.dp,
+        border = BorderStroke(if (onClick != null) strokes.strongBorder else strokes.border, borderColor),
+        shadowElevation = if (onClick != null) 1.dp else 0.dp,
         modifier = baseModifier,
     ) {
         Column(
@@ -387,28 +401,32 @@ fun BentoStatTile(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
                 color = colors.muted,
                 fontWeight = FontWeight.Medium,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(iconContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = accentInk,
-                        modifier = Modifier.size(16.dp),
-                    )
+                Spacer(Modifier.width(6.dp))
+                val badgeTone = when (tone) {
+                    BentoTone.ACCENT, BentoTone.HERO -> SoftIconTone.ACCENT
+                    BentoTone.POSITIVE -> SoftIconTone.POSITIVE
+                    BentoTone.WARNING -> SoftIconTone.WARNING
+                    BentoTone.NEGATIVE -> SoftIconTone.NEGATIVE
+                    BentoTone.INFO -> SoftIconTone.INFO
+                    BentoTone.NEUTRAL -> SoftIconTone.NEUTRAL
                 }
+                SoftIconBadge(
+                    icon = icon,
+                    tone = badgeTone,
+                    tintOverride = accentInk,
+                    containerOverride = iconContainer,
+                    size = 30.dp,
+                    iconSize = 16.dp,
+                    cornerRadius = 10.dp,
+                )
             }
         }
         Spacer(Modifier.height(6.dp))
@@ -417,24 +435,44 @@ fun BentoStatTile(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             color = valueColor ?: colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.inkSecondary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        if (!subtitle.isNullOrBlank() || onClick != null) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                        color = colors.inkSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+                if (onClick != null) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = accentInk,
+                        modifier = Modifier.size(14.dp),
+                    )
+                }
+            }
         }
     }
 }
 
 /**
- * Ubin aksi cepat Bento dengan ikon orb lembut, label ringkas, dan efek tekan spring.
+ * Ubin aksi cepat Bento dengan ikon orb lembut, label ringkas, panah penanda klik, dan efek tekan spring.
  */
 @Composable
 fun BentoActionTile(
@@ -463,36 +501,54 @@ fun BentoActionTile(
         contentPadding = PaddingValues(12.dp),
         onClick = onClick,
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(iconContainer),
-            contentAlignment = Alignment.Center,
+        val badgeTone = when (tone) {
+            BentoTone.ACCENT, BentoTone.HERO -> SoftIconTone.ACCENT
+            BentoTone.POSITIVE -> SoftIconTone.POSITIVE
+            BentoTone.WARNING -> SoftIconTone.WARNING
+            BentoTone.NEGATIVE -> SoftIconTone.NEGATIVE
+            BentoTone.INFO -> SoftIconTone.INFO
+            BentoTone.NEUTRAL -> SoftIconTone.NEUTRAL
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
         ) {
-            Icon(
-                imageVector = icon,
+            SoftIconBadge(
+                icon = icon,
+                tone = badgeTone,
+                tintOverride = accentInk,
+                containerOverride = iconContainer,
+                size = 36.dp,
+                iconSize = 18.dp,
+                cornerRadius = 11.dp,
                 contentDescription = label,
-                tint = accentInk,
-                modifier = Modifier.size(18.dp),
+            )
+            Icon(
+                imageVector = Lucide.ChevronRight,
+                contentDescription = null,
+                tint = accentInk.copy(alpha = 0.85f),
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(16.dp),
             )
         }
         Spacer(Modifier.height(8.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(lineHeight = 17.sp),
             fontWeight = FontWeight.SemiBold,
             color = colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.muted,
-                maxLines = 1,
+                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 14.sp),
+                color = colors.inkSecondary,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

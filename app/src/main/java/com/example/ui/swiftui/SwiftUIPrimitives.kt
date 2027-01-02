@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,9 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -41,12 +45,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Search
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.CircleAlert
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
+import com.example.ui.icons.SoftIconBadge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -178,10 +183,11 @@ fun SwiftSection(
                         text = header.uppercase(),
                         style = MaterialTheme.typography.labelSmall.copy(
                             letterSpacing = 0.4.sp,
+                            lineHeight = 15.sp,
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = colors.muted,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
@@ -266,9 +272,9 @@ fun SwiftListRow(
         if (showDisclosure) {
             Spacer(Modifier.width(6.dp))
             Icon(
-                imageVector = Icons.Outlined.ChevronRight,
+                imageVector = Lucide.ChevronRight,
                 contentDescription = null,
-                tint = colors.muted.copy(alpha = 0.7f),
+                tint = colors.accent.copy(alpha = 0.88f),
                 modifier = Modifier.size(18.dp),
             )
         }
@@ -293,20 +299,14 @@ fun SwiftDisclosureRow(
         showDisclosure = true,
         leading = if (icon != null) {
             {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(iconBg),
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(17.dp),
-                    )
-                }
+                SoftIconBadge(
+                    icon = icon,
+                    tintOverride = iconTint,
+                    containerOverride = iconBg,
+                    size = 32.dp,
+                    iconSize = 17.dp,
+                    cornerRadius = 9.dp,
+                )
             }
         } else null,
         trailing = if (!value.isNullOrBlank()) {
@@ -314,8 +314,10 @@ fun SwiftDisclosureRow(
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.muted,
-                    maxLines = 1,
+                    color = colors.inkSecondary,
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else null,
@@ -325,7 +327,7 @@ fun SwiftDisclosureRow(
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         if (!subtitle.isNullOrBlank()) {
@@ -340,6 +342,7 @@ fun SwiftDisclosureRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SwiftSegmentedPicker(
     options: List<String>,
@@ -353,12 +356,63 @@ fun SwiftSegmentedPicker(
     val haptics = rememberSwiftHaptics()
     val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
+    if (options.size >= 4) {
+        val pillShape = remember { RoundedCornerShape(11.dp) }
+        FlowRow(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            options.forEachIndexed { idx, label ->
+                val isSelected = idx == safeIndex
+                val tag = optionTag?.invoke(idx)
+                Surface(
+                    onClick = {
+                        if (idx != safeIndex) haptics.selection()
+                        onSelect(idx)
+                    },
+                    shape = pillShape,
+                    color = if (isSelected) colors.accent else colors.surface,
+                    contentColor = if (isSelected) colors.onAccent else colors.ink,
+                    border = if (isSelected) {
+                        BorderStroke(strokes.focusedBorder, colors.accentDark)
+                    } else {
+                        BorderStroke(strokes.border, colors.borderStrong)
+                    },
+                    shadowElevation = if (isSelected) 1.dp else 0.dp,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 42.dp)
+                        .let { base -> if (tag != null) base.testTag(tag) else base },
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(lineHeight = 16.sp),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val containerShape = remember { RoundedCornerShape(11.dp) }
+    val segBgShape = remember { RoundedCornerShape(8.dp) }
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(containerShape)
             .background(colors.subtleBg)
+            .border(strokes.border, colors.borderStrong.copy(alpha = 0.65f), containerShape)
             .padding(3.dp),
     ) {
         val count = options.size.coerceAtLeast(1)
@@ -372,49 +426,49 @@ fun SwiftSegmentedPicker(
             label = "swift_segmented_indicator",
         )
 
-        val segBgShape = remember { RoundedCornerShape(8.dp) }
-        Surface(
-            shape = segBgShape,
-            color = colors.surface,
-            border = BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.65f)),
-            shadowElevation = 1.dp,
+        Box(
             modifier = Modifier
-                .width(segmentWidth)
-                .height(42.dp)
-                .offset(x = indicatorOffset),
-        ) {}
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+        ) {
+            Surface(
+                shape = segBgShape,
+                color = colors.surface,
+                border = BorderStroke(strokes.focusedBorder, colors.accent.copy(alpha = 0.72f)),
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .offset(x = indicatorOffset),
+            ) {}
 
-        val useCompactSegments = options.size >= 4
-        val segTextStyle = if (useCompactSegments) {
-            MaterialTheme.typography.labelMedium
-        } else {
-            MaterialTheme.typography.labelLarge
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            options.forEachIndexed { idx, label ->
-                val isSelected = idx == safeIndex
-                val tag = optionTag?.invoke(idx)
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 42.dp)
-                        .clip(segBgShape)
-                        .clickable {
-                            if (idx != safeIndex) haptics.selection()
-                            onSelect(idx)
-                        }
-                        .let { base -> if (tag != null) base.testTag(tag) else base }
-                        .padding(horizontal = if (useCompactSegments) 3.dp else 6.dp),
-                ) {
-                    Text(
-                        text = label,
-                        style = segTextStyle,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                        color = if (isSelected) colors.ink else colors.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                options.forEachIndexed { idx, label ->
+                    val isSelected = idx == safeIndex
+                    val tag = optionTag?.invoke(idx)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                            .clip(segBgShape)
+                            .clickable {
+                                if (idx != safeIndex) haptics.selection()
+                                onSelect(idx)
+                            }
+                            .let { base -> if (tag != null) base.testTag(tag) else base }
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge.copy(lineHeight = 15.sp),
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            color = if (isSelected) colors.accentDark else colors.inkSecondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -439,7 +493,7 @@ fun SwiftSearchField(
             .padding(horizontal = 10.dp),
     ) {
         Icon(
-            imageVector = Icons.Outlined.Search,
+            imageVector = Lucide.Search,
             contentDescription = null,
             tint = colors.muted,
             modifier = Modifier.size(18.dp),
@@ -472,7 +526,7 @@ fun SwiftSearchField(
                     .size(48.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.Close,
+                    imageVector = Lucide.X,
                     contentDescription = "Hapus pencarian",
                     tint = colors.muted,
                     modifier = Modifier.size(17.dp),
@@ -508,9 +562,12 @@ fun SwiftButton(
         SwiftButtonStyle.TINTED -> colors.accentDark
         SwiftButtonStyle.DESTRUCTIVE -> Color.White
     }
-    val border = if (style == SwiftButtonStyle.SECONDARY) {
-        BorderStroke(strokes.border, colors.borderStrong)
-    } else null
+    val border = when {
+        style == SwiftButtonStyle.SECONDARY -> BorderStroke(strokes.border, colors.borderStrong)
+        style == SwiftButtonStyle.TINTED && enabled -> BorderStroke(strokes.border, colors.accentBorder)
+        style == SwiftButtonStyle.TINTED -> BorderStroke(strokes.hairline, colors.border)
+        else -> null
+    }
 
     Surface(
         onClick = onClick,
@@ -526,7 +583,7 @@ fun SwiftButton(
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
             if (icon != null) {
                 Icon(
@@ -538,9 +595,10 @@ fun SwiftButton(
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelLarge.copy(lineHeight = 16.sp),
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -819,7 +877,7 @@ fun SwiftNavigationHeader(
                             fontWeight = FontWeight.SemiBold,
                         ),
                         color = colors.accent,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -832,7 +890,7 @@ fun SwiftNavigationHeader(
                     ),
                     fontWeight = FontWeight.ExtraBold,
                     color = colors.ink,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -898,21 +956,25 @@ fun SwiftTabView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 6.dp)
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = 58.dp)
                                 .clip(railItemShape)
                                 .background(if (selected) colors.accentSoft else Color.Transparent)
+                                .let { base ->
+                                    if (selected) base.border(strokes.border, colors.accentBorder, railItemShape)
+                                    else base
+                                }
                                 .clickable {
                                     if (!selected) haptics.selection()
                                     onSelect(tab)
                                 }
                                 .testTag(tab.testTag)
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
+                                .padding(vertical = 7.dp, horizontal = 4.dp),
                         ) {
                             Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
                                     contentDescription = tab.label,
-                                    tint = if (selected) colors.accent else colors.muted,
+                                    tint = if (selected) colors.accentDark else colors.inkSecondary,
                                     modifier = Modifier.size(22.dp),
                                 )
                                 if (tab.badgeCount > 0) {
@@ -922,13 +984,14 @@ fun SwiftTabView(
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(4.dp))
                             Text(
                                 text = tab.label,
-                                style = MaterialTheme.typography.labelSmall,
+                                style = MaterialTheme.typography.labelSmall.copy(lineHeight = 13.sp),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) colors.accent else colors.muted,
-                                maxLines = 1,
+                                color = if (selected) colors.accentDark else colors.inkSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -969,33 +1032,49 @@ fun SwiftTabView(
                                     onSelect(tab)
                                 }
                                 .testTag(tab.testTag)
-                                .padding(horizontal = if (isCompact6) 1.dp else 2.dp, vertical = 6.dp),
+                                .padding(horizontal = if (isCompact6) 2.dp else 4.dp, vertical = 6.dp),
                         ) {
-                            Box(contentAlignment = Alignment.TopEnd) {
-                                Icon(
-                                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label,
-                                    tint = if (selected) colors.accent else colors.muted,
-                                    modifier = Modifier.size(if (isCompact6) 20.dp else 23.dp),
-                                )
-                                if (tab.badgeCount > 0) {
-                                    SwiftBadgeDot(
-                                        count = tab.badgeCount,
-                                        modifier = Modifier.offset(x = 8.dp, y = (-5).dp),
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(if (selected) colors.accentSoft else Color.Transparent)
+                                    .let { base ->
+                                        if (selected) base.border(strokes.hairline, colors.accentBorder, CircleShape)
+                                        else base
+                                    }
+                                    .padding(
+                                        horizontal = if (isCompact6) 10.dp else 14.dp,
+                                        vertical = 4.dp,
+                                    ),
+                            ) {
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label,
+                                        tint = if (selected) colors.accentDark else colors.inkSecondary,
+                                        modifier = Modifier.size(if (isCompact6) 20.dp else 22.dp),
                                     )
+                                    if (tab.badgeCount > 0) {
+                                        SwiftBadgeDot(
+                                            count = tab.badgeCount,
+                                            modifier = Modifier.offset(x = 8.dp, y = (-5).dp),
+                                        )
+                                    }
                                 }
                             }
                             Spacer(Modifier.height(if (isCompact6) 2.dp else 3.dp))
                             Text(
                                 text = tab.label,
-                                style = if (isCompact6) {
-                                    MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, letterSpacing = (-0.1).sp)
-                                } else {
-                                    MaterialTheme.typography.labelSmall
-                                },
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = if (isCompact6) 10.5.sp else 11.sp,
+                                    lineHeight = 13.sp,
+                                    letterSpacing = (-0.1).sp,
+                                ),
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                color = if (selected) colors.accent else colors.muted,
-                                maxLines = 1,
+                                color = if (selected) colors.accentDark else colors.inkSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -1036,7 +1115,7 @@ fun SwiftToastOverlay(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             ) {
                 Icon(
-                    imageVector = if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
+                    imageVector = if (isError) Lucide.CircleAlert else Lucide.CircleCheck,
                     contentDescription = null,
                     tint = if (isError) Color.White else colors.accent.takeIf { it != colors.ink } ?: colors.positive,
                     modifier = Modifier.size(18.dp),
@@ -1045,7 +1124,7 @@ fun SwiftToastOverlay(
                     text = message.orEmpty(),
                     style = MaterialTheme.typography.labelLarge,
                     color = colors.surface.takeIf { !isError } ?: Color.White,
-                    maxLines = 2,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -11,9 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddCircleOutline
-import androidx.compose.material.icons.outlined.DeleteOutline
+import com.composables.icons.lucide.CirclePlus
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Trash2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -214,7 +214,7 @@ internal fun EditSaleSheet(
                             modifier = Modifier.testTag("edit_sale_remove_${item.menu.id}"),
                         ) {
                             Icon(
-                                Icons.Outlined.DeleteOutline,
+                                Lucide.Trash2,
                                 contentDescription = "Hapus ${item.menu.name}",
                                 tint = colors.negative,
                                 modifier = Modifier.size(18.dp),
@@ -229,7 +229,7 @@ internal fun EditSaleSheet(
                 SwiftPickerRow(
                     label = "Tambah Menu",
                     selectedValue = "Pilih menu",
-                    leadingIcon = Icons.Outlined.AddCircleOutline,
+                    leadingIcon = Lucide.CirclePlus,
                     valueColor = colors.accent,
                     onClick = { showAddMenuPicker = true },
                     modifier = Modifier.testTag("edit_sale_add_menu_dropdown"),

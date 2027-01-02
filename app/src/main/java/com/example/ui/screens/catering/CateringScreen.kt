@@ -29,6 +29,7 @@ import com.example.domain.CateringOrderStatus
 import com.example.domain.DeliveryStatus
 import com.example.domain.ProductionStatus
 import com.example.domain.ReceivableStatus
+import com.example.ui.state.WarungAction
 import com.example.ui.state.rememberWarungSlice
 import com.example.ui.state.rememberWarungStore
 import com.example.ui.swiftui.SwiftSegmentedPicker
@@ -52,6 +53,9 @@ fun CateringScreen() {
 
     val selectedOrder: CateringOrder? = remember(catering.orders, activeOrderId) {
         activeOrderId?.let { id -> catering.orders.firstOrNull { it.id == id } }
+    }
+    val createdReceiptOrder: CateringOrder? = remember(catering.orders, catering.lastCreatedOrderId) {
+        catering.lastCreatedOrderId?.let { id -> catering.orders.firstOrNull { it.id == id } }
     }
 
     Box(
@@ -136,6 +140,33 @@ fun CateringScreen() {
             settings = settings,
             onDispatch = store::send,
             onDismiss = { activeOrderId = null },
+        )
+    }
+
+    if (createdReceiptOrder != null) {
+        CateringOrderNotaReceiptSheet(
+            order = createdReceiptOrder,
+            payments = catering.payments,
+            settings = settings,
+            onNotify = { msg, err -> store.send(WarungAction.System.NotifyUser(msg, err)) },
+            onDismiss = { store.send(WarungAction.Catering.DismissCreatedOrderReceipt) },
+        )
+    }
+
+    val createdPayment = remember(catering.payments, catering.lastCreatedPaymentId) {
+        catering.lastCreatedPaymentId?.let { id -> catering.payments.firstOrNull { it.id == id } }
+    }
+    val createdPaymentOrder = remember(catering.orders, createdPayment) {
+        createdPayment?.let { p -> catering.orders.firstOrNull { it.id == p.cateringOrderId } }
+    }
+
+    if (createdPayment != null && createdPaymentOrder != null) {
+        CateringPaymentReceiptSheet(
+            order = createdPaymentOrder,
+            payment = createdPayment,
+            payments = catering.payments,
+            settings = settings,
+            onDismiss = { store.send(WarungAction.Catering.DismissPaymentReceipt) },
         )
     }
 }

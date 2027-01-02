@@ -24,14 +24,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ShoppingBag
+import com.composables.icons.lucide.History
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Package
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.ShoppingBag
+import com.example.ui.icons.WhatsAppActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -200,13 +200,13 @@ private fun IngredientsStockTab(
                     value = search,
                     onValueChange = { search = it },
                     placeholder = "Cari bahan masakan...",
-                    leadingIcon = Icons.Outlined.Search,
+                    leadingIcon = Lucide.Search,
                     inputTag = "inv_search_input",
                     modifier = Modifier.weight(1f),
                 )
                 SwiftButton(
                     label = "Bahan",
-                    icon = Icons.Outlined.Add,
+                    icon = Lucide.Plus,
                     style = SwiftButtonStyle.PRIMARY,
                     onClick = {
                         editTarget = null
@@ -236,7 +236,7 @@ private fun IngredientsStockTab(
             EmptyStateView(
                 title = "Bahan Tidak Ditemukan",
                 description = "Coba kata lain atau tambahkan bahan baru.",
-                icon = Icons.Outlined.Inventory2,
+                icon = Lucide.Package,
                 modifier = Modifier.padding(top = 12.dp),
             )
         } else {
@@ -253,7 +253,7 @@ private fun IngredientsStockTab(
                             title = "Total Bahan",
                             value = "${ingredients.size}",
                             subtitle = "Item aktif",
-                            icon = Icons.Outlined.Inventory2,
+                            icon = Lucide.Package,
                             tone = BentoTone.ACCENT,
                             onClick = { lowStockOnly = false },
                             modifier = Modifier.weight(1f),
@@ -274,7 +274,7 @@ private fun IngredientsStockTab(
                         title = "Estimasi Nilai Stok Gudang",
                         value = Formatters.formatRupiah(stockValue),
                         subtitle = "Berdasarkan harga beli rata-rata",
-                        icon = Icons.Outlined.ShoppingBag,
+                        icon = Lucide.ShoppingBag,
                         tone = BentoTone.INFO,
                     )
                 }
@@ -312,10 +312,9 @@ private fun IngredientsStockTab(
                                         color = colors.warningDark,
                                     )
                                 }
-                                SwiftButton(
+                                Spacer(Modifier.width(10.dp))
+                                WhatsAppActionButton(
                                     label = "Kirim WA",
-                                    icon = Icons.Outlined.Share,
-                                    style = SwiftButtonStyle.TINTED,
                                     onClick = {
                                         val shareText = buildString {
                                             appendLine("Daftar Belanja Warung Tiga Siti (${Formatters.formatDisplayDate(Formatters.todayJakartaDate())})")
@@ -341,7 +340,7 @@ private fun IngredientsStockTab(
                                     text = "• ${ing.name}: stok ${Formatters.formatStock(ing.currentStock, ing.baseUnit)} → saran beli ${Formatters.formatStock(buyQty, ing.baseUnit)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = colors.inkSecondary,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -371,7 +370,7 @@ private fun IngredientsStockTab(
                                         text = ing.name,
                                         style = MaterialTheme.typography.titleMedium,
                                         color = colors.ink,
-                                        maxLines = 1,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false),
                                     )
@@ -421,7 +420,7 @@ private fun IngredientsStockTab(
                                 },
                             ) {
                                 Icon(
-                                    Icons.Outlined.Edit,
+                                    Lucide.Pencil,
                                     contentDescription = "Ubah ${ing.name}",
                                     tint = colors.inkSecondary,
                                     modifier = Modifier.size(18.dp),
@@ -638,7 +637,7 @@ private fun PurchasesTab(
                 trailing = {
                     SwiftButton(
                         label = "Belanja",
-                        icon = Icons.Outlined.Add,
+                        icon = Lucide.Plus,
                         style = SwiftButtonStyle.PRIMARY,
                         onClick = { showCreatePurchase = true },
                         modifier = Modifier.testTag("new_purchase_button"),
@@ -652,7 +651,7 @@ private fun PurchasesTab(
             EmptyStateView(
                 title = "Belum Ada Catatan Belanja",
                 description = "Catat belanja pasar atau toko supaya sisa bahan bertambah otomatis.",
-                icon = Icons.Outlined.ShoppingBag,
+                icon = Lucide.ShoppingBag,
                 actionLabel = "Catat Belanja",
                 onAction = { showCreatePurchase = true },
                 modifier = Modifier.padding(top = 12.dp),
@@ -931,7 +930,7 @@ private fun StockMovementsTab(
         EmptyStateView(
             title = "Belum Ada Catatan Bahan",
             description = "Setiap belanja pasar, bahan dipakai masak, atau perubahan jumlah akan muncul di sini.",
-            icon = Icons.Outlined.History,
+            icon = Lucide.History,
             modifier = Modifier.padding(top = 12.dp),
         )
         return

@@ -3,6 +3,8 @@ package com.example.ui.screens.catering
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +14,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PictureAsPdf
+import com.composables.icons.lucide.FileText
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Share2
+import com.example.ui.icons.WhatsAppActionButton
+import com.example.ui.icons.paymentMethodVisual
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,6 +81,7 @@ fun CateringOrderDetailSheet(
     var cancelReason by remember { mutableStateOf("") }
     var refundTargetPaymentId by remember { mutableStateOf<String?>(null) }
     var refundReason by remember { mutableStateOf("") }
+    var showEditOrderSheet by remember { mutableStateOf(false) }
 
     val orderPayments = remember(catering.payments, order.id) {
         catering.payments.filter { it.cateringOrderId == order.id }
@@ -167,6 +173,44 @@ fun CateringOrderDetailSheet(
                         if (order.notes.isNotBlank()) {
                             DetailLine("Catatan", order.notes)
                         }
+                        Spacer(Modifier.height(10.dp))
+                        val notaText = remember(settings, order, paySummary, orderPayments) {
+                            buildCateringNotaText(settings, order, paySummary, orderPayments)
+                        }
+                        val hasWaNumber = normalizeWhatsAppPhone(order.contactPhone) != null
+                        WhatsAppActionButton(
+                            label = if (hasWaNumber) {
+                                "Kirim Nota ke WA (${order.contactPhone})"
+                            } else {
+                                "Kirim Nota ke WhatsApp"
+                            },
+                            fullWidth = true,
+                            onClick = {
+                                openWhatsAppChatOrFallback(context, order.contactPhone, notaText)
+                            },
+                            modifier = Modifier.testTag("catering_share_wa_btn"),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        SwiftButton(
+                            label = "Bagikan Nota Struk",
+                            icon = Lucide.Share2,
+                            style = SwiftButtonStyle.SECONDARY,
+                            fullWidth = true,
+                            onClick = {
+                                shareNotaText(context, notaText, "Bagikan Nota ${order.orderNumber}")
+                            },
+                            modifier = Modifier.testTag("catering_share_generic_btn"),
+                        )
+                        if (order.orderStatus != CateringOrderStatus.CANCELLED) {
+                            Spacer(Modifier.height(8.dp))
+                            SwiftButton(
+                                label = "Edit Pesanan & Biaya",
+                                style = SwiftButtonStyle.SECONDARY,
+                                fullWidth = true,
+                                onClick = { showEditOrderSheet = true },
+                                modifier = Modifier.testTag("catering_edit_order_btn"),
+                            )
+                        }
                     }
 
                     val nextStatuses = CateringEngine.allowedNextStatuses(order.orderStatus)
@@ -242,7 +286,7 @@ fun CateringOrderDetailSheet(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 SwiftButton(
                                     label = "Cetak PDF",
-                                    icon = Icons.Outlined.PictureAsPdf,
+                                    icon = Lucide.FileText,
                                     style = SwiftButtonStyle.TINTED,
                                     modifier = Modifier.weight(1f),
                                     onClick = {
@@ -285,24 +329,79 @@ fun CateringOrderDetailSheet(
                         if (paySummary.refundedTotal > BigDecimal.ZERO) {
                             DetailLine("Refund", Formatters.formatRupiah(paySummary.refundedTotal))
                         }
+                        Spacer(Modifier.height(10.dp))
+                        val paymentNotaText = remember(settings, order, paySummary, orderPayments) {
+                            buildCateringNotaText(settings, order, paySummary, orderPayments)
+                        }
+                        WhatsAppActionButton(
+                            label = "Kirim Nota Pembayaran ke WA",
+                            fullWidth = true,
+                            onClick = {
+                                openWhatsAppChatOrFallback(context, order.contactPhone, paymentNotaText)
+                            },
+                            modifier = Modifier.testTag("catering_payment_wa_btn"),
+                        )
                     }
 
                     if (order.orderStatus != CateringOrderStatus.CANCELLED && paySummary.remaining > BigDecimal.ZERO) {
-                        SwiftSection(header = "Catat Pembayaran (DP / Pelunasan)", contentPadding = PaddingValues(12.dp)) {
+                        SwiftSection(header = "Catat Pembayaran & Pelunasan", contentPadding = PaddingValues(12.dp)) {
                             SwiftTextField(
                                 value = amountText,
                                 onValueChange = { amountText = it.filter { ch -> ch.isDigit() } },
-                                label = "Nominal Bayar (Rp)",
+                                label = "Nominal Bayar / Pelunasan (Rp)",
                                 placeholder = "0",
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 inputTag = "catering_pay_amount",
                             )
+                            Spacer(Modifier.height(6.dp))
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                SwiftChip(
+                                    label = "Sisa: ${Formatters.formatRupiah(paySummary.remaining)}",
+                                    selected = (amountText.toBigDecimalOrNull() ?: BigDecimal.ZERO).compareTo(paySummary.remaining) == 0,
+                                    onClick = { amountText = paySummary.remaining.toBigInteger().toString() },
+                                )
+                                listOf("50000", "100000", "200000", "500000").forEach { preset ->
+                                    SwiftChip(
+                                        label = Formatters.formatRupiah(preset.toBigDecimal()),
+                                        selected = amountText == preset,
+                                        onClick = { amountText = preset },
+                                    )
+                                }
+                            }
+                            val enteredAmt = amountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
+                            val cashChange = if (selectedMethod == PaymentMethod.CASH && enteredAmt > paySummary.remaining) {
+                                enteredAmt - paySummary.remaining
+                            } else {
+                                BigDecimal.ZERO
+                            }
+                            if (cashChange > BigDecimal.ZERO) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "Kembalian Cash: ${Formatters.formatRupiah(cashChange)}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = colors.positiveDark,
+                                )
+                            }
                             Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            @OptIn(ExperimentalLayoutApi::class)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 PaymentMethod.entries.forEach { method ->
+                                    val visual = paymentMethodVisual(method)
                                     SwiftChip(
                                         label = method.label,
                                         selected = selectedMethod == method,
+                                        leadingIcon = visual.icon,
+                                        iconTint = visual.tint,
                                         onClick = { selectedMethod = method },
                                     )
                                 }
@@ -311,16 +410,15 @@ fun CateringOrderDetailSheet(
                             SwiftTextField(value = refText, onValueChange = { refText = it }, label = "No. Referensi (opsional)", placeholder = "Opsional...")
                             Spacer(Modifier.height(10.dp))
                             SwiftButton(
-                                label = "Simpan Pembayaran",
+                                label = "Simpan Pembayaran & Buat Nota",
                                 fullWidth = true,
-                                enabled = (amountText.toBigDecimalOrNull() ?: BigDecimal.ZERO) > BigDecimal.ZERO,
+                                enabled = enteredAmt > BigDecimal.ZERO,
                                 modifier = Modifier.testTag("catering_pay_submit"),
                                 onClick = {
-                                    val amt = amountText.toBigDecimalOrNull() ?: BigDecimal.ZERO
                                     onDispatch(
                                         WarungAction.Catering.RecordPayment(
                                             orderId = order.id,
-                                            amount = amt,
+                                            amount = enteredAmt,
                                             paymentMethod = selectedMethod,
                                             referenceNumber = refText,
                                         )
@@ -349,7 +447,7 @@ fun CateringOrderDetailSheet(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         SwiftButton(
                                             label = "Kwitansi PDF",
-                                            icon = Icons.Outlined.PictureAsPdf,
+                                            icon = Lucide.FileText,
                                             style = SwiftButtonStyle.TINTED,
                                             modifier = Modifier.weight(1f),
                                             onClick = {
@@ -604,6 +702,19 @@ fun CateringOrderDetailSheet(
                     minLines = 2,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+            },
+        )
+    }
+
+    if (showEditOrderSheet) {
+        EditCateringOrderSheet(
+            order = order,
+            packages = catering.packages,
+            menus = catalog.menus,
+            onDismiss = { showEditOrderSheet = false },
+            onSave = { action ->
+                onDispatch(action)
+                showEditOrderSheet = false
             },
         )
     }

@@ -20,17 +20,18 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.outlined.UnfoldMore
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronsUpDown
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minus
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.X
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -59,6 +60,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.ui.theme.warungColors
 import com.example.ui.theme.warungStrokes
 
@@ -126,7 +128,7 @@ fun SwiftTextField(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.inkSecondary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 2.dp, bottom = 5.dp),
             )
@@ -207,7 +209,7 @@ fun SwiftTextField(
                         .clickable { onValueChange("") },
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Close,
+                        imageVector = Lucide.X,
                         contentDescription = "Hapus teks",
                         tint = colors.surface,
                         modifier = Modifier.size(13.dp),
@@ -248,10 +250,10 @@ fun SwiftFormRow(
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 18.sp),
             fontWeight = FontWeight.Medium,
             color = colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(0.9f),
         )
@@ -378,7 +380,7 @@ fun SwiftStepper(
                 .let { base -> if (decrementTag != null) base.testTag(decrementTag) else base },
         ) {
             Icon(
-                imageVector = Icons.Outlined.Remove,
+                imageVector = Lucide.Minus,
                 contentDescription = "Kurangi jumlah",
                 tint = if (canDecrement) colors.ink else colors.muted.copy(alpha = 0.45f),
                 modifier = Modifier.size(18.dp),
@@ -419,7 +421,7 @@ fun SwiftStepper(
                 .let { base -> if (incrementTag != null) base.testTag(incrementTag) else base },
         ) {
             Icon(
-                imageVector = Icons.Outlined.Add,
+                imageVector = Lucide.Plus,
                 contentDescription = "Tambah jumlah",
                 tint = if (canIncrement) colors.accent else colors.muted.copy(alpha = 0.45f),
                 modifier = Modifier.size(18.dp),
@@ -435,6 +437,7 @@ fun SwiftChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     leadingIcon: ImageVector? = null,
+    iconTint: Color? = null,
     enabled: Boolean = true,
 ) {
     val colors = MaterialTheme.warungColors
@@ -449,7 +452,7 @@ fun SwiftChip(
         targetValue = when {
             !enabled -> colors.muted
             selected -> colors.onAccent
-            else -> colors.inkSecondary
+            else -> colors.ink
         },
         label = "swift_chip_fg",
     )
@@ -463,29 +466,35 @@ fun SwiftChip(
         shape = CircleShape,
         color = bg,
         contentColor = fg,
-        border = if (selected) null else BorderStroke(strokes.hairline, colors.border.copy(alpha = 0.85f)),
+        border = if (selected) {
+            BorderStroke(strokes.focusedBorder, colors.accentDark)
+        } else {
+            BorderStroke(strokes.border, colors.borderStrong)
+        },
+        shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 34.dp),
+            .heightIn(min = 38.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         ) {
             if (leadingIcon != null) {
                 Icon(
                     imageVector = leadingIcon,
                     contentDescription = null,
-                    tint = fg,
-                    modifier = Modifier.size(15.dp),
+                    tint = if (selected || !enabled) fg else (iconTint ?: fg),
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                maxLines = 1,
+                style = MaterialTheme.typography.labelMedium.copy(lineHeight = 15.sp),
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -524,7 +533,7 @@ fun SwiftPickerRow(
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = colors.ink,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -532,15 +541,17 @@ fun SwiftPickerRow(
         Text(
             text = selectedValue,
             style = MaterialTheme.typography.bodyMedium,
-            color = valueColor ?: colors.muted,
-            maxLines = 1,
+            color = valueColor ?: colors.inkSecondary,
+            textAlign = TextAlign.End,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 170.dp),
         )
         Spacer(Modifier.width(4.dp))
         Icon(
-            imageVector = Icons.Outlined.UnfoldMore,
+            imageVector = Lucide.ChevronsUpDown,
             contentDescription = null,
-            tint = colors.muted,
+            tint = colors.accent,
             modifier = Modifier.size(16.dp),
         )
     }
@@ -585,7 +596,7 @@ fun <T> SwiftPickerSheet(
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) colors.accent else colors.ink,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         val sub = subtitleOf?.invoke(option)
@@ -594,7 +605,7 @@ fun <T> SwiftPickerSheet(
                                 text = sub,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colors.muted,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -602,7 +613,7 @@ fun <T> SwiftPickerSheet(
                     if (isSelected) {
                         Spacer(Modifier.width(8.dp))
                         Icon(
-                            imageVector = Icons.Outlined.Check,
+                            imageVector = Lucide.Check,
                             contentDescription = "Terpilih",
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp),

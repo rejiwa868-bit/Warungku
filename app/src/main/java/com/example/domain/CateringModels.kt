@@ -225,6 +225,12 @@ enum class ReceivableStatus(val apiValue: String, val label: String) {
     OVERDUE("overdue", "Jatuh Tempo"),
 }
 
+enum class CateringInitialPaymentMode(val label: String) {
+    UNPAID("Belum Bayar"),
+    DP("DP"),
+    PAID_FULL("Lunas"),
+}
+
 data class CateringPayment(
     val id: String,
     val cateringOrderId: String,

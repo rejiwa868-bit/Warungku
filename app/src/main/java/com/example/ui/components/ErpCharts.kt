@@ -290,7 +290,8 @@ fun SalesByPeriodChart(
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                             color = if (isSelected) colors.accent else colors.inkSecondary,
                             textAlign = TextAlign.Center,
-                            maxLines = 1,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = bucket.rangeLabel,
@@ -395,7 +396,7 @@ fun PaymentMixBar(
                             text = "${item.label} $pct%",
                             style = MaterialTheme.typography.labelSmall,
                             color = colors.inkSecondary,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

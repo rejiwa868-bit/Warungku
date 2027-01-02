@@ -2,15 +2,21 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.example.core.CateringEngine
 import com.example.core.Formatters
 import com.example.data.local.LocalInteractiveWarungStore
+import com.example.domain.CateringInitialPaymentMode
 import com.example.domain.CateringOrderItem
 import com.example.domain.CateringOrderStatus
 import com.example.domain.CateringPackageItem
 import com.example.domain.CateringPackageType
 import com.example.domain.CustomerType
 import com.example.domain.PaymentMethod
+import com.example.domain.ReceivableStatus
 import com.example.domain.RecipeItemDetail
+import com.example.ui.screens.catering.buildCateringNotaText
+import com.example.ui.screens.catering.buildWhatsAppDirectUri
+import com.example.ui.screens.catering.normalizeWhatsAppPhone
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -175,5 +181,121 @@ class CateringStoreTest {
         bundle = store.loadAllBundle(ranges).getOrThrow()
         assertEquals(5, bundle.cateringPackages.first { it.id == ayamBungkus.id }.minimumOrder)
         assertEquals(25, bundle.cateringPackages.first { it.id == ayamKotak.id }.minimumOrder)
+    }
+
+    @Test
+    fun `create catering order with inline customer, DP QRIS, and Lunas Cash updates balances and nota`() = runTest {
+        val today = Formatters.todayJakartaDate()
+        val ranges = listOf(Triple("TODAY", today, today))
+        val initialBundle = store.loadAllBundle(ranges).getOrThrow()
+        val initialCustomersCount = initialBundle.customers.size
+        val initialQris = initialBundle.balances.first { it.accountId == "acc-qris" }.currentBalance
+        val initialCash = initialBundle.balances.first { it.accountId == "acc-cash" }.currentBalance
+
+        var dpOrderId = ""
+        store.createCateringOrder(
+            customerId = "",
+            eventDate = today,
+            eventTime = "10:00",
+            eventName = "Syukuran Ibu Ani",
+            eventAddress = "Jl. Melati No. 12",
+            contactPerson = "Ibu Ani",
+            contactPhone = "0812-3456-7890",
+            items = listOf(
+                CateringOrderItem(
+                    id = "i-dp",
+                    cateringOrderId = "",
+                    menuId = "menu-nasi-putih",
+                    itemNameSnapshot = "Nasi Putih",
+                    quantityPortions = 100,
+                    unitPrice = BigDecimal("10000"),
+                ),
+            ),
+            discountAmount = BigDecimal.ZERO,
+            deliveryFee = BigDecimal.ZERO,
+            additionalFee = BigDecimal.ZERO,
+            downPaymentRequired = BigDecimal.ZERO,
+            notes = "Mohon tepat waktu",
+            initialStatus = CateringOrderStatus.DRAFT,
+            newCustomerName = "Ibu Ani",
+            newCustomerPhone = "0812-3456-7890",
+            initialPaymentMode = CateringInitialPaymentMode.DP,
+            initialPaymentAmount = BigDecimal("400000"),
+            initialPaymentMethod = PaymentMethod.QRIS,
+            onCreatedOrderId = { dpOrderId = it },
+        ).getOrThrow()
+
+        assertTrue(dpOrderId.isNotBlank())
+        var bundle = store.loadAllBundle(ranges).getOrThrow()
+        assertEquals(initialCustomersCount + 1, bundle.customers.size)
+        val createdCustomer = bundle.customers.first { it.name == "Ibu Ani" }
+        assertEquals("0812-3456-7890", createdCustomer.phone)
+
+        val dpOrder = bundle.cateringOrders.first { it.id == dpOrderId }
+        assertEquals(CateringOrderStatus.CONFIRMED, dpOrder.orderStatus)
+        val dpPayments = bundle.cateringPayments.filter { it.cateringOrderId == dpOrderId }
+        assertEquals(1, dpPayments.size)
+        assertEquals(PaymentMethod.QRIS, dpPayments.first().paymentMethod)
+
+        val dpSummary = CateringEngine.calculatePaymentSummary(
+            dpOrder.grandTotal, dpPayments, dpOrder.eventDate, orderStatus = dpOrder.orderStatus,
+        )
+        assertEquals(ReceivableStatus.PARTIAL, dpSummary.status)
+        assertEquals(0, BigDecimal("600000.00").compareTo(dpSummary.remaining))
+        assertEquals(0, (initialQris + BigDecimal("400000.00")).compareTo(bundle.balances.first { it.accountId == "acc-qris" }.currentBalance))
+
+        val notaText = buildCateringNotaText(bundle.settings, dpOrder, dpSummary, dpPayments)
+        assertTrue(notaText.contains(dpOrder.orderNumber))
+        assertTrue(notaText.contains("Ibu Ani"))
+        assertTrue(notaText.contains("0812-3456-7890"))
+        assertTrue(notaText.contains("Qris", ignoreCase = true))
+        assertTrue(notaText.contains("Sisa Tagihan"))
+
+        assertEquals("6281234567890", normalizeWhatsAppPhone("0812-3456-7890"))
+        assertEquals("6281311112222", normalizeWhatsAppPhone("+62 813-1111-2222"))
+        assertEquals(null, normalizeWhatsAppPhone("123"))
+        assertTrue(buildWhatsAppDirectUri("0812-3456-7890", notaText).toString().startsWith("https://wa.me/6281234567890?text="))
+
+        // Second order paid in full with Cash
+        var lunasOrderId = ""
+        store.createCateringOrder(
+            customerId = createdCustomer.id,
+            eventDate = today,
+            eventTime = "13:00",
+            eventName = "Acara Lunas",
+            eventAddress = "Jl. Melati No. 12",
+            contactPerson = "Ibu Ani",
+            contactPhone = "0812-3456-7890",
+            items = listOf(
+                CateringOrderItem(
+                    id = "i-lunas",
+                    cateringOrderId = "",
+                    menuId = "menu-nasi-putih",
+                    itemNameSnapshot = "Nasi Putih",
+                    quantityPortions = 20,
+                    unitPrice = BigDecimal("15000"),
+                ),
+            ),
+            discountAmount = BigDecimal.ZERO,
+            deliveryFee = BigDecimal.ZERO,
+            additionalFee = BigDecimal.ZERO,
+            downPaymentRequired = BigDecimal.ZERO,
+            notes = "",
+            initialStatus = CateringOrderStatus.DRAFT,
+            initialPaymentMode = CateringInitialPaymentMode.PAID_FULL,
+            initialPaymentAmount = BigDecimal("300000"),
+            initialPaymentMethod = PaymentMethod.CASH,
+            onCreatedOrderId = { lunasOrderId = it },
+        ).getOrThrow()
+
+        bundle = store.loadAllBundle(ranges).getOrThrow()
+        val lunasOrder = bundle.cateringOrders.first { it.id == lunasOrderId }
+        val lunasPayments = bundle.cateringPayments.filter { it.cateringOrderId == lunasOrderId }
+        val lunasSummary = CateringEngine.calculatePaymentSummary(
+            lunasOrder.grandTotal, lunasPayments, lunasOrder.eventDate, orderStatus = lunasOrder.orderStatus,
+        )
+        assertEquals(ReceivableStatus.PAID, lunasSummary.status)
+        assertEquals(0, BigDecimal.ZERO.compareTo(lunasSummary.remaining))
+        assertEquals(0, (initialCash + BigDecimal("300000.00")).compareTo(bundle.balances.first { it.accountId == "acc-cash" }.currentBalance))
     }
 }

@@ -39,6 +39,16 @@ val PosNegativeBg = Color(0xFFFAEAEA)
 val PosInfo = Color(0xFF1C6294)
 val PosInfoBg = Color(0xFFE8F2F9)
 
+// Authentic brand & payment badge tokens (Light)
+val BrandWhatsApp = Color(0xFF128C4A)
+val BrandWhatsAppBg = Color(0xFFE8F8EE)
+val BrandQris = Color(0xFF1C6294)
+val BrandQrisBg = Color(0xFFE8F2F9)
+val BrandTunai = Color(0xFF2E7D32)
+val BrandTunaiBg = Color(0xFFE8F3E8)
+val BrandTransfer = Color(0xFF626B2C)
+val BrandTransferBg = Color(0xFFEAEED8)
+
 // Warm Dark Olive palette matching the logo in dark mode
 val PosDarkCanvas = Color(0xFF0F100C)        // Deep warm charcoal-olive background
 val PosDarkSurface = Color(0xFF1C1E17)       // Lifted dark olive-slate card surface
@@ -72,6 +82,16 @@ val PosDarkNegativeBg = Color(0xFF391816)
 val PosDarkInfo = Color(0xFF64B5F6)
 val PosDarkInfoBg = Color(0xFF102536)
 
+// Authentic brand & payment badge tokens (Dark)
+val BrandDarkWhatsApp = Color(0xFF4BE283)
+val BrandDarkWhatsAppBg = Color(0xFF122D1D)
+val BrandDarkQris = Color(0xFF64B5F6)
+val BrandDarkQrisBg = Color(0xFF102536)
+val BrandDarkTunai = Color(0xFF66BB6A)
+val BrandDarkTunaiBg = Color(0xFF182A19)
+val BrandDarkTransfer = Color(0xFFB4C368)
+val BrandDarkTransferBg = Color(0xFF262B14)
+
 @Immutable
 data class WarungSemanticColors(
     val canvas: Color,
@@ -99,6 +119,14 @@ data class WarungSemanticColors(
     val negativeBg: Color,
     val info: Color,
     val infoBg: Color,
+    val brandWhatsApp: Color,
+    val brandWhatsAppBg: Color,
+    val brandQris: Color,
+    val brandQrisBg: Color,
+    val brandTunai: Color,
+    val brandTunaiBg: Color,
+    val brandTransfer: Color,
+    val brandTransferBg: Color,
 )
 
 val LightWarungSemanticColors = WarungSemanticColors(
@@ -127,6 +155,14 @@ val LightWarungSemanticColors = WarungSemanticColors(
     negativeBg = PosNegativeBg,
     info = PosInfo,
     infoBg = PosInfoBg,
+    brandWhatsApp = BrandWhatsApp,
+    brandWhatsAppBg = BrandWhatsAppBg,
+    brandQris = BrandQris,
+    brandQrisBg = BrandQrisBg,
+    brandTunai = BrandTunai,
+    brandTunaiBg = BrandTunaiBg,
+    brandTransfer = BrandTransfer,
+    brandTransferBg = BrandTransferBg,
 )
 
 val DarkWarungSemanticColors = WarungSemanticColors(
@@ -155,4 +191,12 @@ val DarkWarungSemanticColors = WarungSemanticColors(
     negativeBg = PosDarkNegativeBg,
     info = PosDarkInfo,
     infoBg = PosDarkInfoBg,
+    brandWhatsApp = BrandDarkWhatsApp,
+    brandWhatsAppBg = BrandDarkWhatsAppBg,
+    brandQris = BrandDarkQris,
+    brandQrisBg = BrandDarkQrisBg,
+    brandTunai = BrandDarkTunai,
+    brandTunaiBg = BrandDarkTunaiBg,
+    brandTransfer = BrandDarkTransfer,
+    brandTransferBg = BrandDarkTransferBg,
 )

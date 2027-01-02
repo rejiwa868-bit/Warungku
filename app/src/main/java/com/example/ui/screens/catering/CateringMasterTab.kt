@@ -15,11 +15,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Tune
+import com.composables.icons.lucide.Archive
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.SlidersHorizontal
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -98,7 +98,7 @@ fun CateringMasterTab(
                     item {
                         SwiftButton(
                             label = "Tambah Pelanggan",
-                            icon = Icons.Outlined.Add,
+                            icon = Lucide.Plus,
                             fullWidth = true,
                             onClick = { showAddCustomer = true },
                             modifier = Modifier.testTag("add_customer_btn"),
@@ -133,7 +133,7 @@ fun CateringMasterTab(
                                     IconButton(
                                         onClick = { onDispatch(WarungAction.Catering.ArchiveCustomer(cust.id, cust.name)) },
                                     ) {
-                                        Icon(Icons.Outlined.Archive, contentDescription = "Arsipkan pelanggan", tint = colors.muted)
+                                        Icon(Lucide.Archive, contentDescription = "Arsipkan pelanggan", tint = colors.muted)
                                     }
                                 }
                             }
@@ -149,7 +149,7 @@ fun CateringMasterTab(
                         ) {
                             SwiftButton(
                                 label = "Tambah Paket",
-                                icon = Icons.Outlined.Add,
+                                icon = Lucide.Plus,
                                 fullWidth = true,
                                 onClick = {
                                     editingPackage = null
@@ -159,7 +159,7 @@ fun CateringMasterTab(
                             )
                             SwiftButton(
                                 label = "Min. Order",
-                                icon = Icons.Outlined.Tune,
+                                icon = Lucide.SlidersHorizontal,
                                 style = SwiftButtonStyle.SECONDARY,
                                 fullWidth = true,
                                 enabled = catering.packages.isNotEmpty(),
@@ -248,7 +248,7 @@ fun CateringMasterTab(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     SwiftButton(
                                         label = "Edit",
-                                        icon = Icons.Outlined.Edit,
+                                        icon = Lucide.Pencil,
                                         style = SwiftButtonStyle.TINTED,
                                         onClick = {
                                             editingPackage = pkg
@@ -271,7 +271,7 @@ fun CateringMasterTab(
                     item {
                         SwiftButton(
                             label = "Buat / Perbarui Resep BOM",
-                            icon = Icons.Outlined.Add,
+                            icon = Lucide.Plus,
                             fullWidth = true,
                             onClick = { showAddRecipe = true },
                             modifier = Modifier.testTag("add_recipe_btn"),
